@@ -1,0 +1,122 @@
+[
+ {
+  "input": "E aaab\nD 3a1b\n",
+  "output": "3a1b\naaab\n"
+ },
+ {
+  "input": "E \nD \n",
+  "output": "\n\n"
+ },
+ {
+  "input": "E a\nD 1a\n",
+  "output": "1a\na\n"
+ },
+ {
+  "input": "D 12x\nD 10a2b\n",
+  "output": "xxxxxxxxxxxx\naaaaaaaaaabb\n"
+ },
+ {
+  "input": "D a\nD 3\nD 0a\nD 03a\nD 3a3\n",
+  "output": "ERR\nERR\nERR\nERR\nERR\n"
+ },
+ {
+  "input": "E aAaA\nE zzzzzzzzzzzz\n",
+  "output": "1a1A1a1A\n12z\n"
+ },
+ {
+  "input": "D 2a2a\n",
+  "output": "aaaa\n"
+ },
+ {
+  "input": "D 16Z2a6Z3y\nE aaaaaaaaaaaaaaaaaaZZZZZZZZZZZZ\nE aaayyyyyZZZZZZZZZZaaaaaa\nE ZZZZbbbbbbbbbbyyyyyyyyyyyaaaaaaaaaaa\nE xxxxxxxxxxxaaaaaaZZZZZZZZ\n",
+  "output": "ZZZZZZZZZZZZZZZZaaZZZZZZyyy\n18a12Z\n3a5y10Z6a\n4Z10b11y11a\n11x6a8Z\n"
+ },
+ {
+  "input": "D 16y1a13x2Z9\nE aaaaaaaaaaaaaxxxxyyyyyyy\nD 7\nE yyyyybbxxxxxxaaaaaabbbbb\nE bbaaaaaaaaaaaxxxxxxxxZZZZZZZZZZyyyyyyyyyyyy\nE xxxxZZZZZZ\n",
+  "output": "ERR\n13a4x7y\nERR\n5y2b6x6a5b\n2b11a8x10Z12y\n4x6Z\n"
+ },
+ {
+  "input": "D 2b17a5x4b\n",
+  "output": "bbaaaaaaaaaaaaaaaaaxxxxxbbbb\n"
+ },
+ {
+  "input": "D 4x11Z8y\nE aaaaaaaaaaaaabbbbbbbbbbbbxxxxxxxxxxx\nE xyyyyyyybbbbbbZZZZZZZZZ\nD 4Z11a7b13a\nE ZZZZZZZZZZaaaaaaaaaaaayyyZZZZZ\n",
+  "output": "xxxxZZZZZZZZZZZyyyyyyyy\n13a12b11x\n1x7y6b9Z\nZZZZaaaaaaaaaaabbbbbbbaaaaaaaaaaaaa\n10Z12a3y5Z\n"
+ },
+ {
+  "input": "D 2x2b7x9a\n",
+  "output": "xxbbxxxxxxxaaaaaaaaa\n"
+ },
+ {
+  "input": "D 4b3Z26a12\nD 2a11y5a24Z\nE xxxxxxyyyyyyyyyyyyyZZZZZZZZZaaaaaaabbbbbbbbb\nD 4Z8b8a\nE yyybyyyyyyyyyyyy\nE aaaaaZZZZZZZZZZZbaaaaaaaaaaaaa\n",
+  "output": "ERR\naayyyyyyyyyyyaaaaaZZZZZZZZZZZZZZZZZZZZZZZZ\n6x13y9Z7a9b\nZZZZbbbbbbbbaaaaaaaa\n3y1b12y\n5a11Z1b13a\n"
+ },
+ {
+  "input": "D 1x11\nD 8x\n",
+  "output": "ERR\nxxxxxxxx\n"
+ },
+ {
+  "input": "E yyyyyyyyyyaaaaaxxx\nE ZZZZZZZZZZZZaaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbZZZ\n",
+  "output": "10y5a3x\n12Z12a23b3Z\n"
+ },
+ {
+  "input": "D 12Z8a12x11b4x\nE xxxxbbbaaaaaaaaZ\nD 12Z13b12y4b\nD 27a\nD 4a\n",
+  "output": "ZZZZZZZZZZZZaaaaaaaaxxxxxxxxxxxxbbbbbbbbbbbxxxx\n4x3b8a1Z\nZZZZZZZZZZZZbbbbbbbbbbbbbyyyyyyyyyyyybbbb\naaaaaaaaaaaaaaaaaaaaaaaaaaa\naaaa\n"
+ },
+ {
+  "input": "E aaaaaa\nD \nD 10x8b5y13b12a\nD \nD 8b6Z\n",
+  "output": "6a\n\nxxxxxxxxxxbbbbbbbbyyyyybbbbbbbbbbbbbaaaaaaaaaaaa\n\nbbbbbbbbZZZZZZ\n"
+ },
+ {
+  "input": "D \nE yyyyyyyyyyyaaaaayyyyyyyyyyyyyaaaaaaaaaaaxxxxx\nE bbbbbbbbbbba\nE a\nD 1x5\n",
+  "output": "\n11y5a13y11a5x\n11b1a\n1a\nERR\n"
+ },
+ {
+  "input": "E aaaaaaaaayyyyyyyyyaaaaaaaaaaaaaaaabbbbbb\n",
+  "output": "9a9y16a6b\n"
+ },
+ {
+  "input": "D 10x1a9x\nD 7x10Z5b\nD 7y3b4a\n",
+  "output": "xxxxxxxxxxaxxxxxxxxx\nxxxxxxxZZZZZZZZZZbbbbb\nyyyyyyybbbaaaa\n"
+ },
+ {
+  "input": "E aaaaaaaaaaaaaxxxxxx\nE aaaaaaaaaaaaaaaaaaaaabbbbbb\nD 6a18b10a7y\nD 8b6\n",
+  "output": "13a6x\n21a6b\naaaaaabbbbbbbbbbbbbbbbbbaaaaaaaaaayyyyyyy\nERR\n"
+ },
+ {
+  "input": "D 11x\nE xxyyyyyyyyyyyyyaaaaaaaaaaaaa\nD 8b13x3b\nD 8x1Z3a16y2x\n",
+  "output": "xxxxxxxxxxx\n2x13y13a\nbbbbbbbbxxxxxxxxxxxxxbbb\nxxxxxxxxZaaayyyyyyyyyyyyyyyyxx\n"
+ },
+ {
+  "input": "E \nE aaaaaaaaaaaaaxxxxxxxxxbbbbbbbbbbxxxxxxxx\nE aaaaaaaaxxbbbbaaaa\nD 2Z13a6Z\nD 3x11b\nE bbaxaaaa\n",
+  "output": "\n13a9x10b8x\n8a2x4b4a\nZZaaaaaaaaaaaaaZZZZZZ\nxxxbbbbbbbbbbb\n2b1a1x4a\n"
+ },
+ {
+  "input": "E \nD 3y12\nE ZZZZxxxxxxx\nD 9a11Z2\n",
+  "output": "\nERR\n4Z7x\nERR\n"
+ },
+ {
+  "input": "D 3x7b22a4y3a\n",
+  "output": "xxxbbbbbbbaaaaaaaaaaaaaaaaaaaaaayyyyaaa\n"
+ },
+ {
+  "input": "D 2b21x4a\nE yyyyyyyyyxxx\n",
+  "output": "bbxxxxxxxxxxxxxxxxxxxxxaaaa\n9y3x\n"
+ },
+ {
+  "input": "E aaaaaaaaaaaaaaaaZZZZZZZZZyyyyy\n",
+  "output": "16a9Z5y\n"
+ },
+ {
+  "input": "E \nE \nE a\n",
+  "output": "\n\n1a\n"
+ },
+ {
+  "input": "D 2y6x8a4b8x\nE aaaaaaaaaaaaaaaaaaaaa\nD 12x\nD 10b8y5a11y1a6\n",
+  "output": "yyxxxxxxaaaaaaaabbbbxxxxxxxx\n21a\nxxxxxxxxxxxx\nERR\n"
+ },
+ {
+  "input": "E bbbbbbbbbb\nD 2a10\nE yyyyyyy\n",
+  "output": "10b\nERR\n7y\n"
+ }
+]

@@ -1,0 +1,122 @@
+[
+ {
+  "input": "push 20\ncall fact\nprint\nhalt\nfact:\ndup\njz base\ndup\npush 1\nsub\ncall fact\nmul\nret\nbase:\ndrop\npush 1\nret\n",
+  "output": "2432902008176640000\n"
+ },
+ {
+  "input": "push 0\ntop:\ndup\nprint\npush 1\nadd\ndup\npush 5\nlt\njz end\njmp top\nend:\n",
+  "output": "0\n1\n2\n3\n4\n"
+ },
+ {
+  "input": "push 1\nadd\n",
+  "output": "ERR stack underflow\n"
+ },
+ {
+  "input": "push 7\npush 0\ndiv\n",
+  "output": "ERR division by zero\n"
+ },
+ {
+  "input": "push -7\npush 2\ndiv\nprint\npush -7\npush 2\nmod\nprint\n",
+  "output": "-3\n-1\n"
+ },
+ {
+  "input": "x:\njmp x\n",
+  "output": "ERR step limit\n"
+ },
+ {
+  "input": "jmp nowhere\n",
+  "output": "ERR unknown label\n"
+ },
+ {
+  "input": "push 1\npush\n",
+  "output": "ERR bad instruction\n"
+ },
+ {
+  "input": "frob\n",
+  "output": "ERR bad instruction\n"
+ },
+ {
+  "input": "ret\n",
+  "output": "ERR return without call\n"
+ },
+ {
+  "input": "a:\na:\n",
+  "output": "ERR duplicate label\n"
+ },
+ {
+  "input": "r:\ncall r\n",
+  "output": "ERR call depth\n"
+ },
+ {
+  "input": "push 99999999999999999999\npush 3\nmul\nprint\n",
+  "output": "299999999999999999997\n"
+ },
+ {
+  "input": "push 1 # one\n# comment only\n  push 2\nadd\nprint\n",
+  "output": "3\n"
+ },
+ {
+  "input": "push 5\nprint\nprint\n",
+  "output": "5\nERR stack underflow\n"
+ },
+ {
+  "input": "push 1\npush 2\nswap\nprint\nprint\n",
+  "output": "1\n2\n"
+ },
+ {
+  "input": "push 1\npush 2\nover\nprint\nprint\nprint\n",
+  "output": "1\n2\n1\n"
+ },
+ {
+  "input": "push 3\njz skip\npush 4\nprint\nskip:\npush 0\njz done\npush 5\nprint\ndone:\n",
+  "output": "4\n"
+ },
+ {
+  "input": "",
+  "output": ""
+ },
+ {
+  "input": "halt\npush 1\nprint\n",
+  "output": ""
+ },
+ {
+  "input": "push 2\npush 3\neq\nprint\npush 3\npush 3\neq\nprint\n",
+  "output": "0\n1\n"
+ },
+ {
+  "input": "push 1\nprint 2\n",
+  "output": "ERR bad instruction\n"
+ },
+ {
+  "input": "push 1x\n",
+  "output": "ERR bad instruction\n"
+ },
+ {
+  "input": "push 1\npush -9\npush -7\nmul\nmod\nadd\nswap\npush -4\npush -18\npush -7\nsub\npush -7\npush 20\npush -6\ndiv\n",
+  "output": "ERR stack underflow\n"
+ },
+ {
+  "input": "push 4\npush -1\npush -5\ndup\nmod\ndrop\nmul\npush -7\nsub\npush 16\npush 11\npush -18\nswap\n",
+  "output": ""
+ },
+ {
+  "input": "push -8\npush -1\npush -2\ndup\npush 5\npush -2\npush -13\ndrop\nover\npush -18\ndiv\npush -20\nmul\n",
+  "output": ""
+ },
+ {
+  "input": "push -4\npush 2\npush 1\npush 19\npush 0\nmod\npush -3\nprint\ndup\npush -6\npush -2\n",
+  "output": "ERR division by zero\n"
+ },
+ {
+  "input": "push 8\npush -6\npush 9\nprint\nswap\npush 17\nadd\nover\nadd\nlt\ndup\npush -19\npush -10\n",
+  "output": "9\n"
+ },
+ {
+  "input": "push -9\npush -1\npush -9\nmul\npush 11\npush -14\nsub\nmul\npush 9\npush 12\nlt\nprint\npush -2\ndrop\n",
+  "output": "1\n"
+ },
+ {
+  "input": "push 9\npush -9\npush -2\npush 3\npush -18\neq\ndrop\n",
+  "output": ""
+ }
+]

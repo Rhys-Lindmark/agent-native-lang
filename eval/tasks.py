@@ -1,0 +1,1064 @@
+"""Eval tasks: language-agnostic stdin -> stdout programs.
+
+Each task has a spec (what the agent sees), a reference solution in Python
+(`ref(input_text) -> output_text`), a few visible examples and a seeded
+generator of hidden cases that leans on the edge cases where bugs live.
+
+Run `python3 eval/tasks.py` to write eval/cases/<task>/{visible,hidden}.json.
+Hidden cases live outside the agents' workspaces and are graded after the run.
+"""
+from __future__ import annotations
+
+import json
+import random
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Callable
+
+HERE = Path(__file__).resolve().parent
+
+
+@dataclass
+class Task:
+    name: str
+    spec: str
+    ref: Callable[[str], str]
+    visible: list[str]
+    gen: Callable[[random.Random], list[str]]
+    tags: list[str] = field(default_factory=list)
+
+
+# ---------------------------------------------------------------- intervals
+def ref_intervals(inp: str) -> str:
+    lines = inp.split("\n")
+    n = int(lines[0])
+    iv = sorted(tuple(map(int, lines[1 + i].split())) for i in range(n))
+    out: list[list[int]] = []
+    for a, b in iv:
+        if out and a <= out[-1][1] + 1:
+            out[-1][1] = max(out[-1][1], b)
+        else:
+            out.append([a, b])
+    return "".join(f"{a} {b}\n" for a, b in out)
+
+
+def gen_intervals(r: random.Random) -> list[str]:
+    cases = ["0\n", "1\n5 5\n", "2\n1 2\n3 4\n", "2\n1 2\n4 5\n", "3\n1 10\n2 3\n4 5\n",
+             "2\n-5 -1\n0 3\n", "2\n-5 -2\n0 3\n", "3\n5 6\n1 2\n3 4\n"]
+    for _ in range(22):
+        n = r.randint(1, 30)
+        iv = []
+        for _ in range(n):
+            a = r.randint(-50, 50)
+            iv.append((a, a + r.randint(0, 8)))
+        cases.append(f"{n}\n" + "".join(f"{a} {b}\n" for a, b in iv))
+    big = [(i * 3, i * 3 + 1) for i in range(2000)]
+    cases.append(f"{len(big)}\n" + "".join(f"{a} {b}\n" for a, b in big))
+    return cases
+
+
+SPEC_INTERVALS = """\
+Read a list of closed integer intervals and print them merged.
+
+Input: the first line is n (0 <= n <= 100000). Each of the next n lines is two
+integers `a b` with a <= b (values fit in 32-bit signed integers, may be negative).
+
+Merge any two intervals that overlap OR are adjacent on the integers (e.g. [1,2]
+and [3,4] merge into [1,4], because no integer lies between them; [1,2] and [4,5]
+do not merge). Print the merged intervals sorted by start, one per line as `a b`.
+If n is 0, print nothing.
+"""
+
+# ------------------------------------------------------------------- ledger
+def ref_ledger(inp: str) -> str:
+    bal: dict[str, int] = {}
+    out = []
+    for line in inp.split("\n"):
+        if not line.strip():
+            continue
+        p = line.split()
+        cmd = p[0]
+
+        def amount(s: str) -> int | None:
+            try:
+                v = int(s)
+            except ValueError:
+                return None
+            return v if v > 0 else None
+
+        if cmd == "OPEN":
+            if p[1] in bal:
+                out.append("ERR exists")
+            else:
+                bal[p[1]] = 0
+                out.append("OK")
+        elif cmd == "BALANCE":
+            out.append(str(bal[p[1]]) if p[1] in bal else "ERR unknown")
+        elif cmd in ("DEPOSIT", "WITHDRAW"):
+            name, amt = p[1], amount(p[2])
+            if name not in bal:
+                out.append("ERR unknown")
+            elif amt is None:
+                out.append("ERR amount")
+            elif cmd == "WITHDRAW" and bal[name] < amt:
+                out.append("ERR insufficient")
+            else:
+                bal[name] += amt if cmd == "DEPOSIT" else -amt
+                out.append("OK")
+        elif cmd == "TRANSFER":
+            a, b, amt = p[1], p[2], amount(p[3])
+            if a not in bal or b not in bal:
+                out.append("ERR unknown")
+            elif a == b:
+                out.append("ERR self")
+            elif amt is None:
+                out.append("ERR amount")
+            elif bal[a] < amt:
+                out.append("ERR insufficient")
+            else:
+                bal[a] -= amt
+                bal[b] += amt
+                out.append("OK")
+    out.append(f"TOTAL {sum(bal.values())}")
+    return "".join(x + "\n" for x in out)
+
+
+def gen_ledger(r: random.Random) -> list[str]:
+    cases = ["", "BALANCE x\n", "OPEN a\nOPEN a\nBALANCE a\n",
+             "OPEN a\nDEPOSIT a 0\nDEPOSIT a -5\nWITHDRAW a 1\n",
+             "OPEN a\nOPEN b\nDEPOSIT a 10\nTRANSFER a a 5\nTRANSFER a c 5\nTRANSFER a b 10\nBALANCE a\nBALANCE b\n",
+             "OPEN a\nDEPOSIT a 10\nWITHDRAW a 10\nWITHDRAW a 1\n",
+             "OPEN a\nOPEN b\nTRANSFER a b 0\nTRANSFER c a 5\n"]
+    names = ["alice", "bob", "carol", "dave", "erin"]
+    for _ in range(23):
+        cmds = []
+        for _ in range(r.randint(5, 60)):
+            k = r.random()
+            n1, n2 = r.choice(names), r.choice(names)
+            amt = r.choice([r.randint(1, 500), r.randint(1, 500), 0, -r.randint(1, 9)])
+            if k < 0.2:
+                cmds.append(f"OPEN {n1}")
+            elif k < 0.45:
+                cmds.append(f"DEPOSIT {n1} {amt}")
+            elif k < 0.6:
+                cmds.append(f"WITHDRAW {n1} {amt}")
+            elif k < 0.85:
+                cmds.append(f"TRANSFER {n1} {n2} {amt}")
+            else:
+                cmds.append(f"BALANCE {n1}")
+        cases.append("".join(c + "\n" for c in cmds))
+    return cases
+
+
+SPEC_LEDGER = """\
+Simulate a bank ledger. Read commands from stdin, one per line (ignore blank
+lines), and print one result line per command, then a final total line.
+
+Commands (names are non-empty tokens without spaces; AMT is an integer token):
+  OPEN name             create account with balance 0
+  DEPOSIT name AMT
+  WITHDRAW name AMT
+  TRANSFER from to AMT
+  BALANCE name          print the balance as an integer
+
+For each command print exactly one line, checking errors in this order:
+- `ERR exists`        OPEN of an account that already exists
+- `ERR unknown`       any named account does not exist (for TRANSFER, either one)
+- `ERR self`          TRANSFER where from == to
+- `ERR amount`        AMT is not a positive integer (zero or negative)
+- `ERR insufficient`  WITHDRAW/TRANSFER of more than the source balance
+- otherwise apply the change and print `OK` (BALANCE prints the number instead).
+A failed command changes nothing. Balances never go negative.
+After all commands print `TOTAL t` where t is the sum of all balances.
+"""
+
+# ---------------------------------------------------------------------- lru
+def ref_lru(inp: str) -> str:
+    from collections import OrderedDict
+
+    lines = [l for l in inp.split("\n") if l.strip()]
+    cap = int(lines[0])
+    c: OrderedDict[str, str] = OrderedDict()
+    out = []
+    for line in lines[1:]:
+        p = line.split()
+        if p[0] == "GET":
+            if p[1] in c:
+                c.move_to_end(p[1])
+                out.append(c[p[1]])
+            else:
+                out.append("-1")
+        else:
+            if cap == 0:
+                continue
+            if p[1] in c:
+                c.move_to_end(p[1])
+            c[p[1]] = p[2]
+            if len(c) > cap:
+                c.popitem(last=False)
+    return "".join(x + "\n" for x in out)
+
+
+def gen_lru(r: random.Random) -> list[str]:
+    cases = ["0\nPUT a 1\nGET a\n", "1\nPUT a 1\nPUT b 2\nGET a\nGET b\n",
+             "2\nPUT a 1\nPUT b 2\nGET a\nPUT c 3\nGET b\nGET a\nGET c\n",
+             "2\nPUT a 1\nPUT a 2\nPUT b 3\nPUT c 4\nGET a\nGET b\n",
+             "2\nPUT a 1\nPUT b 2\nPUT a 9\nPUT c 3\nGET a\nGET b\n", "3\n"]
+    for _ in range(24):
+        cap = r.randint(0, 5)
+        ops = []
+        keys = [chr(97 + i) for i in range(r.randint(1, 8))]
+        for _ in range(r.randint(1, 80)):
+            if r.random() < 0.5:
+                ops.append(f"GET {r.choice(keys)}")
+            else:
+                ops.append(f"PUT {r.choice(keys)} {r.randint(0, 99)}")
+        cases.append(f"{cap}\n" + "".join(o + "\n" for o in ops))
+    return cases
+
+
+SPEC_LRU = """\
+Simulate a least-recently-used (LRU) cache.
+
+Input: first line is the capacity C (0 <= C <= 100000). Each following line is
+`GET k` or `PUT k v` (k and v are tokens without spaces).
+
+- `GET k`: print the value stored for k, or `-1` if k is not cached. A hit makes k
+  the most recently used.
+- `PUT k v`: store v for k (overwriting any old value) and make k the most recently
+  used. If the cache now holds more than C keys, evict the least recently used key.
+  PUT prints nothing. With C = 0 nothing is ever stored.
+"""
+
+# ----------------------------------------------------------------- toposort
+def ref_toposort(inp: str) -> str:
+    import heapq
+
+    nodes: set[str] = set()
+    deps: dict[str, set[str]] = {}
+    for line in inp.split("\n"):
+        if not line.strip():
+            continue
+        name, _, rest = line.partition(":")
+        name = name.strip()
+        nodes.add(name)
+        for d in rest.split():
+            nodes.add(d)
+            deps.setdefault(name, set()).add(d)
+    indeg = {n: 0 for n in nodes}
+    rev: dict[str, list[str]] = {n: [] for n in nodes}
+    for n, ds in deps.items():
+        for d in ds:
+            indeg[n] += 1
+            rev[d].append(n)
+    h = [n for n in nodes if indeg[n] == 0]
+    heapq.heapify(h)
+    order = []
+    while h:
+        n = heapq.heappop(h)
+        order.append(n)
+        for m in rev[n]:
+            indeg[m] -= 1
+            if indeg[m] == 0:
+                heapq.heappush(h, m)
+    if len(order) != len(nodes):
+        return "CYCLE\n"
+    return "".join(n + "\n" for n in order)
+
+
+def gen_toposort(r: random.Random) -> list[str]:
+    cases = ["", "a:\n", "a: a\n", "b: a\nc: a\n", "a: b\nb: a\n", "z:\ny:\nx:\n",
+             "build: compile test\ntest: compile\ncompile: fetch\n", "a: b\na: c\n",
+             "a: b b\n"]
+    for _ in range(21):
+        k = r.randint(2, 14)
+        names = r.sample([f"t{i}" for i in range(30)], k)
+        lines = []
+        for i, n in enumerate(names):
+            ds = [names[j] for j in range(i) if r.random() < 0.25]
+            lines.append(f"{n}: " + " ".join(ds))
+        if r.random() < 0.3:
+            a, b = r.sample(names, 2)
+            lines.append(f"{a}: {b}")
+            lines.append(f"{b}: {a}")
+        r.shuffle(lines)
+        cases.append("".join(l + "\n" for l in lines))
+    return cases
+
+
+SPEC_TOPOSORT = """\
+Order tasks so every task comes after the tasks it depends on.
+
+Input: lines of the form `name: dep1 dep2 ...` (the dependency list may be empty;
+ignore blank lines; a name may appear on several lines, and its dependencies are
+the union). Names are tokens of letters, digits and underscores. A name that only
+appears as a dependency is still a task.
+
+Print every task once, one per line, in dependency order. When several tasks are
+ready, print the lexicographically smallest one first (compare names by byte
+value). If the dependencies contain a cycle (including a task depending on
+itself), print only `CYCLE`. Empty input prints nothing.
+"""
+
+# --------------------------------------------------------------------- calc
+class _ParseErr(Exception):
+    pass
+
+
+class _Div0(Exception):
+    pass
+
+
+def _calc(s: str, syntax_only: bool = False) -> int:
+    toks = re.findall(r"\d+|[-+*/%()]|\S", s)
+    pos = 0
+
+    def peek():
+        return toks[pos] if pos < len(toks) else None
+
+    def eat():
+        nonlocal pos
+        t = peek()
+        pos += 1
+        return t
+
+    def expr():
+        v = term()
+        while peek() in ("+", "-"):
+            op = eat()
+            rhs = term()
+            v = v + rhs if op == "+" else v - rhs
+        return v
+
+    def term():
+        v = unary()
+        while peek() in ("*", "/", "%"):
+            op = eat()
+            rhs = unary()
+            if op == "*":
+                v = v * rhs
+            else:
+                if rhs == 0:
+                    if syntax_only:
+                        v = 0
+                        continue
+                    raise _Div0()
+                q = abs(v) // abs(rhs)
+                if (v < 0) != (rhs < 0):
+                    q = -q
+                v = q if op == "/" else v - q * rhs
+        return v
+
+    def unary():
+        if peek() == "-":
+            eat()
+            return -unary()
+        return atom()
+
+    def atom():
+        t = eat()
+        if t is None:
+            raise _ParseErr()
+        if t.isdigit():
+            return int(t)
+        if t == "(":
+            v = expr()
+            if eat() != ")":
+                raise _ParseErr()
+            return v
+        raise _ParseErr()
+
+    v = expr()
+    if pos != len(toks):
+        raise _ParseErr()
+    return v
+
+
+def ref_calc(inp: str) -> str:
+    out = []
+    for line in inp.split("\n"):
+        if not line.strip():
+            continue
+        try:
+            _calc(line, syntax_only=True)
+            out.append(str(_calc(line)))
+        except _Div0:
+            out.append("ERR div0")
+        except _ParseErr:
+            out.append("ERR parse")
+    return "".join(x + "\n" for x in out)
+
+
+def gen_calc(r: random.Random) -> list[str]:
+    fixed = ["1+2*3", "(1+2)*3", "7/2", "-7/2", "7/-2", "-7%3", "7%-3", "1/0", "5%0",
+             "2*(3", "2+", ")", "--5", "-(2+3)*4", "10-2-3", "100/10/5", "2 * - 3",
+             "1 2", "3+a", "1/0+", "(1/0", "8/(4-4)", "0/5", "-0", "(((1)))", "1-(-1)", "2147483647+1"]
+    cases = ["".join(f + "\n" for f in fixed[i:i + 5]) for i in range(0, len(fixed), 5)]
+
+    def rnd(d: int) -> str:
+        if d == 0 or r.random() < 0.3:
+            return str(r.randint(0, 20))
+        k = r.random()
+        if k < 0.15:
+            return "-" + rnd(d - 1)
+        if k < 0.3:
+            return "(" + rnd(d - 1) + ")"
+        return rnd(d - 1) + r.choice(["+", "-", "*", "/", "%", " + ", " * "]) + rnd(d - 1)
+
+    for _ in range(25):
+        cases.append("".join(rnd(4) + "\n" for _ in range(r.randint(1, 8))))
+    return cases
+
+
+SPEC_CALC = """\
+Evaluate integer arithmetic expressions, one per line (ignore blank lines).
+
+Grammar (spaces may appear between tokens):
+  expr   := term (('+' | '-') term)*
+  term   := unary (('*' | '/' | '%') unary)*
+  unary  := '-' unary | atom
+  atom   := non-negative decimal integer | '(' expr ')'
+Operators of equal precedence are left-associative.
+
+`/` is integer division that truncates toward zero (so -7/2 = -3 and 7/-2 = -3).
+`%` is the remainder with the sign of the left operand (so -7%3 = -1, 7%-3 = 1),
+so that (a/b)*b + a%b == a. Results are exact integers of any size (no overflow).
+
+Print the value of each line. If the line does not match the grammar, print
+`ERR parse`. Otherwise, if evaluating it divides or takes a remainder by zero,
+print `ERR div0`. Check the whole line's syntax before evaluating anything: `1/0+`
+prints `ERR parse`, not `ERR div0`.
+"""
+
+# ---------------------------------------------------------------------- rle
+def ref_rle(inp: str) -> str:
+    out = []
+    for line in inp.split("\n"):
+        if not line:
+            continue
+        cmd, s = line[0], line[2:]
+        if cmd == "E":
+            res = []
+            i = 0
+            while i < len(s):
+                j = i
+                while j < len(s) and s[j] == s[i]:
+                    j += 1
+                res.append(f"{j - i}{s[i]}")
+                i = j
+            out.append("".join(res))
+        else:
+            if not re.fullmatch(r"(?:[1-9]\d*[A-Za-z])*", s):
+                out.append("ERR")
+            else:
+                out.append("".join(c * int(n) for n, c in re.findall(r"(\d+)([A-Za-z])", s)))
+    return "".join(x + "\n" for x in out)
+
+
+def gen_rle(r: random.Random) -> list[str]:
+    cases = ["E aaab\nD 3a1b\n", "E \nD \n", "E a\nD 1a\n", "D 12x\nD 10a2b\n",
+             "D a\nD 3\nD 0a\nD 03a\nD 3a3\n", "E aAaA\nE zzzzzzzzzzzz\n", "D 2a2a\n"]
+    for _ in range(23):
+        lines = []
+        for _ in range(r.randint(1, 6)):
+            s = "".join(r.choice("aab" if r.random() < 0.5 else "xyZ") * r.randint(1, 13)
+                        for _ in range(r.randint(0, 6)))
+            if r.random() < 0.5:
+                lines.append("E " + s)
+            else:
+                enc = ref_rle("E " + s + "\n").rstrip("\n")
+                if r.random() < 0.2 and enc:
+                    enc = enc[:-1]
+                lines.append("D " + enc)
+        cases.append("".join(l + "\n" for l in lines))
+    return cases
+
+
+SPEC_RLE = """\
+Run-length encode and decode strings of ASCII letters.
+
+Each input line is `E <s>` or `D <s>`: a command letter, one space, then the rest
+of the line (which may be empty). Skip completely empty lines.
+
+- `E s`: s contains only letters A-Z/a-z (case-sensitive). Print the encoding:
+  each maximal run of one character becomes `<count><char>`, e.g. `aaab` -> `3a1b`,
+  `zzzzzzzzzzzz` -> `12z`. The empty string encodes to an empty line.
+- `D s`: decode an encoding back to the string. A valid encoding is a sequence of
+  zero or more `<count><letter>` pairs where count is a decimal integer >= 1 with no
+  leading zeros (it may have several digits). Adjacent pairs may repeat a letter
+  (`2a2a` decodes to `aaaa`). If s is not valid, print `ERR`.
+"""
+
+# ------------------------------------------------------------------- bigsum
+def ref_bigsum(inp: str) -> str:
+    xs = [int(l) for l in inp.split("\n") if l.strip()]
+    s = 0
+    best = 0
+    for x in xs:
+        s += x
+        best = max(best, s)
+    return f"{s}\n{best}\n"
+
+
+def gen_bigsum(r: random.Random) -> list[str]:
+    E18 = 10**18
+    cases = ["", "5\n", "-5\n", "999999999999999999\n999999999999999999\n",
+             "-999999999999999999\n-999999999999999999\n-999999999999999999\n",
+             "9007199254740993\n", "9007199254740992\n1\n"]
+    for _ in range(23):
+        n = r.randint(1, 1500)
+        scale = r.choice([100, E18, E18, 2**53])
+        xs = [r.randint(-scale, scale) if r.random() < 0.4 else r.randint(0, scale) for _ in range(n)]
+        cases.append("".join(f"{x}\n" for x in xs))
+    return cases
+
+
+SPEC_BIGSUM = """\
+Read integers, one per line (ignore blank lines). Each integer x satisfies
+|x| <= 10^18; there are at most 100000 of them.
+
+Print two lines:
+1. the exact sum of all the integers;
+2. the maximum prefix sum, where the empty prefix counts (so this is never less
+   than 0): max over k >= 0 of x1 + ... + xk.
+Empty input prints `0` and `0`. The sums must be exact (they can exceed 64 bits).
+"""
+
+# ----------------------------------------------------------------- wordfreq
+def ref_wordfreq(inp: str) -> str:
+    first, _, text = inp.partition("\n")
+    k = int(first)
+    words = re.findall(r"[a-z0-9]+", text.lower())
+    cnt: dict[str, int] = {}
+    for w in words:
+        cnt[w] = cnt.get(w, 0) + 1
+    top = sorted(cnt.items(), key=lambda kv: (-kv[1], kv[0]))[:k]
+    return "".join(f"{w} {c}\n" for w, c in top)
+
+
+def gen_wordfreq(r: random.Random) -> list[str]:
+    cases = ["3\n", "0\nhello hello\n", "5\nThe the THE cat\n", "2\nb a b a c\n",
+             "10\nit's don't it's\n", "2\nx1 x1 x2, x2. x10\n", "1\n  \n\n  \n",
+             "3\nCafé café naïve\n"]
+    vocab = ["alpha", "Beta", "gamma", "delta", "pi", "rho", "x9", "a", "b", "Ab"]
+    for _ in range(22):
+        k = r.randint(0, 8)
+        words = [r.choice(vocab) for _ in range(r.randint(0, 120))]
+        seps = [" ", "  ", ", ", ". ", "\n", "-", "!", "\t", "'"]
+        text = "".join(w + r.choice(seps) for w in words)
+        cases.append(f"{k}\n{text}\n")
+    return cases
+
+
+SPEC_WORDFREQ = """\
+Print the k most frequent words in a text.
+
+Input: the first line is k (0 <= k <= 1000). The rest of stdin (possibly empty,
+possibly many lines) is the text.
+
+A word is a maximal run of characters in [a-z0-9] after converting ASCII letters
+A-Z to lowercase; every other character (including apostrophes, non-ASCII letters
+and punctuation) separates words. Print up to k lines `word count`, by count
+descending, ties broken by the word in ascending byte order. If there are fewer
+than k distinct words, print them all.
+"""
+
+# ----------------------------------------------------------------- jsonfmt
+class _JErr(Exception):
+    pass
+
+
+def _jparse(s: str):
+    i = 0
+    n = len(s)
+
+    def ws():
+        nonlocal i
+        while i < n and s[i] in " \t\n\r":
+            i += 1
+
+    def val(depth):
+        nonlocal i
+        if depth > 500:
+            raise _JErr()
+        ws()
+        if i >= n:
+            raise _JErr()
+        c = s[i]
+        if c == "{":
+            i += 1
+            obj = {}
+            ws()
+            if i < n and s[i] == "}":
+                i += 1
+                return ("obj", obj)
+            while True:
+                ws()
+                if i >= n or s[i] != '"':
+                    raise _JErr()
+                k = string()
+                ws()
+                if i >= n or s[i] != ":":
+                    raise _JErr()
+                i += 1
+                obj[k] = val(depth + 1)
+                ws()
+                if i < n and s[i] == ",":
+                    i += 1
+                    continue
+                if i < n and s[i] == "}":
+                    i += 1
+                    return ("obj", obj)
+                raise _JErr()
+        if c == "[":
+            i += 1
+            arr = []
+            ws()
+            if i < n and s[i] == "]":
+                i += 1
+                return ("arr", arr)
+            while True:
+                arr.append(val(depth + 1))
+                ws()
+                if i < n and s[i] == ",":
+                    i += 1
+                    continue
+                if i < n and s[i] == "]":
+                    i += 1
+                    return ("arr", arr)
+                raise _JErr()
+        if c == '"':
+            return ("str", string())
+        for lit in ("true", "false", "null"):
+            if s.startswith(lit, i):
+                i += len(lit)
+                return ("lit", lit)
+        m = re.compile(r"-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?").match(s, i)
+        if m and m.end() > i:
+            i = m.end()
+            return ("num", m.group(0))
+        raise _JErr()
+
+    def string():
+        nonlocal i
+        i += 1
+        out = []
+        while True:
+            if i >= n:
+                raise _JErr()
+            c = s[i]
+            if c == '"':
+                i += 1
+                return "".join(out)
+            if ord(c) < 0x20:
+                raise _JErr()
+            if c == "\\":
+                i += 1
+                if i >= n:
+                    raise _JErr()
+                e = s[i]
+                if e in '"\\/':
+                    out.append(e)
+                elif e in "bfnrt":
+                    out.append({"b": "\b", "f": "\f", "n": "\n", "r": "\r", "t": "\t"}[e])
+                elif e == "u":
+                    h = s[i + 1:i + 5]
+                    if not re.fullmatch(r"[0-9a-fA-F]{4}", h):
+                        raise _JErr()
+                    cp = int(h, 16)
+                    i += 4
+                    if 0xD800 <= cp < 0xDC00 and s[i + 1:i + 3] == "\\u" and re.fullmatch(r"[0-9a-fA-F]{4}", s[i + 3:i + 7]) \
+                            and 0xDC00 <= int(s[i + 3:i + 7], 16) < 0xE000:
+                        lo = int(s[i + 3:i + 7], 16)
+                        cp = 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00)
+                        i += 6
+                    out.append(chr(cp))
+                else:
+                    raise _JErr()
+                i += 1
+            else:
+                out.append(c)
+                i += 1
+
+    v = val(0)
+    ws()
+    if i != n:
+        raise _JErr()
+    return v
+
+
+def _jstr(s: str) -> str:
+    out = ['"']
+    for c in s:
+        if c == '"':
+            out.append('\\"')
+        elif c == "\\":
+            out.append("\\\\")
+        elif c == "\n":
+            out.append("\\n")
+        elif c == "\t":
+            out.append("\\t")
+        elif c == "\r":
+            out.append("\\r")
+        elif ord(c) < 0x20 or 0xD800 <= ord(c) < 0xE000:
+            out.append(f"\\u{ord(c):04x}")
+        else:
+            out.append(c)
+    out.append('"')
+    return "".join(out)
+
+
+def _jfmt(v, ind: int) -> str:
+    kind, x = v
+    pad = "  " * (ind + 1)
+    if kind == "obj":
+        if not x:
+            return "{}"
+        items = [f"{pad}{_jstr(k)}: {_jfmt(x[k], ind + 1)}" for k in sorted(x, key=lambda k: k.encode("utf-16-be"))]
+        return "{\n" + ",\n".join(items) + "\n" + "  " * ind + "}"
+    if kind == "arr":
+        if not x:
+            return "[]"
+        return "[\n" + ",\n".join(pad + _jfmt(e, ind + 1) for e in x) + "\n" + "  " * ind + "]"
+    if kind == "str":
+        return _jstr(x)
+    return x
+
+
+def ref_jsonfmt(inp: str) -> str:
+    try:
+        return _jfmt(_jparse(inp), 0) + "\n"
+    except (_JErr, RecursionError):
+        return "ERR\n"
+
+
+def gen_jsonfmt(r: random.Random) -> list[str]:
+    cases = ['{"b":1,"a":[true,false,null]}', "[]", "{}", "  42  ", "1.50", "1e5", "-0", "01", "1.", ".5",
+             '{"a":1,}', "[1,2", '"\\u00e9\\ud83d\\ude00"', '"tab\\there"', '"\\x"', '{"a":1,"a":2}',
+             '{"z":{},"y":[[]]}', '"\\/"', "nul", '["a" "b"]', '{"\\u0001":"\\u001f"}', "", "  ",
+             '{"B":1,"a":2,"_":3}', '[1e-7, 2.0E+3, -12.5]', '"\\ud800"', '{"é":1,"e":2,"z":3}', "[1]x"]
+    cases = [c + "\n" for c in cases]
+
+    def rnd(d):
+        k = r.random()
+        if d == 0 or k < 0.3:
+            return r.choice(["1", "-3.25", "0", "true", "null", '"hi"', '"a\\nb"', '"Q\\"q"', "6.02e23", '"ü"'])
+        if k < 0.65:
+            return "[" + ", ".join(rnd(d - 1) for _ in range(r.randint(0, 4))) + "]"
+        keys = r.sample(["id", "name", "Zed", "alpha", "beta", "x1", "_k"], r.randint(0, 4))
+        return "{" + ",".join(f'"{key}":{rnd(d - 1)}' for key in keys) + "}"
+
+    for _ in range(14):
+        cases.append(rnd(4) + "\n")
+    return cases
+
+
+SPEC_JSONFMT = """\
+Read one JSON document (RFC 8259) from all of stdin and print it in canonical form.
+
+Parsing rules: the whole input must be exactly one JSON value, optionally surrounded
+by whitespace (space, tab, CR, LF). Anything else (trailing commas, leading zeros
+like `01`, `1.` or `.5`, unknown escapes, raw control characters inside strings,
+trailing garbage, empty input) is invalid: print `ERR`.
+If an object repeats a key, the last value wins.
+
+Output rules:
+- Objects: `{`, newline, one member per line as `"key": value`, members separated by
+  `,` at the end of the line, then `}` on its own line. Keys are sorted by comparing
+  their UTF-16 code units (like JavaScript's default sort). Indent nested levels by
+  two spaces per level. An empty object prints `{}`.
+- Arrays: same layout with one element per line, in input order. Empty prints `[]`.
+- Numbers: print the number's text exactly as it appeared in the input (so `1.50`,
+  `1e5` and `-0` print unchanged).
+- `true`, `false`, `null` print as is.
+- Strings: decode escapes (including \\uXXXX and surrogate pairs), then re-encode:
+  `"` -> `\\"`, `\\` -> `\\\\`, newline -> `\\n`, tab -> `\\t`, CR -> `\\r`; any other
+  character below U+0020, and any unpaired surrogate, becomes `\\u` plus 4 lowercase
+  hex digits. Every other character (including `/` and non-ASCII) is printed as
+  itself in UTF-8.
+End the output with a newline.
+"""
+
+# -------------------------------------------------------------------- dates
+_MD = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+
+
+def _leap(y):
+    return y % 4 == 0 and (y % 100 != 0 or y % 400 == 0)
+
+
+def _parse_date(s):
+    m = re.fullmatch(r"(\d{4})-(\d{2})-(\d{2})", s)
+    if not m:
+        return None
+    y, mo, d = map(int, m.groups())
+    if not (1 <= y <= 9999 and 1 <= mo <= 12):
+        return None
+    dim = 29 if mo == 2 and _leap(y) else _MD[mo - 1]
+    if not 1 <= d <= dim:
+        return None
+    import datetime
+    return datetime.date(y, mo, d)
+
+
+def ref_dates(inp: str) -> str:
+    import datetime
+    out = []
+    for line in inp.split("\n"):
+        if not line.strip():
+            continue
+        p = line.split()
+        try:
+            if len(p) == 2 and p[0] == "weekday":
+                d = _parse_date(p[1])
+                out.append(d.strftime("%A") if d else "ERR")
+            elif len(p) == 3 and p[1] == "+" and re.fullmatch(r"-?\d+", p[2]):
+                d = _parse_date(p[0])
+                if not d:
+                    out.append("ERR")
+                    continue
+                o = d.toordinal() + int(p[2])
+                if not 1 <= o <= datetime.date(9999, 12, 31).toordinal():
+                    out.append("ERR")
+                else:
+                    out.append(datetime.date.fromordinal(o).isoformat())
+            elif len(p) == 3 and p[1] == "-":
+                a, b = _parse_date(p[0]), _parse_date(p[2])
+                out.append(str((a - b).days) if a and b else "ERR")
+            else:
+                out.append("ERR")
+        except Exception:
+            out.append("ERR")
+    return "".join(x + "\n" for x in out)
+
+
+def gen_dates(r: random.Random) -> list[str]:
+    fixed = ["2024-02-28 + 1", "2023-02-28 + 1", "1900-02-28 + 1", "2000-02-28 + 1", "2024-03-01 - 2024-02-01",
+             "2023-03-01 - 2023-02-01", "weekday 2000-01-01", "weekday 1970-01-01", "weekday 0001-01-01",
+             "2023-02-29 + 0", "2023-13-01 + 1", "2023-00-10 + 1", "2023-04-31 - 2023-04-01", "9999-12-31 + 1",
+             "0001-01-01 + -1", "0001-01-01 - 9999-12-31", "2024-1-05 + 1", "weekday 2024-02-29", "2020-05-05 + -365",
+             "2020-05-05 + 1000000", "hello", "2020-05-05 * 3", "1582-10-04 + 1", "2020-05-05 + 1.5"]
+    cases = ["".join(f + "\n" for f in fixed[i:i + 4]) for i in range(0, len(fixed), 4)]
+    for _ in range(24):
+        lines = []
+        for _ in range(r.randint(1, 6)):
+            y, m, d = r.randint(1, 9999), r.randint(1, 12), r.randint(1, 31)
+            ds = f"{y:04d}-{m:02d}-{d:02d}"
+            k = r.random()
+            if k < 0.35:
+                lines.append(f"{ds} + {r.randint(-800000, 800000)}")
+            elif k < 0.7:
+                lines.append(f"{ds} - {r.randint(1, 9999):04d}-{r.randint(1, 12):02d}-{r.randint(1, 28):02d}")
+            else:
+                lines.append(f"weekday {ds}")
+        cases.append("".join(l + "\n" for l in lines))
+    return cases
+
+
+SPEC_DATES = """\
+Calendar arithmetic on the proleptic Gregorian calendar (the Gregorian leap-year
+rules applied to all years, with no 1582 gap), for dates 0001-01-01 to 9999-12-31.
+
+Each non-blank input line is one query; print one line per query:
+- `D + N`   D is a date, N an integer (may be negative). Print the date N days
+            after D as YYYY-MM-DD.
+- `D1 - D2` print the number of days from D2 to D1 (D1 minus D2; may be negative).
+- `weekday D` print the English weekday name of D (`Monday` ... `Sunday`).
+Dates are written exactly as YYYY-MM-DD (4-digit year, 2-digit month and day) and
+must exist (e.g. 2023-02-29 does not). Tokens are separated by single spaces.
+Print `ERR` for any malformed line, invalid date, or result outside the range.
+"""
+
+# ------------------------------------------------------------------ stackvm
+def ref_stackvm(inp: str) -> str:
+    prog = []
+    labels = {}
+    for raw in inp.split("\n"):
+        line = raw.split("#", 1)[0].strip()
+        if not line:
+            continue
+        if line.endswith(":") and re.fullmatch(r"[A-Za-z_]\w*:", line):
+            if line[:-1] in labels:
+                return "ERR duplicate label\n"
+            labels[line[:-1]] = len(prog)
+            continue
+        prog.append(line.split())
+    for ins in prog:
+        op = ins[0]
+        if op in ("push",):
+            if len(ins) != 2 or not re.fullmatch(r"-?\d+", ins[1]):
+                return "ERR bad instruction\n"
+        elif op in ("jmp", "jz", "call"):
+            if len(ins) != 2:
+                return "ERR bad instruction\n"
+            if ins[1] not in labels:
+                return "ERR unknown label\n"
+        elif op in ("add", "sub", "mul", "div", "mod", "dup", "swap", "drop", "over", "print", "ret", "halt", "lt", "eq"):
+            if len(ins) != 1:
+                return "ERR bad instruction\n"
+        else:
+            return "ERR bad instruction\n"
+    st, calls, out = [], [], []
+    pc, steps = 0, 0
+    need = {"add": 2, "sub": 2, "mul": 2, "div": 2, "mod": 2, "lt": 2, "eq": 2, "swap": 2, "over": 2,
+            "dup": 1, "drop": 1, "print": 1, "jz": 1}
+    while pc < len(prog):
+        steps += 1
+        if steps > 100000:
+            return "".join(out) + "ERR step limit\n"
+        ins = prog[pc]
+        op = ins[0]
+        pc += 1
+        if len(st) < need.get(op, 0):
+            return "".join(out) + "ERR stack underflow\n"
+        if op == "push":
+            st.append(int(ins[1]))
+        elif op in ("add", "sub", "mul", "div", "mod", "lt", "eq"):
+            b, a = st.pop(), st.pop()
+            if op in ("div", "mod") and b == 0:
+                return "".join(out) + "ERR division by zero\n"
+            if op == "add":
+                st.append(a + b)
+            elif op == "sub":
+                st.append(a - b)
+            elif op == "mul":
+                st.append(a * b)
+            elif op == "lt":
+                st.append(1 if a < b else 0)
+            elif op == "eq":
+                st.append(1 if a == b else 0)
+            else:
+                q = abs(a) // abs(b)
+                if (a < 0) != (b < 0):
+                    q = -q
+                st.append(q if op == "div" else a - q * b)
+        elif op == "dup":
+            st.append(st[-1])
+        elif op == "swap":
+            st[-1], st[-2] = st[-2], st[-1]
+        elif op == "over":
+            st.append(st[-2])
+        elif op == "drop":
+            st.pop()
+        elif op == "print":
+            out.append(f"{st.pop()}\n")
+        elif op == "jmp":
+            pc = labels[ins[1]]
+        elif op == "jz":
+            if st.pop() == 0:
+                pc = labels[ins[1]]
+        elif op == "call":
+            if len(calls) >= 1000:
+                return "".join(out) + "ERR call depth\n"
+            calls.append(pc)
+            pc = labels[ins[1]]
+        elif op == "ret":
+            if not calls:
+                return "".join(out) + "ERR return without call\n"
+            pc = calls.pop()
+        elif op == "halt":
+            break
+    return "".join(out)
+
+
+def gen_stackvm(r: random.Random) -> list[str]:
+    fact = "push 20\ncall fact\nprint\nhalt\nfact:\ndup\njz base\ndup\npush 1\nsub\ncall fact\nmul\nret\nbase:\ndrop\npush 1\nret\n"
+    loop = "push 0\ntop:\ndup\nprint\npush 1\nadd\ndup\npush 5\nlt\njz end\njmp top\nend:\n"
+    cases = [fact, loop, "push 1\nadd\n", "push 7\npush 0\ndiv\n", "push -7\npush 2\ndiv\nprint\npush -7\npush 2\nmod\nprint\n",
+             "x:\njmp x\n", "jmp nowhere\n", "push 1\npush\n", "frob\n", "ret\n", "a:\na:\n", "r:\ncall r\n",
+             "push 99999999999999999999\npush 3\nmul\nprint\n", "push 1 # one\n# comment only\n  push 2\nadd\nprint\n",
+             "push 5\nprint\nprint\n", "push 1\npush 2\nswap\nprint\nprint\n", "push 1\npush 2\nover\nprint\nprint\nprint\n",
+             "push 3\njz skip\npush 4\nprint\nskip:\npush 0\njz done\npush 5\nprint\ndone:\n", "", "halt\npush 1\nprint\n",
+             "push 2\npush 3\neq\nprint\npush 3\npush 3\neq\nprint\n", "push 1\nprint 2\n", "push 1x\n"]
+    ops = ["add", "sub", "mul", "div", "mod", "dup", "swap", "drop", "over", "print", "lt", "eq"]
+    for _ in range(7):
+        lines = [f"push {r.randint(-9, 9)}" for _ in range(3)]
+        for _ in range(r.randint(3, 15)):
+            lines.append(r.choice(ops) if r.random() < 0.6 else f"push {r.randint(-20, 20)}")
+        cases.append("".join(l + "\n" for l in lines))
+    return cases
+
+
+SPEC_STACKVM = """\
+Interpret a small stack-machine program read from stdin. Values are integers of
+unbounded size.
+
+Lexing: on each line, `#` starts a comment to end of line; strip surrounding
+whitespace; skip empty lines. A line `name:` (name = letter or underscore, then
+letters, digits, underscores) defines a label pointing at the next instruction.
+Every other line is an instruction: an opcode and its operands separated by spaces.
+
+Instructions (a = second from top, b = top; "pop" removes):
+  push N   push integer N (decimal, optional leading `-`)
+  add sub mul       pop b, a; push a+b / a-b / a*b
+  div mod           pop b, a; quotient truncated toward zero / remainder with the
+                    sign of a (so (a div b)*b + (a mod b) = a)
+  lt eq             pop b, a; push 1 if a<b / a==b else 0
+  dup               push a copy of the top      swap   exchange the top two
+  over              push a copy of the second   drop   pop and discard
+  print             pop and print the value on its own line
+  jmp L             jump to label L
+  jz L              pop; jump to L if the value is 0
+  call L            push the return position on a separate call stack, jump to L
+  ret               pop the call stack and jump there
+  halt              stop
+Execution starts at the first instruction and stops after the last one or at halt.
+
+Errors. Before running, validate the whole program; on the first problem print
+only that error (checked in this order for the whole program):
+  `ERR duplicate label` (a label defined twice), then, scanning instructions in
+  order, `ERR bad instruction` (unknown opcode, wrong operand count, or push operand
+  not an integer) or `ERR unknown label` (jmp/jz/call to an undefined label).
+At run time, print the output so far, then one error line, and stop:
+  `ERR stack underflow` (an instruction needs more values than the stack holds),
+  `ERR division by zero`, `ERR return without call`, `ERR call depth` (a call when
+  the call stack already holds 1000 entries), `ERR step limit` (about to execute
+  the 100001st instruction).
+"""
+
+
+TASKS = [
+    Task("intervals", SPEC_INTERVALS, ref_intervals,
+         ["3\n1 3\n2 6\n8 10\n", "2\n1 2\n3 4\n"], gen_intervals, ["sorting", "edge-cases"]),
+    Task("ledger", SPEC_LEDGER, ref_ledger,
+         ["OPEN a\nOPEN b\nDEPOSIT a 100\nTRANSFER a b 30\nBALANCE b\nWITHDRAW b 50\n"],
+         gen_ledger, ["state", "invariants"]),
+    Task("lru", SPEC_LRU, ref_lru,
+         ["2\nPUT a 1\nPUT b 2\nGET a\nPUT c 3\nGET b\nGET c\n"], gen_lru, ["state"]),
+    Task("toposort", SPEC_TOPOSORT, ref_toposort,
+         ["build: compile test\ntest: compile\ncompile:\n", "a: b\nb: a\n"], gen_toposort, ["graphs"]),
+    Task("calc", SPEC_CALC, ref_calc,
+         ["1+2*3\n(1+2)*3\n-7/2\n1/0\n2*(3\n"], gen_calc, ["parsing", "semantics-trap"]),
+    Task("rle", SPEC_RLE, ref_rle,
+         ["E aaab\nD 3a1b\nD 0a\n"], gen_rle, ["strings", "validation"]),
+    Task("bigsum", SPEC_BIGSUM, ref_bigsum,
+         ["3\n-10\n4\n"], gen_bigsum, ["numeric", "semantics-trap"]),
+    Task("wordfreq", SPEC_WORDFREQ, ref_wordfreq,
+         ["2\nthe cat and the hat\nThe end\n"], gen_wordfreq, ["strings", "sorting"]),
+    Task("jsonfmt", SPEC_JSONFMT, ref_jsonfmt,
+         ['{"b": [1, 2.50, {}], "a": "x\\u00e9\\n"}\n', "[1,]\n"], gen_jsonfmt, ["parsing", "hard", "ecosystem-trap"]),
+    Task("dates", SPEC_DATES, ref_dates,
+         ["2024-02-28 + 2\n2024-03-01 - 2023-03-01\nweekday 2024-01-01\n2023-02-29 + 1\n"], gen_dates,
+         ["calendar", "hard", "ecosystem-trap"]),
+    Task("stackvm", SPEC_STACKVM, ref_stackvm,
+         ["push 2\npush 3\nadd\nprint\npush 1\njz skip\npush 9\nprint\nskip:\npush 7\npush 0\ndiv\n"], gen_stackvm,
+         ["interpreter", "hard"]),
+]
+
+
+def build() -> None:
+    for t in TASKS:
+        d = HERE / "cases" / t.name
+        d.mkdir(parents=True, exist_ok=True)
+        r = random.Random(f"agent-native-lang/{t.name}/v1")
+        vis = [{"input": i, "output": t.ref(i)} for i in t.visible]
+        hid = [{"input": i, "output": t.ref(i)} for i in t.gen(r)]
+        (d / "visible.json").write_text(json.dumps(vis, indent=1))
+        (d / "hidden.json").write_text(json.dumps(hid, indent=1))
+        (d / "spec.md").write_text(t.spec)
+        print(f"{t.name}: {len(vis)} visible, {len(hid)} hidden")
+
+
+if __name__ == "__main__":
+    build()

@@ -1,0 +1,2 @@
+{"ts": 1797464717.5422778, "static_ok": false, "static_s": 0.346, "passed": 0, "total": 2, "src_bytes": 9110, "diag": "TS2339 [ERROR]: Property 'readAll' does not exist on type 'typeof Deno'.\n  const buf = await Deno.readAll(Deno.stdin);\n                         ~~~~~~~\n    at file:///Users/rhyslindmark/Documents/Code/agent-native-lang/eval/runs/oneshot-deepseek/jsonfmt-ts-0/solution.ts:286:26\n\nerror: Type checking failed.\n"}
+{"ts": 1797464723.528109, "static_ok": true, "static_s": 0.349, "passed": 2, "total": 2, "src_bytes": 9554}

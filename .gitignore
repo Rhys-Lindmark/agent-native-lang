@@ -1,0 +1,9 @@
+tools/
+.build/
+.grade_build/
+node_modules/
+target/
+.venv/
+__pycache__/
+*.pyc
+.DS_Store

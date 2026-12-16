@@ -1,0 +1,122 @@
+[
+ {
+  "input": "0\nPUT a 1\nGET a\n",
+  "output": "-1\n"
+ },
+ {
+  "input": "1\nPUT a 1\nPUT b 2\nGET a\nGET b\n",
+  "output": "-1\n2\n"
+ },
+ {
+  "input": "2\nPUT a 1\nPUT b 2\nGET a\nPUT c 3\nGET b\nGET a\nGET c\n",
+  "output": "1\n-1\n1\n3\n"
+ },
+ {
+  "input": "2\nPUT a 1\nPUT a 2\nPUT b 3\nPUT c 4\nGET a\nGET b\n",
+  "output": "-1\n3\n"
+ },
+ {
+  "input": "2\nPUT a 1\nPUT b 2\nPUT a 9\nPUT c 3\nGET a\nGET b\n",
+  "output": "9\n-1\n"
+ },
+ {
+  "input": "3\n",
+  "output": ""
+ },
+ {
+  "input": "3\nPUT a 86\nPUT a 74\nGET a\nPUT a 32\nGET a\nGET a\nPUT a 21\nPUT a 4\nPUT a 64\nPUT a 54\nGET a\nGET a\nPUT a 93\nGET a\nPUT a 54\nPUT a 57\nGET a\nPUT a 83\nPUT a 96\nPUT a 91\nPUT a 43\nGET a\nPUT a 14\nGET a\nPUT a 27\nGET a\nGET a\nGET a\nPUT a 98\nPUT a 47\nPUT a 16\nPUT a 65\nGET a\nPUT a 65\nPUT a 35\nGET a\nGET a\nGET a\nGET a\nGET a\nGET a\nGET a\nPUT a 24\nPUT a 22\nGET a\nGET a\nPUT a 75\n",
+  "output": "74\n32\n32\n54\n54\n93\n57\n43\n14\n27\n27\n27\n65\n35\n35\n35\n35\n35\n35\n35\n22\n22\n"
+ },
+ {
+  "input": "0\nGET a\nGET e\nPUT h 95\nGET e\nPUT b 13\nGET d\nGET f\nPUT g 13\nPUT c 84\nGET a\nGET c\nPUT c 61\nPUT e 20\nPUT c 0\nPUT f 34\nPUT f 25\nPUT a 91\nPUT c 76\nPUT h 38\nGET e\nPUT f 17\nPUT f 88\nGET g\nGET a\nPUT a 97\nPUT e 38\nGET d\nPUT e 27\nPUT c 74\nPUT d 51\nGET d\nGET d\nPUT b 88\nGET f\nPUT a 77\nGET b\nPUT c 49\nPUT a 46\nPUT g 64\nGET g\nGET c\nPUT g 86\nPUT f 31\nPUT d 13\nPUT e 29\nPUT a 80\nGET g\nPUT d 27\nGET d\nPUT d 34\nPUT g 42\nPUT c 96\nPUT d 89\nPUT d 33\nGET a\nGET e\nGET e\nGET c\nGET d\nPUT g 30\nGET d\nGET d\nPUT c 65\nPUT g 24\nPUT a 53\nGET c\nGET e\nGET g\nGET d\nPUT d 78\nPUT d 40\nPUT a 3\nPUT h 64\n",
+  "output": "-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n"
+ },
+ {
+  "input": "2\nGET c\nGET b\nPUT a 44\nPUT a 85\nGET c\nGET a\nPUT a 4\nPUT d 3\nGET e\nGET f\nGET e\nGET d\nGET d\nGET c\nGET c\nPUT e 86\nPUT a 17\nPUT b 41\nGET e\nPUT b 20\nPUT d 88\nPUT b 14\nGET d\nGET c\nGET d\nPUT d 66\nPUT b 43\nGET f\nPUT c 99\nPUT f 68\nGET e\nGET c\nGET e\nPUT b 6\nGET e\nPUT b 11\nPUT b 13\nGET b\nPUT c 92\nPUT a 75\nPUT b 46\nGET a\nGET d\nPUT f 24\nPUT c 38\nPUT d 29\nPUT e 59\nGET b\nGET d\nGET b\nGET d\nPUT e 89\nGET a\nPUT f 77\nGET a\nPUT a 27\nGET c\n",
+  "output": "-1\n-1\n-1\n85\n-1\n-1\n-1\n3\n3\n-1\n-1\n-1\n88\n-1\n88\n-1\n-1\n99\n-1\n-1\n13\n75\n-1\n-1\n29\n-1\n29\n-1\n-1\n-1\n"
+ },
+ {
+  "input": "2\nGET a\nPUT a 83\nPUT a 19\nGET b\n",
+  "output": "-1\n-1\n"
+ },
+ {
+  "input": "4\nPUT b 0\nPUT c 89\nGET c\nGET c\nGET e\nGET b\nGET b\nPUT b 69\nGET e\nPUT a 35\nPUT a 35\nPUT d 75\nGET c\nGET a\nGET d\nGET a\nPUT a 33\nPUT e 97\nPUT c 25\nGET d\nPUT a 50\nPUT e 3\nPUT a 34\nGET a\nPUT b 17\nGET e\nGET c\nPUT c 21\nPUT b 81\nPUT a 73\nGET a\nPUT c 82\nPUT a 77\nPUT b 49\nPUT b 98\nGET d\nGET a\nPUT c 25\nPUT c 24\nPUT c 26\nGET a\nGET d\nPUT b 4\nPUT b 73\nPUT a 86\nPUT e 9\nPUT d 4\nPUT c 77\nGET e\nPUT c 74\nPUT b 89\nGET d\nGET b\nPUT e 34\nGET b\nGET b\nGET d\n",
+  "output": "89\n89\n-1\n0\n0\n-1\n89\n35\n75\n35\n75\n34\n3\n-1\n73\n-1\n77\n77\n-1\n9\n4\n89\n89\n89\n4\n"
+ },
+ {
+  "input": "5\nPUT a 99\nPUT a 11\nPUT a 34\nPUT a 1\nPUT a 70\nGET a\nGET a\nGET a\nPUT a 95\nPUT a 31\nPUT a 87\nGET a\nPUT a 69\nPUT a 8\nGET a\nGET a\nGET a\nGET a\nPUT a 61\nPUT a 53\nPUT a 85\nGET a\nPUT a 47\nGET a\nPUT a 7\nPUT a 3\nGET a\n",
+  "output": "70\n70\n70\n87\n8\n8\n8\n8\n85\n47\n3\n"
+ },
+ {
+  "input": "3\nPUT a 52\nPUT a 38\nGET b\nGET b\nGET a\nPUT b 53\nPUT a 21\nGET a\nGET a\nPUT a 35\nPUT b 89\n",
+  "output": "-1\n-1\n38\n21\n21\n"
+ },
+ {
+  "input": "2\nPUT d 16\nGET a\nGET g\nPUT c 99\nPUT e 81\nPUT e 83\nPUT a 40\nGET f\nGET h\nGET g\nGET g\nPUT g 83\nPUT a 69\nGET e\nGET a\nGET f\nGET g\nPUT f 97\nGET c\nGET d\nGET f\nGET f\nGET e\nGET d\nPUT c 69\nPUT h 20\nPUT d 1\nPUT c 82\nPUT h 16\nPUT c 49\nGET e\nGET f\nGET g\nGET b\nPUT c 62\nPUT g 63\nPUT c 95\nPUT c 77\nPUT h 48\nGET h\nPUT h 68\nPUT a 56\nPUT h 6\nGET b\nGET f\nGET f\nGET f\nGET f\nPUT a 2\nGET d\nGET a\nGET f\nPUT d 59\nGET h\nGET d\nPUT h 76\nPUT d 72\nGET g\nPUT f 76\nGET h\nGET a\nPUT f 29\nPUT d 69\nPUT b 93\nPUT h 22\nGET b\nPUT h 29\nPUT e 84\nPUT a 58\nPUT f 80\nGET e\nPUT e 17\nGET a\nGET h\nPUT c 26\n",
+  "output": "-1\n-1\n-1\n-1\n-1\n-1\n-1\n69\n-1\n83\n-1\n-1\n97\n97\n-1\n-1\n-1\n-1\n-1\n-1\n48\n-1\n-1\n-1\n-1\n-1\n-1\n2\n-1\n-1\n59\n-1\n-1\n-1\n93\n-1\n-1\n-1\n"
+ },
+ {
+  "input": "0\nGET a\nPUT d 61\nPUT a 28\nGET a\nPUT c 32\nGET c\nPUT b 80\nGET d\nGET a\nGET d\nPUT a 25\nGET b\nGET b\nGET b\nPUT c 99\nPUT c 34\nGET c\nGET a\nPUT a 16\nGET b\nPUT d 97\nPUT a 84\nPUT a 39\nPUT b 76\nPUT d 7\nPUT b 19\nGET a\nGET a\nGET d\nPUT a 93\nGET c\nGET c\nGET c\nPUT a 39\nPUT a 39\nPUT c 59\nGET a\nGET a\nPUT b 29\nPUT b 74\nGET a\nGET c\nGET b\nGET c\nGET a\nPUT d 44\nGET c\nGET d\nPUT a 25\n",
+  "output": "-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n"
+ },
+ {
+  "input": "2\nPUT e 63\nGET a\nPUT b 81\nPUT c 36\nPUT a 6\nPUT a 40\nGET c\nGET d\nPUT b 13\nGET a\nGET e\nPUT e 12\nPUT e 2\nPUT d 88\nGET c\nGET a\nPUT e 71\nPUT b 33\nGET b\nPUT e 28\nGET c\nPUT c 80\nGET b\nGET c\nPUT e 48\nGET c\nPUT d 90\nPUT b 83\nPUT a 50\nGET b\nGET a\nPUT c 69\nGET d\nPUT e 54\nGET d\nGET e\nGET c\nPUT d 8\nPUT a 87\nPUT c 2\nPUT d 19\nGET d\nPUT c 79\nGET c\nPUT b 1\nPUT e 97\nPUT c 71\nPUT d 42\nGET d\nPUT b 45\nPUT c 8\nGET b\nPUT b 13\nPUT e 39\nPUT e 21\nGET d\nPUT c 74\nPUT a 98\nGET c\nGET e\n",
+  "output": "-1\n36\n-1\n-1\n-1\n-1\n-1\n33\n-1\n-1\n80\n80\n83\n50\n-1\n-1\n54\n69\n19\n79\n42\n45\n-1\n74\n-1\n"
+ },
+ {
+  "input": "1\nPUT e 31\nGET e\nGET d\nGET b\nPUT g 18\nGET d\n",
+  "output": "31\n-1\n-1\n-1\n"
+ },
+ {
+  "input": "4\nGET a\n",
+  "output": "-1\n"
+ },
+ {
+  "input": "4\nPUT g 22\nPUT e 29\nPUT c 5\nPUT f 20\nPUT d 25\nGET e\nGET f\nGET c\nGET c\nGET d\nGET d\nPUT b 64\nGET b\nPUT f 0\nPUT e 54\nPUT e 55\nGET e\nGET e\nPUT f 70\nPUT f 61\nGET e\nPUT a 76\nPUT b 33\nPUT c 15\nGET c\nGET d\nGET d\nPUT e 41\nPUT b 67\nPUT g 18\nPUT a 16\nGET f\nPUT e 82\nGET b\nPUT f 75\nGET f\nPUT f 75\nPUT d 69\nGET f\nPUT b 14\nGET a\nPUT b 6\nPUT b 82\nPUT c 89\nGET e\nGET c\nGET g\nPUT c 68\nGET b\nGET c\nPUT f 51\nGET b\nPUT d 99\nPUT e 66\nGET f\nGET e\nGET g\nPUT d 13\nPUT a 18\nPUT a 2\nGET d\n",
+  "output": "29\n20\n5\n5\n25\n25\n64\n55\n55\n55\n15\n-1\n-1\n-1\n67\n75\n75\n-1\n-1\n89\n-1\n82\n68\n82\n51\n66\n-1\n13\n"
+ },
+ {
+  "input": "5\nGET c\nPUT e 37\nPUT d 29\nGET b\nPUT b 82\nGET d\nGET b\nPUT a 29\n",
+  "output": "-1\n-1\n29\n82\n"
+ },
+ {
+  "input": "0\nGET b\nGET a\nPUT a 58\nGET a\nPUT a 74\nPUT b 29\nGET a\nPUT a 61\nGET a\nPUT a 63\nPUT b 39\nGET b\nPUT b 27\nGET b\nPUT a 44\nPUT b 34\nGET b\nPUT a 88\nPUT a 55\nPUT b 70\nPUT b 38\nGET b\nGET a\nPUT a 64\nGET b\nPUT b 85\nGET b\nPUT a 63\nGET b\nGET b\nPUT b 67\nGET a\nGET a\nPUT b 49\nPUT b 30\nGET b\nGET b\nPUT b 34\nPUT b 63\nPUT b 32\nPUT b 50\nPUT a 90\nGET a\nGET b\nGET b\nPUT a 48\nPUT a 12\nPUT b 88\nPUT b 0\nGET b\nPUT b 50\nGET b\nGET b\nGET a\nGET b\nPUT b 1\nGET b\nPUT b 75\nGET b\nPUT b 77\nGET b\nPUT b 90\nPUT b 62\nPUT b 84\n",
+  "output": "-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n"
+ },
+ {
+  "input": "4\nPUT b 98\nPUT a 49\nGET c\nPUT c 5\nGET a\nGET c\nPUT a 21\nGET a\nGET c\nPUT b 88\nPUT b 18\nPUT a 20\nGET b\nGET b\nPUT b 78\nGET b\nPUT b 17\nGET a\nGET b\nPUT a 98\nPUT a 48\nGET c\nGET b\nPUT b 80\nGET a\nPUT a 16\nPUT a 62\nPUT a 95\nGET a\nGET b\nPUT b 29\nGET c\nGET a\nPUT b 36\n",
+  "output": "-1\n49\n5\n21\n5\n18\n18\n78\n20\n17\n5\n17\n48\n95\n80\n5\n95\n"
+ },
+ {
+  "input": "5\nPUT b 78\nGET c\nPUT c 65\nGET c\nGET a\nPUT c 3\nGET c\nPUT c 99\nGET b\nGET b\nPUT a 59\nPUT a 16\nGET c\nGET b\nPUT a 83\nPUT a 23\nGET a\nGET c\nPUT a 97\nGET c\nPUT c 99\nPUT b 60\nGET a\nGET b\nGET c\nPUT a 74\nPUT a 48\nGET c\nPUT b 0\nPUT b 9\nPUT b 69\nGET a\nPUT a 31\nPUT a 72\nPUT a 0\nGET b\nPUT c 30\nPUT a 38\nPUT a 70\nPUT b 60\nPUT a 1\nGET a\nGET b\nPUT c 96\nPUT b 76\nPUT c 40\nPUT c 93\nPUT b 94\nGET b\nPUT c 21\nGET c\nGET c\nGET a\nPUT a 68\nPUT c 19\nGET a\nPUT c 20\nGET b\nPUT c 12\n",
+  "output": "-1\n65\n-1\n3\n78\n78\n99\n78\n23\n99\n99\n97\n60\n99\n99\n48\n69\n1\n60\n94\n21\n21\n1\n68\n94\n"
+ },
+ {
+  "input": "2\nGET c\nGET c\nPUT e 39\nGET e\nPUT f 70\nGET f\nGET d\nGET c\nGET c\nGET f\nPUT e 94\nGET a\nPUT d 26\nGET d\nGET f\nGET f\nPUT d 14\nPUT f 38\nGET e\nGET f\nGET f\nGET f\nGET f\nGET f\nGET e\nPUT a 70\nPUT a 69\nPUT f 76\nPUT f 71\nGET d\nGET c\nGET e\nPUT e 32\nPUT c 51\nPUT e 96\nGET a\nGET d\nGET b\nGET f\nGET a\nPUT d 49\nGET b\nPUT d 30\nPUT e 13\nGET e\nPUT d 88\nGET a\nPUT c 48\nPUT d 65\nPUT d 38\nGET f\nPUT b 96\nGET e\nPUT d 95\nPUT a 75\nPUT e 16\nPUT d 34\nPUT d 18\nPUT a 11\nPUT e 75\nGET d\nPUT f 96\nGET f\nPUT d 90\nGET d\nGET d\nGET c\nPUT e 16\nPUT f 58\nGET e\n",
+  "output": "-1\n-1\n39\n70\n-1\n-1\n-1\n70\n-1\n26\n-1\n-1\n-1\n38\n38\n38\n38\n38\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n13\n-1\n-1\n-1\n-1\n96\n90\n90\n-1\n16\n"
+ },
+ {
+  "input": "1\nPUT a 13\nGET a\nPUT a 32\nPUT a 90\nPUT a 2\nPUT a 41\nPUT a 96\nPUT a 40\nPUT a 42\nPUT a 87\nPUT a 66\nGET a\nPUT a 83\nPUT a 87\nPUT a 71\nGET a\nPUT a 80\nGET a\nGET a\nGET a\nGET a\nGET a\nGET a\nGET a\nPUT a 63\nGET a\nGET a\nGET a\nPUT a 15\nPUT a 15\nGET a\nPUT a 14\nPUT a 58\nPUT a 27\nGET a\nGET a\nGET a\nGET a\nPUT a 1\nPUT a 53\n",
+  "output": "13\n66\n71\n80\n80\n80\n80\n80\n80\n80\n63\n63\n63\n15\n27\n27\n27\n27\n"
+ },
+ {
+  "input": "5\nPUT f 97\nGET h\nPUT g 97\nPUT h 38\nPUT e 24\nGET d\nGET c\nPUT h 54\nPUT g 65\nPUT c 13\nGET c\nPUT c 41\nPUT e 33\nGET f\nPUT a 0\nPUT a 4\nPUT f 95\nGET a\nGET e\nGET c\nPUT c 18\nGET a\nPUT d 45\nPUT a 30\nPUT f 7\nGET a\nPUT g 89\nPUT c 33\nPUT e 82\nGET e\nGET b\nPUT g 70\nPUT a 43\nPUT f 21\nPUT f 83\nPUT c 64\nGET a\nGET h\nPUT b 95\nGET e\nPUT c 53\nGET b\nPUT d 30\nPUT c 73\nGET a\nGET f\nPUT e 33\nGET a\nGET c\nPUT b 66\nPUT d 46\nGET g\nPUT b 39\nGET e\nPUT b 95\nGET g\nGET f\nPUT b 82\nGET d\nPUT c 93\n",
+  "output": "-1\n-1\n-1\n13\n97\n4\n33\n41\n4\n30\n82\n-1\n43\n-1\n-1\n95\n43\n83\n43\n73\n-1\n33\n-1\n-1\n46\n"
+ },
+ {
+  "input": "5\nGET b\nPUT b 93\nGET b\nGET b\nPUT b 28\nGET b\nPUT c 20\nPUT c 0\nPUT c 72\nGET c\nPUT b 44\nGET c\nPUT b 53\nGET b\n",
+  "output": "-1\n93\n93\n28\n72\n72\n53\n"
+ },
+ {
+  "input": "5\nPUT a 75\nGET c\nPUT d 1\nGET e\nPUT a 77\nGET e\nPUT d 5\nGET b\nPUT b 0\nGET a\nGET d\nGET d\nPUT d 50\nGET b\nGET b\nPUT c 68\nPUT e 63\nPUT c 64\nGET d\nPUT d 40\nPUT e 36\nPUT c 9\nPUT c 84\nPUT a 45\nPUT e 15\nPUT a 15\nPUT e 61\nGET b\nPUT c 46\nPUT c 71\nGET c\nPUT b 36\nPUT a 30\nPUT c 70\nGET b\nPUT b 77\nGET d\nPUT a 93\nGET b\nPUT c 12\nGET c\nGET e\nGET a\nPUT b 59\nPUT b 8\nPUT c 1\nGET b\nGET a\nGET c\nGET a\n",
+  "output": "-1\n-1\n-1\n-1\n77\n5\n5\n0\n0\n50\n0\n71\n36\n40\n77\n12\n61\n93\n8\n93\n1\n93\n"
+ },
+ {
+  "input": "1\nGET a\nPUT a 3\nPUT a 40\nPUT a 65\nGET a\nGET a\nPUT a 89\nGET a\nPUT a 84\nPUT a 72\nGET a\nPUT a 24\nPUT a 27\nPUT a 22\nPUT a 83\nPUT a 85\nPUT a 54\nGET a\nPUT a 33\nGET a\nGET a\nPUT a 10\nGET a\nGET a\nPUT a 85\nGET a\nPUT a 7\nGET a\nPUT a 87\nPUT a 38\nGET a\nGET a\nPUT a 14\nPUT a 50\nPUT a 76\nPUT a 88\nGET a\n",
+  "output": "-1\n65\n65\n89\n72\n54\n33\n33\n10\n10\n85\n7\n38\n38\n88\n"
+ },
+ {
+  "input": "3\nPUT a 26\nGET a\nGET d\nPUT e 29\nGET c\nGET d\nPUT c 11\nGET b\nPUT b 29\nGET c\nGET a\nGET c\nPUT e 68\nPUT a 59\nPUT e 54\nGET b\nGET b\nPUT b 71\n",
+  "output": "26\n-1\n-1\n-1\n-1\n11\n-1\n11\n-1\n-1\n"
+ }
+]

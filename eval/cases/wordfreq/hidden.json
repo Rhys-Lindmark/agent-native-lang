@@ -1,0 +1,122 @@
+[
+ {
+  "input": "3\n",
+  "output": ""
+ },
+ {
+  "input": "0\nhello hello\n",
+  "output": ""
+ },
+ {
+  "input": "5\nThe the THE cat\n",
+  "output": "the 3\ncat 1\n"
+ },
+ {
+  "input": "2\nb a b a c\n",
+  "output": "a 2\nb 2\n"
+ },
+ {
+  "input": "10\nit's don't it's\n",
+  "output": "it 2\ns 2\ndon 1\nt 1\n"
+ },
+ {
+  "input": "2\nx1 x1 x2, x2. x10\n",
+  "output": "x1 2\nx2 2\n"
+ },
+ {
+  "input": "1\n  \n\n  \n",
+  "output": ""
+ },
+ {
+  "input": "3\nCaf\u00e9 caf\u00e9 na\u00efve\n",
+  "output": "caf 2\nna 1\nve 1\n"
+ },
+ {
+  "input": "3\na rho-Beta\nb, x9!Beta delta\tgamma!x9. Beta, Beta'delta b!delta  rho, x9. rho  alpha'x9!x9. x9, alpha\ndelta b!delta. pi. a, delta gamma\ta\tgamma\tgamma\talpha-a!gamma\tgamma  rho Beta  gamma\nAb, Ab. pi'pi-a  rho!\n",
+  "output": "gamma 7\ndelta 6\nx9 6\n"
+ },
+ {
+  "input": "8\na!alpha!rho. rho gamma\tpi\nb\tgamma  rho\tpi'delta\tBeta!Ab!Ab. a. rho\nrho'pi. Beta\na rho  x9 rho'alpha gamma, Beta. rho!x9\nb!b\t\n",
+  "output": "rho 8\na 3\nb 3\nbeta 3\ngamma 3\npi 3\nab 2\nalpha 2\n"
+ },
+ {
+  "input": "6\na!x9, delta'b-x9\tdelta\talpha\ndelta\tgamma-gamma rho'gamma-delta. Ab'a-gamma. Beta. gamma-rho. pi'b\tBeta\tdelta, a!pi Ab\npi, pi-delta!Beta'Beta\trho\ta x9!a!Beta. gamma!gamma. pi. x9 gamma pi!Beta-b Beta\nrho, rho\ndelta  Ab\tpi'b-x9  rho, delta\nb, rho. delta a\n\n",
+  "output": "delta 9\ngamma 8\nbeta 7\npi 7\nrho 7\na 6\n"
+ },
+ {
+  "input": "1\nalpha\nrho Beta gamma, gamma\npi  pi-x9!x9'x9 rho\trho rho'a'b\tBeta gamma rho. pi\nAb. pi\nBeta\nx9\tgamma, x9\nrho  delta'gamma alpha, x9, b  pi-x9!Ab, rho-Beta\tdelta  delta'a\tAb  alpha'a-a-Ab\ngamma\tx9\tgamma'Beta, Beta\tgamma!alpha  Beta!alpha  rho'b. alpha\ta  pi\na\tgamma, a\tBeta\nalpha!pi, b Beta-rho!Beta  alpha'gamma!Ab, b\ngamma. delta\ngamma!Beta, rho-rho  gamma. alpha\ndelta. a  Beta, delta. a\tdelta pi!x9  b!a\npi-Beta!alpha\tAb, b-x9'rho. x9!Ab\ngamma!pi. alpha-gamma \n",
+  "output": "gamma 15\n"
+ },
+ {
+  "input": "5\nBeta!rho\tdelta  delta!pi\nAb  x9. alpha\nb, Ab-x9'Ab\npi'delta  b!b\nBeta\tBeta\nBeta!alpha!a  delta!rho. delta'Beta rho  b  x9. delta-a  b\tb\ndelta  rho\tAb!x9. pi\ndelta-gamma\tgamma'b\tpi. rho. a-delta!alpha'b!Ab!rho\talpha  b. b-Ab!alpha\nrho-delta b!alpha x9, rho rho b'alpha\talpha\nb  gamma, alpha  a\na-x9\talpha  x9 Beta\nalpha a-Ab, x9\ndelta delta, delta\trho\nalpha \n",
+  "output": "b 13\ndelta 13\nalpha 12\nrho 10\nx9 8\n"
+ },
+ {
+  "input": "0\nBeta\nAb, gamma-pi. rho\nAb. Ab!\n",
+  "output": ""
+ },
+ {
+  "input": "8\nalpha\na'rho. x9 b-x9'alpha!Ab\nrho a-x9-b. b\tBeta-Beta!delta'b'b  Ab  x9, Ab alpha. b!b. Ab\tb\nx9, Beta\tAb  pi a\nAb. Beta. rho, x9, a. b'Beta-a\nb!rho  Beta\ngamma\tAb. pi!x9\nalpha'a. gamma-a!a  Ab-Ab\npi pi Ab pi. a\nrho-rho  Ab\tx9. alpha\ngamma\nAb gamma gamma-rho delta-pi\nx9 pi delta, delta\ta\nrho  alpha pi\tx9!rho. rho!pi  alpha, x9'delta  Ab!alpha!gamma!Ab\tpi!gamma'a  gamma\ngamma-a-delta'a'delta!x9. pi  gamma. Beta\tgamma-gamma Ab!delta Beta!rho\t\n",
+  "output": "ab 15\na 13\ngamma 12\nx9 12\npi 11\nrho 11\nb 10\nalpha 8\n"
+ },
+ {
+  "input": "1\npi. a'gamma. Beta. a!pi!b alpha\tb!b  a\tx9 rho\tgamma-pi'x9'pi\tx9, b  x9!b-alpha, b!x9-pi  Ab. gamma!a'Ab\tBeta  x9 delta-alpha!alpha-alpha'delta  alpha, Ab-pi Beta\nb, gamma. delta-x9. delta\ndelta'x9 delta'x9'b, gamma\nBeta. alpha  gamma'gamma. delta  rho-alpha!Ab  a\ndelta  gamma, alpha'a  alpha pi\ndelta!b  x9, \n",
+  "output": "alpha 10\n"
+ },
+ {
+  "input": "7\ndelta-Ab'gamma b\tBeta  alpha!Beta-pi!alpha, delta, gamma  alpha-pi!x9!Ab, Beta-delta!alpha, Ab. Ab  alpha\nalpha!gamma'x9!x9. x9  a!Beta-b!Beta\nx9. b. x9-b. pi\nx9 alpha rho. delta delta  rho. pi, a'b\tpi  x9. pi rho-pi\tpi\tBeta, Beta\ta!b  b\ngamma\nalpha'alpha Ab\talpha\tdelta\tAb!Ab alpha\tx9\tBeta  delta, pi  gamma!b delta rho!delta a-pi pi. pi!b. a\trho  Beta!b!b-delta  x9\talpha\nx9, b, \n",
+  "output": "alpha 12\nb 12\npi 12\nx9 11\ndelta 10\nbeta 9\nab 7\n"
+ },
+ {
+  "input": "8\nrho!Beta-gamma, rho delta\talpha  x9 Ab pi'gamma!alpha\ngamma. rho\nalpha\tgamma-a  delta, alpha\tpi, pi. Beta delta'b'rho-pi-Beta'a'gamma. x9. Ab  Ab, a rho-Beta\talpha'Beta!delta\tgamma-gamma!Ab'gamma. Ab, a\tBeta. pi\ta. b. gamma!gamma  pi, gamma  x9!rho\nAb. b  pi Beta. Ab  alpha!a\nalpha-b x9. pi, pi, delta  Beta'x9  a\tBeta'alpha, Beta\talpha\npi  delta'b'b\trho  pi, x9\tx9\ta, \n",
+  "output": "gamma 11\npi 11\nbeta 10\nalpha 9\na 8\nab 7\nrho 7\nx9 7\n"
+ },
+ {
+  "input": "7\npi\talpha, b\talpha!gamma\trho!b'Beta\nAb!alpha\talpha-alpha\tpi\nalpha'x9. gamma  pi, gamma  a-rho'pi\nAb. alpha\nrho'b  a, rho, delta!b\npi\nb\tx9\tdelta\n\n",
+  "output": "alpha 7\nb 5\npi 5\nrho 4\ngamma 3\na 2\nab 2\n"
+ },
+ {
+  "input": "6\nalpha!gamma!delta alpha\tdelta!alpha!x9\nalpha  pi, Ab-rho-x9. a. gamma\nBeta Beta-x9\ngamma, pi\trho-delta-alpha. x9 alpha!gamma-x9  x9'rho'a x9 x9'pi b, b-Beta rho-b. pi\ngamma\trho-delta  rho delta\nb\na-pi-Ab  x9 x9'gamma, pi-b'b!Beta. x9  Ab alpha\nAb-alpha-alpha, Ab\tx9. a. alpha\tAb!\n",
+  "output": "x9 12\nalpha 10\nab 6\nb 6\ngamma 6\npi 6\n"
+ },
+ {
+  "input": "2\nalpha. rho'Ab-rho-pi-\n",
+  "output": "rho 2\nab 1\n"
+ },
+ {
+  "input": "6\ndelta  a  a'x9\talpha'Beta  delta\nb!Beta\npi-alpha\ta  rho-Ab-Ab-Beta b, Ab-rho, x9, alpha pi, alpha\nb rho. delta\ndelta\tBeta'delta\nb\tBeta. a  gamma-b  rho-rho'Ab-Beta a rho!x9\tgamma!\n",
+  "output": "beta 6\nrho 6\na 5\nb 5\ndelta 5\nab 4\n"
+ },
+ {
+  "input": "5\na!a'Ab, a. Beta\tBeta\nrho\ndelta!x9\npi Beta, Ab-delta a alpha-gamma delta  gamma\nx9!x9\nAb Ab!rho. gamma'delta\trho!delta\nBeta, Beta. delta\talpha\tBeta, delta. rho!pi, gamma. alpha. x9\tAb. pi!Ab. rho, gamma\nrho  gamma!Beta, a. Ab\tBeta!gamma alpha\ta  Ab-b!delta, Beta-rho. rho\nx9!a'pi  pi'alpha!pi delta-x9\na. Beta!Ab. alpha\nrho\nb\nalpha, alpha!alpha'gamma!Beta. gamma\nBeta, b  gamma  Ab  alpha\tgamma\ndelta-pi delta\tpi\nrho'\n",
+  "output": "beta 12\ndelta 11\ngamma 11\nab 10\nalpha 10\n"
+ },
+ {
+  "input": "4\nrho, rho, Beta \n",
+  "output": "rho 2\nbeta 1\n"
+ },
+ {
+  "input": "8\nBeta. x9-delta-b rho, pi!x9 pi, Ab-Beta\tx9!b\nx9!rho, rho\na-alpha-pi\nBeta'alpha'Beta  x9\tx9. pi'delta alpha!\n",
+  "output": "x9 6\nbeta 4\npi 4\nalpha 3\nrho 3\nb 2\ndelta 2\na 1\n"
+ },
+ {
+  "input": "4\ndelta!pi-gamma-a, x9'Beta'delta  alpha\tdelta\tb  b  delta  a  Beta  pi\tdelta, pi-b\tpi  alpha\tAb  pi  rho. Beta\nBeta. gamma  x9, x9-x9!a!Ab x9 alpha'pi'rho-alpha!delta\nx9'Ab. gamma delta b, delta'x9, pi. pi!a'b-Ab!Beta!a\tgamma'rho\tAb-alpha\npi  a Beta Beta. delta\ndelta. pi\nalpha\nAb. x9  rho\ta-Beta!delta delta. a\tBeta\nalpha!alpha\ngamma. rho\tgamma  b\tBeta gamma. alpha, x9. delta\tx9, rho  alpha\talpha\nalpha\ndelta  b. pi'x9. x9\nb!a  alpha, b x9, rho  alpha-\n",
+  "output": "alpha 14\ndelta 14\nx9 13\npi 11\n"
+ },
+ {
+  "input": "3\nb-rho, delta, Beta\na, a, x9!Ab b\nb, rho x9!b-alpha  alpha  alpha\tdelta, x9-b  delta\nrho-alpha\nBeta Beta x9  pi b, Beta, gamma!rho\nBeta'Beta b. Beta\nrho\ndelta x9'x9\tAb!delta b\ndelta\na  b!b, a. x9'gamma  pi-Beta-alpha. x9-b pi-pi\nrho-x9, pi, delta pi, a  Ab-x9. pi-pi  \n",
+  "output": "b 11\nx9 10\nbeta 8\n"
+ },
+ {
+  "input": "5\nrho'Ab  gamma\nBeta\nalpha rho. pi. x9 delta-b'Beta, alpha b\tpi\nBeta-rho!gamma'a. pi'x9-gamma, Ab'a'b Ab'Beta!x9. Ab\tdelta!\n",
+  "output": "ab 4\nbeta 4\nb 3\ngamma 3\npi 3\n"
+ },
+ {
+  "input": "4\nAb  b!pi'b\ngamma\npi-Beta. alpha\ta\nBeta\ndelta. gamma, alpha'a-a, b\tgamma\ndelta, alpha\tdelta-rho\nBeta\tBeta\talpha!alpha\talpha, gamma!rho  alpha!x9 rho'gamma Ab\ngamma, b\npi  a\tdelta  Beta!Ab Beta!gamma'pi!Ab!pi x9  Beta\ndelta. delta-delta. pi, delta-gamma b\tx9!b'alpha!delta. rho rho'b  a, gamma. b, rho b\nb\nrho'Beta'pi Ab'pi\nBeta!Ab-x9. x9-alpha\ta. delta\na-a, a\nalpha!delta-Beta\tb, a\na'b Ab-Beta, x9. b, gamma. b, Beta, b\talpha  Beta'alpha. a-Ab!a!gamma'b!Ab-Ab. x9, delta'alpha\talpha\na, Ab \n",
+  "output": "b 16\na 14\nalpha 14\nbeta 13\n"
+ },
+ {
+  "input": "8\nalpha'pi\nb, rho\tgamma\trho  pi'Ab-b\tb-gamma x9!rho. delta\tgamma'Beta\tAb-gamma. b\trho\trho. a!Ab!gamma. pi, a\nrho\tAb, Ab x9\tAb\ta\ngamma\tx9  a\nx9  delta Ab  Ab\nrho-Ab!gamma'rho!delta\nb x9  x9'Ab\nx9. delta\nb'gamma-Ab. a-x9!alpha, Beta a\tx9-x9!Beta!a\trho, alpha  gamma\tgamma a  Ab  pi-delta  rho\nx9 b, x9\nrho a\tAb  pi rho\nalpha!rho\nBeta\tBeta\talpha\tdelta!a-pi\ngamma!b a!gamma\ndelta  alpha\nAb\ndelta. delta\npi-rho!delta\trho  pi  pi'alpha\nAb, x9. a'delta. alpha!Ab  pi\talpha\na-pi, rho!Beta'x9\nrho!a\t\n",
+  "output": "rho 17\nab 16\na 14\nx9 14\ngamma 12\ndelta 11\npi 11\nalpha 9\n"
+ }
+]

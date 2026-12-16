@@ -1,0 +1,6 @@
+[
+ {
+  "input": "push 2\npush 3\nadd\nprint\npush 1\njz skip\npush 9\nprint\nskip:\npush 7\npush 0\ndiv\n",
+  "output": "5\n9\nERR division by zero\n"
+ }
+]

@@ -1,0 +1,6 @@
+[
+ {
+  "input": "2\nthe cat and the hat\nThe end\n",
+  "output": "the 3\nand 1\n"
+ }
+]

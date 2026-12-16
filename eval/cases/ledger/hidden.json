@@ -1,0 +1,122 @@
+[
+ {
+  "input": "",
+  "output": "TOTAL 0\n"
+ },
+ {
+  "input": "BALANCE x\n",
+  "output": "ERR unknown\nTOTAL 0\n"
+ },
+ {
+  "input": "OPEN a\nOPEN a\nBALANCE a\n",
+  "output": "OK\nERR exists\n0\nTOTAL 0\n"
+ },
+ {
+  "input": "OPEN a\nDEPOSIT a 0\nDEPOSIT a -5\nWITHDRAW a 1\n",
+  "output": "OK\nERR amount\nERR amount\nERR insufficient\nTOTAL 0\n"
+ },
+ {
+  "input": "OPEN a\nOPEN b\nDEPOSIT a 10\nTRANSFER a a 5\nTRANSFER a c 5\nTRANSFER a b 10\nBALANCE a\nBALANCE b\n",
+  "output": "OK\nOK\nOK\nERR self\nERR unknown\nOK\n0\n10\nTOTAL 10\n"
+ },
+ {
+  "input": "OPEN a\nDEPOSIT a 10\nWITHDRAW a 10\nWITHDRAW a 1\n",
+  "output": "OK\nOK\nOK\nERR insufficient\nTOTAL 0\n"
+ },
+ {
+  "input": "OPEN a\nOPEN b\nTRANSFER a b 0\nTRANSFER c a 5\n",
+  "output": "OK\nOK\nERR amount\nERR unknown\nTOTAL 0\n"
+ },
+ {
+  "input": "TRANSFER erin alice 167\nDEPOSIT carol 385\nDEPOSIT bob 285\nOPEN bob\nOPEN alice\nDEPOSIT carol 419\nWITHDRAW erin 265\nTRANSFER alice alice -4\nDEPOSIT alice 157\nOPEN dave\nDEPOSIT bob 294\n",
+  "output": "ERR unknown\nERR unknown\nERR unknown\nOK\nOK\nERR unknown\nERR unknown\nERR self\nOK\nOK\nOK\nTOTAL 451\n"
+ },
+ {
+  "input": "OPEN carol\nOPEN carol\nOPEN bob\nBALANCE dave\nWITHDRAW dave -7\nWITHDRAW alice 119\nDEPOSIT alice -3\nTRANSFER dave erin 163\nDEPOSIT erin -9\nBALANCE bob\nDEPOSIT carol 58\nWITHDRAW dave -4\nTRANSFER bob bob 423\nOPEN carol\nDEPOSIT alice 311\nBALANCE bob\nWITHDRAW alice 320\nTRANSFER alice dave 0\nDEPOSIT alice -6\n",
+  "output": "OK\nERR exists\nOK\nERR unknown\nERR unknown\nERR unknown\nERR unknown\nERR unknown\nERR unknown\n0\nOK\nERR unknown\nERR self\nERR exists\nERR unknown\n0\nERR unknown\nERR unknown\nERR unknown\nTOTAL 58\n"
+ },
+ {
+  "input": "DEPOSIT carol 175\nWITHDRAW dave -3\nWITHDRAW erin 191\nDEPOSIT erin 300\nTRANSFER dave bob 420\nBALANCE erin\nOPEN bob\nTRANSFER carol erin 256\nOPEN bob\nTRANSFER erin dave 263\nOPEN erin\nTRANSFER erin erin 103\nWITHDRAW dave 323\nTRANSFER carol carol 0\nOPEN bob\nBALANCE carol\n",
+  "output": "ERR unknown\nERR unknown\nERR unknown\nERR unknown\nERR unknown\nERR unknown\nOK\nERR unknown\nERR exists\nERR unknown\nOK\nERR self\nERR unknown\nERR unknown\nERR exists\nERR unknown\nTOTAL 0\n"
+ },
+ {
+  "input": "TRANSFER erin erin -6\nDEPOSIT carol 376\nDEPOSIT bob 46\nOPEN carol\nOPEN bob\nBALANCE dave\nTRANSFER bob bob 0\nDEPOSIT alice -9\nDEPOSIT alice 313\nTRANSFER bob carol 34\nBALANCE carol\nTRANSFER carol alice 50\nDEPOSIT dave -1\nTRANSFER dave alice 0\nBALANCE alice\nTRANSFER dave bob -1\nTRANSFER carol alice 469\nDEPOSIT carol 380\nDEPOSIT dave 0\nWITHDRAW dave 0\nTRANSFER erin dave -8\nOPEN dave\nBALANCE carol\nDEPOSIT dave 0\nTRANSFER alice erin 3\nOPEN dave\nOPEN carol\nBALANCE dave\nWITHDRAW bob 465\nWITHDRAW erin 158\nDEPOSIT carol 87\nDEPOSIT dave 210\nOPEN carol\nDEPOSIT bob 231\nDEPOSIT carol 18\nDEPOSIT erin 490\nTRANSFER bob dave -8\nWITHDRAW erin 367\nOPEN dave\nWITHDRAW erin 38\nWITHDRAW alice 359\nTRANSFER carol alice 302\nDEPOSIT bob 137\nTRANSFER alice alice -3\nDEPOSIT alice 224\nDEPOSIT bob -2\nDEPOSIT dave 193\nDEPOSIT carol 0\nOPEN alice\nTRANSFER bob dave 55\nBALANCE carol\nWITHDRAW dave -1\nBALANCE erin\nBALANCE erin\nOPEN erin\nDEPOSIT alice 246\nOPEN carol\nDEPOSIT carol 3\nOPEN alice\n",
+  "output": "ERR unknown\nERR unknown\nERR unknown\nOK\nOK\nERR unknown\nERR self\nERR unknown\nERR unknown\nERR insufficient\n0\nERR unknown\nERR unknown\nERR unknown\nERR unknown\nERR unknown\nERR unknown\nOK\nERR unknown\nERR unknown\nERR unknown\nOK\n380\nERR amount\nERR unknown\nERR exists\nERR exists\n0\nERR insufficient\nERR unknown\nOK\nOK\nERR exists\nOK\nOK\nERR unknown\nERR amount\nERR unknown\nERR exists\nERR unknown\nERR unknown\nERR unknown\nOK\nERR unknown\nERR unknown\nERR amount\nOK\nERR amount\nOK\nOK\n485\nERR amount\nERR unknown\nERR unknown\nOK\nOK\nERR exists\nOK\nERR exists\nTOTAL 1505\n"
+ },
+ {
+  "input": "TRANSFER alice carol 0\nTRANSFER carol alice 147\nBALANCE bob\nTRANSFER dave bob 496\nBALANCE carol\nWITHDRAW erin 0\nTRANSFER carol bob -8\nDEPOSIT bob 0\nDEPOSIT carol 420\nOPEN dave\n",
+  "output": "ERR unknown\nERR unknown\nERR unknown\nERR unknown\nERR unknown\nERR unknown\nERR unknown\nERR unknown\nERR unknown\nOK\nTOTAL 0\n"
+ },
+ {
+  "input": "TRANSFER bob dave 0\nOPEN dave\nTRANSFER alice alice 353\nTRANSFER carol bob 0\nDEPOSIT bob -1\nOPEN erin\nOPEN dave\nOPEN alice\nOPEN erin\nTRANSFER carol dave 454\nTRANSFER bob carol 263\nDEPOSIT erin 73\nDEPOSIT alice 0\nDEPOSIT dave 394\n",
+  "output": "ERR unknown\nOK\nERR unknown\nERR unknown\nERR unknown\nOK\nERR exists\nOK\nERR exists\nERR unknown\nERR unknown\nOK\nERR amount\nOK\nTOTAL 467\n"
+ },
+ {
+  "input": "WITHDRAW alice 0\nOPEN carol\nWITHDRAW alice 55\nTRANSFER carol carol 0\nBALANCE alice\nBALANCE bob\nBALANCE dave\nWITHDRAW carol 0\nTRANSFER carol alice 301\nWITHDRAW erin -7\nOPEN bob\nBALANCE dave\nDEPOSIT bob 0\nBALANCE carol\nTRANSFER carol erin -8\nDEPOSIT alice -1\nWITHDRAW bob 413\nTRANSFER dave dave 411\nTRANSFER bob bob -9\nDEPOSIT dave 320\nWITHDRAW erin 18\nWITHDRAW carol 419\nDEPOSIT erin 23\nDEPOSIT carol 46\nTRANSFER carol bob 464\nWITHDRAW carol -9\nBALANCE bob\nOPEN dave\nDEPOSIT alice 70\nWITHDRAW erin -8\nDEPOSIT alice 184\nBALANCE dave\nDEPOSIT dave 137\nTRANSFER alice bob 0\nOPEN bob\nWITHDRAW alice -8\nDEPOSIT bob -8\nOPEN bob\nTRANSFER erin dave 167\nWITHDRAW dave 370\nWITHDRAW carol 39\nBALANCE alice\nTRANSFER alice alice 409\nBALANCE alice\nDEPOSIT dave 0\nTRANSFER dave erin 135\nWITHDRAW bob 0\nBALANCE dave\nOPEN carol\nTRANSFER bob erin 242\nDEPOSIT dave -9\nBALANCE alice\nOPEN dave\n",
+  "output": "ERR unknown\nOK\nERR unknown\nERR self\nERR unknown\nERR unknown\nERR unknown\nERR amount\nERR unknown\nERR unknown\nOK\nERR unknown\nERR amount\n0\nERR unknown\nERR unknown\nERR insufficient\nERR unknown\nERR self\nERR unknown\nERR unknown\nERR insufficient\nERR unknown\nOK\nERR insufficient\nERR amount\n0\nOK\nERR unknown\nERR unknown\nERR unknown\n0\nOK\nERR unknown\nERR exists\nERR unknown\nERR amount\nERR exists\nERR unknown\nERR insufficient\nOK\nERR unknown\nERR unknown\nERR unknown\nERR amount\nERR unknown\nERR amount\n137\nERR exists\nERR unknown\nERR amount\nERR unknown\nERR exists\nTOTAL 144\n"
+ },
+ {
+  "input": "DEPOSIT bob -4\nTRANSFER alice dave 377\nOPEN erin\nTRANSFER erin erin 0\nDEPOSIT erin 0\nDEPOSIT erin -4\nDEPOSIT carol -9\nTRANSFER alice alice 352\nOPEN dave\nWITHDRAW erin -2\nTRANSFER erin alice -3\nTRANSFER alice erin 61\nTRANSFER dave alice 72\nBALANCE erin\nOPEN carol\nOPEN alice\nBALANCE alice\nOPEN carol\nBALANCE dave\nDEPOSIT bob -8\nWITHDRAW bob 138\nTRANSFER bob dave 319\nDEPOSIT erin -6\nTRANSFER alice dave -1\nTRANSFER bob alice 113\nTRANSFER bob carol -5\nDEPOSIT erin 286\nOPEN carol\nWITHDRAW alice 0\nDEPOSIT carol 481\nTRANSFER erin bob 493\nDEPOSIT carol -8\nTRANSFER carol dave -7\nDEPOSIT bob 440\nDEPOSIT dave -9\nTRANSFER dave carol -2\nOPEN bob\nTRANSFER carol carol -7\nWITHDRAW bob 154\nBALANCE alice\nDEPOSIT erin 0\nTRANSFER alice dave 166\nWITHDRAW carol -6\nDEPOSIT dave 495\nTRANSFER bob bob 446\nDEPOSIT erin 333\nTRANSFER dave erin 410\nTRANSFER dave alice -6\nDEPOSIT erin 0\nDEPOSIT alice 0\nBALANCE erin\nTRANSFER bob dave 0\nWITHDRAW erin 280\nOPEN carol\nDEPOSIT carol 186\nDEPOSIT alice 499\nBALANCE dave\nTRANSFER carol bob 0\nOPEN carol\n",
+  "output": "ERR unknown\nERR unknown\nOK\nERR self\nERR amount\nERR amount\nERR unknown\nERR unknown\nOK\nERR amount\nERR unknown\nERR unknown\nERR unknown\n0\nOK\nOK\n0\nERR exists\n0\nERR unknown\nERR unknown\nERR unknown\nERR amount\nERR amount\nERR unknown\nERR unknown\nOK\nERR exists\nERR amount\nOK\nERR unknown\nERR amount\nERR amount\nERR unknown\nERR amount\nERR amount\nOK\nERR self\nERR insufficient\n0\nERR amount\nERR insufficient\nERR amount\nOK\nERR self\nOK\nOK\nERR amount\nERR amount\nERR amount\n1029\nERR amount\nOK\nERR exists\nOK\nOK\n85\nERR amount\nERR exists\nTOTAL 2000\n"
+ },
+ {
+  "input": "DEPOSIT dave 0\nBALANCE carol\nOPEN erin\nTRANSFER erin bob -5\nBALANCE alice\nTRANSFER erin erin 437\nOPEN alice\nOPEN carol\nDEPOSIT erin 59\nTRANSFER alice carol 225\nDEPOSIT carol 404\nOPEN erin\nTRANSFER bob alice 106\nWITHDRAW dave 173\nTRANSFER bob dave 0\nTRANSFER erin alice 0\nDEPOSIT dave 0\nDEPOSIT carol -4\nTRANSFER alice dave 45\nDEPOSIT erin 123\nDEPOSIT dave 122\nOPEN alice\nOPEN alice\nDEPOSIT alice 486\nDEPOSIT alice 0\nBALANCE bob\nDEPOSIT dave 474\nOPEN bob\nWITHDRAW bob 398\nWITHDRAW carol -1\nBALANCE alice\nWITHDRAW carol -3\nDEPOSIT bob 492\nOPEN erin\nDEPOSIT bob 0\nTRANSFER alice alice 0\nDEPOSIT bob -8\nOPEN bob\nTRANSFER dave dave 132\nBALANCE dave\nDEPOSIT erin -5\nOPEN carol\nOPEN bob\nOPEN erin\nOPEN bob\nDEPOSIT carol 170\nDEPOSIT dave -4\nTRANSFER erin carol 73\nTRANSFER carol dave 261\nBALANCE erin\nDEPOSIT dave -9\nWITHDRAW erin 212\nWITHDRAW dave -1\nTRANSFER bob alice -3\nDEPOSIT erin 0\nTRANSFER dave erin 211\n",
+  "output": "ERR unknown\nERR unknown\nOK\nERR unknown\nERR unknown\nERR self\nOK\nOK\nOK\nERR insufficient\nOK\nERR exists\nERR unknown\nERR unknown\nERR unknown\nERR amount\nERR unknown\nERR amount\nERR unknown\nOK\nERR unknown\nERR exists\nERR exists\nOK\nERR amount\nERR unknown\nERR unknown\nOK\nERR insufficient\nERR amount\n486\nERR amount\nOK\nERR exists\nERR amount\nERR self\nERR amount\nERR exists\nERR unknown\nERR unknown\nERR amount\nERR exists\nERR exists\nERR exists\nERR exists\nOK\nERR unknown\nOK\nERR unknown\n109\nERR unknown\nERR insufficient\nERR unknown\nERR amount\nERR amount\nERR unknown\nTOTAL 1734\n"
+ },
+ {
+  "input": "OPEN dave\nTRANSFER bob carol 468\nWITHDRAW carol 39\nDEPOSIT dave -8\nBALANCE bob\nOPEN carol\nDEPOSIT alice 0\nOPEN alice\nTRANSFER carol carol 0\nOPEN dave\nTRANSFER dave alice 0\nOPEN carol\nDEPOSIT dave -1\nTRANSFER erin erin 0\nOPEN alice\nBALANCE dave\nOPEN bob\nOPEN dave\nOPEN carol\nOPEN bob\nOPEN alice\nTRANSFER dave bob 0\nOPEN carol\nTRANSFER bob alice 0\nOPEN dave\nWITHDRAW bob 0\nWITHDRAW dave 149\nTRANSFER erin erin -9\nDEPOSIT bob -9\nWITHDRAW bob 441\nTRANSFER bob alice 0\nBALANCE carol\nBALANCE erin\nTRANSFER dave erin 234\nTRANSFER alice alice 279\nTRANSFER erin alice -6\nDEPOSIT carol -9\nOPEN dave\nTRANSFER bob carol 0\nOPEN carol\nTRANSFER carol alice 70\nOPEN dave\nBALANCE alice\nTRANSFER erin alice 365\nDEPOSIT carol 70\nTRANSFER erin bob 0\nOPEN bob\nTRANSFER dave dave 0\nDEPOSIT dave 0\nOPEN alice\nOPEN carol\nTRANSFER erin alice 0\nOPEN alice\nWITHDRAW alice 284\n",
+  "output": "OK\nERR unknown\nERR unknown\nERR amount\nERR unknown\nOK\nERR unknown\nOK\nERR self\nERR exists\nERR amount\nERR exists\nERR amount\nERR unknown\nERR exists\n0\nOK\nERR exists\nERR exists\nERR exists\nERR exists\nERR amount\nERR exists\nERR amount\nERR exists\nERR amount\nERR insufficient\nERR unknown\nERR amount\nERR insufficient\nERR amount\n0\nERR unknown\nERR unknown\nERR self\nERR unknown\nERR amount\nERR exists\nERR amount\nERR exists\nERR insufficient\nERR exists\n0\nERR unknown\nOK\nERR unknown\nERR exists\nERR self\nERR amount\nERR exists\nERR exists\nERR unknown\nERR exists\nERR insufficient\nTOTAL 70\n"
+ },
+ {
+  "input": "TRANSFER carol bob -1\nTRANSFER carol erin -7\nOPEN alice\nBALANCE dave\nTRANSFER alice bob 401\nBALANCE alice\nDEPOSIT erin 413\nWITHDRAW carol -2\nDEPOSIT alice 0\nTRANSFER dave erin 0\nBALANCE erin\nOPEN bob\nDEPOSIT carol 68\nTRANSFER erin alice -4\nDEPOSIT dave -5\nDEPOSIT dave 124\nDEPOSIT carol 30\nDEPOSIT carol 25\nDEPOSIT dave 0\n",
+  "output": "ERR unknown\nERR unknown\nOK\nERR unknown\nERR unknown\n0\nERR unknown\nERR unknown\nERR amount\nERR unknown\nERR unknown\nOK\nERR unknown\nERR unknown\nERR unknown\nERR unknown\nERR unknown\nERR unknown\nERR unknown\nTOTAL 0\n"
+ },
+ {
+  "input": "DEPOSIT bob -1\nDEPOSIT dave 32\nWITHDRAW dave 0\nDEPOSIT dave 0\nOPEN carol\nOPEN dave\nDEPOSIT bob 407\nDEPOSIT bob 0\nWITHDRAW alice 353\nOPEN alice\nTRANSFER bob erin -9\nOPEN erin\nOPEN dave\nOPEN alice\nDEPOSIT carol -4\nTRANSFER erin bob 471\nWITHDRAW bob 416\nWITHDRAW carol 343\nWITHDRAW alice 70\nDEPOSIT dave -9\nBALANCE carol\nDEPOSIT erin -2\nTRANSFER alice alice 42\nTRANSFER alice erin 482\n",
+  "output": "ERR unknown\nERR unknown\nERR unknown\nERR unknown\nOK\nOK\nERR unknown\nERR unknown\nERR unknown\nOK\nERR unknown\nOK\nERR exists\nERR exists\nERR amount\nERR unknown\nERR unknown\nERR insufficient\nERR insufficient\nERR amount\n0\nERR amount\nERR self\nERR insufficient\nTOTAL 0\n"
+ },
+ {
+  "input": "TRANSFER dave erin 75\nWITHDRAW dave 207\nTRANSFER bob bob 284\nWITHDRAW carol -3\nTRANSFER erin carol 459\nWITHDRAW erin 469\nWITHDRAW bob 80\nOPEN bob\nOPEN dave\nBALANCE erin\nWITHDRAW dave 0\nTRANSFER bob bob 443\nOPEN bob\nTRANSFER carol dave 0\nDEPOSIT dave 173\nOPEN dave\nDEPOSIT dave 349\nBALANCE alice\nOPEN carol\nOPEN bob\nDEPOSIT dave 0\nTRANSFER alice alice -6\nDEPOSIT bob -7\nBALANCE erin\nBALANCE alice\nTRANSFER dave carol 0\nTRANSFER carol bob -9\nDEPOSIT carol 105\nOPEN alice\nDEPOSIT dave -8\nDEPOSIT carol 0\nWITHDRAW carol 0\nWITHDRAW dave 246\nDEPOSIT carol 0\nOPEN bob\nTRANSFER erin alice 456\nDEPOSIT bob 210\nDEPOSIT bob 0\nDEPOSIT carol -8\nBALANCE alice\nBALANCE alice\nOPEN alice\nDEPOSIT alice -6\nDEPOSIT dave -4\nBALANCE dave\nTRANSFER dave erin 464\nTRANSFER erin carol 208\nWITHDRAW erin 107\nTRANSFER alice carol 271\nOPEN bob\nDEPOSIT dave 447\nTRANSFER carol dave 0\nBALANCE erin\nTRANSFER dave bob 107\nOPEN erin\nTRANSFER alice carol 109\nOPEN carol\nTRANSFER alice bob 499\n",
+  "output": "ERR unknown\nERR unknown\nERR unknown\nERR unknown\nERR unknown\nERR unknown\nERR unknown\nOK\nOK\nERR unknown\nERR amount\nERR self\nERR exists\nERR unknown\nOK\nERR exists\nOK\nERR unknown\nOK\nERR exists\nERR amount\nERR unknown\nERR amount\nERR unknown\nERR unknown\nERR amount\nERR amount\nOK\nOK\nERR amount\nERR amount\nERR amount\nOK\nERR amount\nERR exists\nERR unknown\nOK\nERR amount\nERR amount\n0\n0\nERR exists\nERR amount\nERR amount\n276\nERR unknown\nERR unknown\nERR unknown\nERR insufficient\nERR exists\nOK\nERR amount\nERR unknown\nOK\nOK\nERR insufficient\nERR exists\nERR insufficient\nTOTAL 1038\n"
+ },
+ {
+  "input": "DEPOSIT alice 0\nDEPOSIT erin 170\nWITHDRAW dave -4\nTRANSFER carol carol 0\nTRANSFER erin carol -7\nTRANSFER dave dave -5\nOPEN bob\nBALANCE dave\nWITHDRAW carol -6\nWITHDRAW bob 0\nOPEN bob\nWITHDRAW alice 494\nOPEN carol\nDEPOSIT alice 222\nOPEN alice\nTRANSFER alice bob 7\nOPEN bob\nBALANCE erin\nTRANSFER bob dave -7\nOPEN erin\nDEPOSIT bob 297\nOPEN dave\nWITHDRAW carol 421\nTRANSFER bob dave -2\nDEPOSIT bob 85\nTRANSFER erin dave 457\nTRANSFER carol bob -1\nWITHDRAW bob 0\nDEPOSIT alice 296\nOPEN alice\nBALANCE alice\nOPEN carol\nWITHDRAW erin -5\n",
+  "output": "ERR unknown\nERR unknown\nERR unknown\nERR unknown\nERR unknown\nERR unknown\nOK\nERR unknown\nERR unknown\nERR amount\nERR exists\nERR unknown\nOK\nERR unknown\nOK\nERR insufficient\nERR exists\nERR unknown\nERR unknown\nOK\nOK\nOK\nERR insufficient\nERR amount\nOK\nERR insufficient\nERR amount\nERR amount\nOK\nERR exists\n296\nERR exists\nERR amount\nTOTAL 678\n"
+ },
+ {
+  "input": "BALANCE erin\nOPEN alice\nDEPOSIT erin -1\nBALANCE erin\nOPEN carol\nOPEN dave\nDEPOSIT erin 191\nBALANCE carol\nDEPOSIT bob 107\nBALANCE bob\nOPEN alice\nDEPOSIT alice -1\nBALANCE carol\nTRANSFER alice alice 99\nWITHDRAW erin 0\nOPEN carol\n",
+  "output": "ERR unknown\nOK\nERR unknown\nERR unknown\nOK\nOK\nERR unknown\n0\nERR unknown\nERR unknown\nERR exists\nERR amount\n0\nERR self\nERR unknown\nERR exists\nTOTAL 0\n"
+ },
+ {
+  "input": "OPEN erin\nOPEN bob\nBALANCE erin\nTRANSFER erin carol 0\nBALANCE bob\nTRANSFER alice carol -2\nOPEN carol\nOPEN dave\nDEPOSIT carol 0\nTRANSFER bob erin -9\nDEPOSIT bob 86\nWITHDRAW carol -4\nDEPOSIT erin 0\nDEPOSIT dave -5\nDEPOSIT erin 0\nTRANSFER erin dave 0\nOPEN bob\nTRANSFER bob bob -4\nDEPOSIT alice 0\nTRANSFER alice erin -3\nOPEN dave\nOPEN alice\nDEPOSIT alice -8\nOPEN erin\nBALANCE alice\nOPEN bob\nOPEN alice\nWITHDRAW dave 383\nBALANCE erin\nTRANSFER dave alice 91\nWITHDRAW erin 0\nTRANSFER dave carol 197\nOPEN bob\nBALANCE bob\nWITHDRAW erin 464\nOPEN bob\nTRANSFER bob dave 0\nTRANSFER bob alice -5\nDEPOSIT bob 199\nBALANCE dave\nWITHDRAW carol 381\nWITHDRAW carol 45\nOPEN erin\nDEPOSIT erin 0\nTRANSFER alice bob 56\nWITHDRAW bob -4\nOPEN erin\n",
+  "output": "OK\nOK\n0\nERR unknown\n0\nERR unknown\nOK\nOK\nERR amount\nERR amount\nOK\nERR amount\nERR amount\nERR amount\nERR amount\nERR amount\nERR exists\nERR self\nERR unknown\nERR unknown\nERR exists\nOK\nERR amount\nERR exists\n0\nERR exists\nERR exists\nERR insufficient\n0\nERR insufficient\nERR amount\nERR insufficient\nERR exists\n86\nERR insufficient\nERR exists\nERR amount\nERR amount\nOK\n0\nERR insufficient\nERR insufficient\nERR exists\nERR amount\nERR insufficient\nERR amount\nERR exists\nTOTAL 285\n"
+ },
+ {
+  "input": "DEPOSIT erin 81\nOPEN bob\nBALANCE erin\nWITHDRAW dave 86\nDEPOSIT erin -8\nBALANCE alice\nOPEN bob\nOPEN carol\nTRANSFER dave bob 484\nDEPOSIT alice 372\nDEPOSIT carol 262\nWITHDRAW bob 0\nWITHDRAW alice 0\nDEPOSIT dave -6\nTRANSFER carol bob 320\nWITHDRAW alice 133\nBALANCE dave\nDEPOSIT bob -3\nBALANCE carol\nWITHDRAW dave 407\nTRANSFER bob bob 267\nOPEN bob\nTRANSFER bob dave 402\nDEPOSIT dave -8\nBALANCE bob\nDEPOSIT dave 40\nDEPOSIT dave 241\nTRANSFER dave alice 143\nDEPOSIT bob 421\nOPEN bob\nWITHDRAW carol -4\nBALANCE dave\nBALANCE bob\nOPEN erin\nDEPOSIT alice -3\nOPEN carol\nWITHDRAW alice 0\nWITHDRAW bob 240\nBALANCE bob\nDEPOSIT bob 392\n",
+  "output": "ERR unknown\nOK\nERR unknown\nERR unknown\nERR unknown\nERR unknown\nERR exists\nOK\nERR unknown\nERR unknown\nOK\nERR amount\nERR unknown\nERR unknown\nERR insufficient\nERR unknown\nERR unknown\nERR amount\n262\nERR unknown\nERR self\nERR exists\nERR unknown\nERR unknown\n0\nERR unknown\nERR unknown\nERR unknown\nOK\nERR exists\nERR amount\nERR unknown\n421\nOK\nERR unknown\nERR exists\nERR unknown\nOK\n181\nOK\nTOTAL 835\n"
+ },
+ {
+  "input": "OPEN alice\nWITHDRAW alice 217\nDEPOSIT bob 0\nOPEN bob\nDEPOSIT carol 100\nOPEN carol\n",
+  "output": "OK\nERR insufficient\nERR unknown\nOK\nERR unknown\nOK\nTOTAL 0\n"
+ },
+ {
+  "input": "OPEN bob\nOPEN alice\nWITHDRAW bob 167\nOPEN erin\nOPEN dave\nTRANSFER alice erin 461\nDEPOSIT dave 0\nDEPOSIT bob -1\nDEPOSIT carol 0\nTRANSFER bob dave 158\nOPEN dave\nTRANSFER dave erin 27\n",
+  "output": "OK\nOK\nERR insufficient\nOK\nOK\nERR insufficient\nERR amount\nERR amount\nERR unknown\nERR insufficient\nERR exists\nERR insufficient\nTOTAL 0\n"
+ },
+ {
+  "input": "OPEN carol\nTRANSFER alice erin 477\nOPEN erin\nBALANCE carol\nWITHDRAW carol -8\nTRANSFER dave alice 315\nDEPOSIT carol -3\nTRANSFER erin alice -8\nWITHDRAW alice 133\nOPEN carol\n",
+  "output": "OK\nERR unknown\nOK\n0\nERR amount\nERR unknown\nERR amount\nERR unknown\nERR unknown\nERR exists\nTOTAL 0\n"
+ },
+ {
+  "input": "WITHDRAW alice 489\nWITHDRAW carol 0\nWITHDRAW bob 359\nTRANSFER bob bob 0\nTRANSFER carol bob 0\nOPEN carol\nBALANCE alice\nBALANCE bob\nWITHDRAW bob 0\nWITHDRAW carol 493\nDEPOSIT alice 0\nWITHDRAW carol -1\n",
+  "output": "ERR unknown\nERR unknown\nERR unknown\nERR unknown\nERR unknown\nOK\nERR unknown\nERR unknown\nERR unknown\nERR insufficient\nERR unknown\nERR amount\nTOTAL 0\n"
+ },
+ {
+  "input": "DEPOSIT erin 411\nOPEN alice\nWITHDRAW alice -2\nBALANCE alice\nTRANSFER erin carol -7\nTRANSFER dave dave -7\nDEPOSIT erin 393\nOPEN alice\nWITHDRAW bob 121\nOPEN dave\nBALANCE alice\nTRANSFER alice carol 14\nDEPOSIT dave 0\nTRANSFER alice dave 151\nOPEN erin\nOPEN dave\nBALANCE carol\nWITHDRAW erin 0\nDEPOSIT carol 202\nDEPOSIT bob 0\nTRANSFER dave erin 181\nTRANSFER alice alice 0\nTRANSFER alice dave -4\nOPEN alice\nDEPOSIT bob -4\nWITHDRAW alice 481\nDEPOSIT carol 292\nDEPOSIT bob 288\nTRANSFER erin erin -9\nDEPOSIT carol -9\nBALANCE erin\nDEPOSIT erin 0\nDEPOSIT erin 0\nBALANCE carol\nBALANCE dave\nWITHDRAW bob -4\nBALANCE erin\nBALANCE erin\nOPEN dave\nOPEN erin\nOPEN dave\nTRANSFER dave erin 0\nWITHDRAW dave 392\nBALANCE carol\nTRANSFER alice dave 410\nTRANSFER dave erin -5\nOPEN erin\nOPEN erin\nOPEN alice\nBALANCE dave\nDEPOSIT bob -7\nBALANCE erin\n",
+  "output": "ERR unknown\nOK\nERR amount\n0\nERR unknown\nERR unknown\nERR unknown\nERR exists\nERR unknown\nOK\n0\nERR unknown\nERR amount\nERR insufficient\nOK\nERR exists\nERR unknown\nERR amount\nERR unknown\nERR unknown\nERR insufficient\nERR self\nERR amount\nERR exists\nERR unknown\nERR insufficient\nERR unknown\nERR unknown\nERR self\nERR unknown\n0\nERR amount\nERR amount\nERR unknown\n0\nERR unknown\n0\n0\nERR exists\nERR exists\nERR exists\nERR amount\nERR insufficient\nERR unknown\nERR insufficient\nERR amount\nERR exists\nERR exists\nERR exists\n0\nERR unknown\n0\nTOTAL 0\n"
+ },
+ {
+  "input": "WITHDRAW carol -7\nBALANCE dave\nOPEN erin\nBALANCE bob\nBALANCE bob\nTRANSFER erin erin -4\nDEPOSIT carol 55\nBALANCE carol\nDEPOSIT alice -5\nOPEN alice\nTRANSFER carol carol 324\nTRANSFER dave erin 305\nBALANCE carol\nDEPOSIT erin -1\nTRANSFER carol carol 0\nBALANCE erin\nDEPOSIT alice 76\nTRANSFER alice bob -6\nDEPOSIT erin 112\nOPEN bob\nOPEN dave\nTRANSFER bob bob -5\nWITHDRAW dave 420\nTRANSFER erin dave 110\nBALANCE erin\nOPEN carol\nDEPOSIT dave -2\nWITHDRAW dave 408\nDEPOSIT erin 250\nOPEN carol\nDEPOSIT carol 0\nDEPOSIT erin 0\nWITHDRAW bob 151\nDEPOSIT alice 0\nOPEN bob\nDEPOSIT erin 0\nTRANSFER bob alice 0\nOPEN carol\nOPEN alice\nWITHDRAW bob 383\nDEPOSIT bob 409\nBALANCE dave\nTRANSFER carol bob 317\nTRANSFER carol alice 341\nDEPOSIT dave 287\n",
+  "output": "ERR unknown\nERR unknown\nOK\nERR unknown\nERR unknown\nERR self\nERR unknown\nERR unknown\nERR unknown\nOK\nERR unknown\nERR unknown\nERR unknown\nERR amount\nERR unknown\n0\nOK\nERR unknown\nOK\nOK\nOK\nERR self\nERR insufficient\nOK\n2\nOK\nERR amount\nERR insufficient\nOK\nERR exists\nERR amount\nERR amount\nERR insufficient\nERR amount\nERR exists\nERR amount\nERR amount\nERR exists\nERR exists\nERR insufficient\nOK\n110\nERR insufficient\nERR insufficient\nOK\nTOTAL 1134\n"
+ }
+]

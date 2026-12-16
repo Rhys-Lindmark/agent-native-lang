@@ -1,0 +1,6 @@
+[
+ {
+  "input": "OPEN a\nOPEN b\nDEPOSIT a 100\nTRANSFER a b 30\nBALANCE b\nWITHDRAW b 50\n",
+  "output": "OK\nOK\nOK\nOK\n30\nERR insufficient\nTOTAL 100\n"
+ }
+]

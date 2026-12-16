@@ -1,0 +1,6 @@
+[
+ {
+  "input": "1+2*3\n(1+2)*3\n-7/2\n1/0\n2*(3\n",
+  "output": "7\n9\n-3\nERR div0\nERR parse\n"
+ }
+]

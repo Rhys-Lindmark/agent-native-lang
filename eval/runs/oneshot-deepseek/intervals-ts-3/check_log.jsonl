@@ -1,0 +1,2 @@
+{"ts": 1797464704.094052, "static_ok": false, "static_s": 0.322, "passed": 0, "total": 2, "src_bytes": 1108, "diag": "TS2339 [ERROR]: Property 'readAllSync' does not exist on type 'typeof Deno'.\n  const input = decoder.decode(Deno.readAllSync(Deno.stdin));\n                                    ~~~~~~~~~~~\n    at file:///Users/rhyslindmark/Documents/Code/agent-native-lang/eval/runs/oneshot-deepseek/intervals-ts-3/solution.ts:3:37\n\nerror: Type checking failed.\n"}
+{"ts": 1797464706.967045, "static_ok": true, "static_s": 0.355, "passed": 2, "total": 2, "src_bytes": 1488}

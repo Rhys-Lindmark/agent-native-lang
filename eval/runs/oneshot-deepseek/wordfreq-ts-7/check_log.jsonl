@@ -1,0 +1,2 @@
+{"ts": 1797464808.192668, "static_ok": false, "static_s": 0.502, "passed": 0, "total": 1, "src_bytes": 1798, "diag": "TS2339 [ERROR]: Property 'readAll' does not exist on type 'typeof Deno'.\n  const input = decoder.decode(await Deno.readAll(Deno.stdin));\n                                          ~~~~~~~\n    at file:///Users/rhyslindmark/Documents/Code/agent-native-lang/eval/runs/oneshot-deepseek/wordfreq-ts-7/solution.ts:3:43\n\nerror: Type checking failed.\n"}
+{"ts": 1797464811.4394681, "static_ok": true, "static_s": 0.373, "passed": 1, "total": 1, "src_bytes": 1929}
