@@ -1,0 +1,2 @@
+{"ts": 1797466944.9312189, "static_ok": false, "static_s": 0.02, "passed": 0, "total": 1, "src_bytes": 5184, "diag": "error[E110] at solution.vow:86:16: expected '=' but found end of line\n  fix: insert '='\n1 error; nothing was run\n"}
+{"ts": 1797466948.914416, "static_ok": true, "static_s": 0.121, "passed": 1, "total": 1, "src_bytes": 4676}

@@ -1,0 +1,2 @@
+{"ts": 1797466975.9598908, "static_ok": false, "static_s": 0.021, "passed": 0, "total": 1, "src_bytes": 9063, "diag": "error[E110] at solution.vow:189:13: expected ',' but found '('\n  fix: insert ','\n1 error; nothing was run\n"}
+{"ts": 1797466984.442726, "static_ok": false, "static_s": 0.027, "passed": 0, "total": 1, "src_bytes": 188, "diag": "error[E207]: missing fn main() io\n  fix: add: fn main() io { ... }\nerror[E222] at solution.vow:5:6: unknown function 'eval_line'\n2 errors; nothing was run\n"}

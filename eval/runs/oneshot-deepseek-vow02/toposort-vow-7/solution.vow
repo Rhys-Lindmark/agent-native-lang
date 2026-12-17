@@ -1,0 +1,118 @@
+type Task = {
+  name: Str,
+  deps: List[Str]
+}
+
+fn parse_line(line: Str) -> Opt[Task] {
+  let t = trim(line)
+  if len(t) == 0 {
+    return None
+  }
+  let parts = split(t, ":")
+  if len(parts) != 2 {
+    return None
+  }
+  let name = trim(parts[0])
+  let dep_str = trim(parts[1])
+  let deps = words(dep_str)
+  return Some({name: name, deps: deps})
+}
+
+fn collect_tasks(lines: List[Str]) -> Map[Str, List[Str]] {
+  let deps: Map[Str, List[Str]] = {}
+  for line in lines {
+    let parsed = parse_line(line)
+    if is_some(parsed) {
+      let t = unwrap_or(parsed, {name: "", deps: []})
+      if !has(deps, t.name) {
+        deps[t.name] = []
+      }
+      for d in t.deps {
+        push(deps[t.name], d)
+        if !has(deps, d) {
+          deps[d] = []
+        }
+      }
+    }
+  }
+  return deps
+}
+
+fn dedup_deps(m: Map[Str, List[Str]]) -> Map[Str, List[Str]] {
+  let out: Map[Str, List[Str]] = {}
+  for k in keys(m) {
+    let seen: Map[Str, Bool] = {}
+    let result: List[Str] = []
+    for d in m[k] {
+      if !has(seen, d) {
+        seen[d] = true
+        push(result, d)
+      }
+    }
+    out[k] = result
+  }
+  return out
+}
+
+fn topo_sort(deps: Map[Str, List[Str]]) -> Opt[List[Str]] {
+  // compute in-degree: number of dependencies not yet removed
+  let remaining: Map[Str, List[Str]] = {}
+  for k in keys(deps) {
+    remaining[k] = deps[k]
+  }
+  let result: List[Str] = []
+  let total = len(keys(deps))
+  while len(result) < total {
+    // find all tasks with no remaining deps
+    let ready: List[Str] = []
+    for k in keys(remaining) {
+      if len(remaining[k]) == 0 {
+        push(ready, k)
+      }
+    }
+    if len(ready) == 0 {
+      return None
+    }
+    let sorted_ready = sort(ready)
+    let pick = sorted_ready[0]
+    push(result, pick)
+    delete(remaining, pick)
+    // remove pick from all remaining dependency lists
+    for k in keys(remaining) {
+      let newdeps: List[Str] = []
+      for d in remaining[k] {
+        if d != pick {
+          push(newdeps, d)
+        }
+      }
+      remaining[k] = newdeps
+    }
+  }
+  return Some(result)
+}
+
+fn main() io {
+  let lines = read_lines()
+  let raw = collect_tasks(lines)
+  let deps = dedup_deps(raw)
+  let order = topo_sort(deps)
+  if is_some(order) {
+    let lst = unwrap_or(order, [])
+    for name in lst {
+      print(name)
+    }
+  } else {
+    print("CYCLE")
+  }
+}
+
+example parse_line("build: compile test") == Some({name: "build", deps: ["compile", "test"]})
+example parse_line("compile:") == Some({name: "compile", deps: []})
+example parse_line("  ") == None
+example parse_line("a: b") == Some({name: "a", deps: ["b"]})
+
+law topo_empty() => topo_sort({}) == Some([])
+law topo_single() => topo_sort({"a": []}) == Some(["a"])
+law topo_chain() => topo_sort({"a": ["b"], "b": ["c"], "c": []}) == Some(["c", "b", "a"])
+law topo_cycle() => topo_sort({"a": ["b"], "b": ["a"]}) == None
+law topo_self() => topo_sort({"a": ["a"]}) == None

@@ -1,0 +1,246 @@
+// Semantic Version Sorting
+
+type SV = {
+  major: Int,
+  minor: Int,
+  patch: Int,
+  pre: List[Str],
+  has_pre: Bool,
+  raw: Str,
+  idx: Int
+}
+
+fn is_digit_char(c: Str) -> Bool {
+  if c == "0" { return true }
+  if c == "1" { return true }
+  if c == "2" { return true }
+  if c == "3" { return true }
+  if c == "4" { return true }
+  if c == "5" { return true }
+  if c == "6" { return true }
+  if c == "7" { return true }
+  if c == "8" { return true }
+  if c == "9" { return true }
+  return false
+}
+
+fn is_alnum_dash(c: Str) -> Bool {
+  if is_digit_char(c) { return true }
+  if c == "-" { return true }
+  let o = ord(c)
+  if o >= 65 { if o <= 90 { return true } }
+  if o >= 97 { if o <= 122 { return true } }
+  return false
+}
+
+fn all_chars_ok(s: Str, f: fn(Str) -> Bool) -> Bool {
+  let cs = chars(s)
+  return all(cs, f)
+}
+
+fn is_numeric_id(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  return all_chars_ok(s, fn(c) => is_digit_char(c))
+}
+
+fn valid_ident_digits(s: Str) -> Bool {
+  // only digits, no leading zero unless it's "0"
+  if len(s) == 0 { return false }
+  if len(s) == 1 { return true }
+  if s[0] == "0" { return false }
+  return is_numeric_id(s)
+}
+
+fn valid_prerelease_ident(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  if not all_chars_ok(s, fn(c) => is_alnum_dash(c)) { return false }
+  if is_numeric_id(s) {
+    if len(s) > 1 {
+      if s[0] == "0" { return false }
+    }
+  }
+  return true
+}
+
+fn valid_build_ident(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  return all_chars_ok(s, fn(c) => is_alnum_dash(c))
+}
+
+fn valid_core_num(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  if not is_numeric_id(s) { return false }
+  if len(s) > 1 {
+    if s[0] == "0" { return false }
+  }
+  return true
+}
+
+// Parse a version string. Returns Some(SV) if valid, None otherwise.
+// idx is the input line index for stable sort.
+fn parse_sv(line: Str, idx: Int) -> Opt[SV] {
+  // Find '+' for build
+  let plus_pos = find(line, "+")
+  let before_build = if plus_pos >= 0 { slice(line, 0, plus_pos) } else { line }
+  let build_part = if plus_pos >= 0 { slice(line, plus_pos + 1, len(line)) } else { "" }
+  if plus_pos >= 0 {
+    if len(build_part) == 0 { return None }
+    let b_ids = split(build_part, ".")
+    if not all(b_ids, fn(b) => valid_build_ident(b)) { return None }
+  }
+  // Find '-' for prerelease
+  let dash_pos = find(before_build, "-")
+  let core = if dash_pos >= 0 { slice(before_build, 0, dash_pos) } else { before_build }
+  let pre_part = if dash_pos >= 0 { slice(before_build, dash_pos + 1, len(before_build)) } else { "" }
+  let has_pre = dash_pos >= 0
+  if has_pre {
+    if len(pre_part) == 0 { return None }
+    let p_ids = split(pre_part, ".")
+    if not all(p_ids, fn(p) => valid_prerelease_ident(p)) { return None }
+  }
+  // Parse core MAJOR.MINOR.PATCH
+  let parts = split(core, ".")
+  if len(parts) != 3 { return None }
+  if not all(parts, fn(p) => valid_core_num(p)) { return None }
+  let maj = unwrap_or(parse_int(parts[0]), 0)
+  let min = unwrap_or(parse_int(parts[1]), 0)
+  let pat = unwrap_or(parse_int(parts[2]), 0)
+  let pre: List[Str] = if has_pre { split(pre_part, ".") } else { [] }
+  return Some({major: maj, minor: min, patch: pat, pre: pre, has_pre: has_pre, raw: line, idx: idx})
+}
+
+// Compare prerelease identifiers per semver rules.
+// Returns -1, 0, or 1.
+fn cmp_pre_ident(a: Str, b: Str) -> Int {
+  let an = is_numeric_id(a)
+  let bn = is_numeric_id(b)
+  if an and bn {
+    // numeric compare; both are canonical (no leading zeros) so length then lex works
+    let la = len(a)
+    let lb = len(b)
+    if la < lb { return 0 - 1 }
+    if la > lb { return 1 }
+    if a < b { return 0 - 1 }
+    if a > b { return 1 }
+    return 0
+  }
+  if an and not bn { return 0 - 1 }
+  if bn and not an { return 1 }
+  // both non-numeric: ASCII compare
+  if a < b { return 0 - 1 }
+  if a > b { return 1 }
+  return 0
+}
+
+fn cmp_pre_list(a: List[Str], b: List[Str]) -> Int {
+  let la = len(a)
+  let lb = len(b)
+  let n = min(la, lb)
+  let i = 0
+  while i < n {
+    let c = cmp_pre_ident(a[i], b[i])
+    if c != 0 { return c }
+    i = i + 1
+  }
+  if la < lb { return 0 - 1 }
+  if la > lb { return 1 }
+  return 0
+}
+
+fn cmp_sv(a: SV, b: SV) -> Int {
+  if a.major < b.major { return 0 - 1 }
+  if a.major > b.major { return 1 }
+  if a.minor < b.minor { return 0 - 1 }
+  if a.minor > b.minor { return 1 }
+  if a.patch < b.patch { return 0 - 1 }
+  if a.patch > b.patch { return 1 }
+  if a.has_pre and not b.has_pre { return 0 - 1 }
+  if not a.has_pre and b.has_pre { return 1 }
+  if not a.has_pre and not b.has_pre { return 0 }
+  return cmp_pre_list(a.pre, b.pre)
+}
+
+fn main() io {
+  let lines = read_lines()
+  let valid: List[SV] = []
+  let invalid = 0
+  let i = 0
+  while i < len(lines) {
+    let line = lines[i]
+    if len(line) == 0 {
+      // skip empty lines
+    } else {
+      let r = parse_sv(line, i)
+      match r {
+        Some(sv) => { push(valid, sv) }
+        None => { invalid = invalid + 1 }
+      }
+    }
+    i = i + 1
+  }
+  // Stable sort by precedence; tie-break by idx to keep input order.
+  let sorted = sort_by(valid, fn(v) => {
+    // We need a composite key. Since cmp depends on full SV, use sort_by with key
+    // that maps to a tuple won't work directly for prerelease lists.
+    // Instead, do a stable insertion sort manually below.
+    return v.idx
+  })
+  // sort_by with idx key preserves input order; now do a stable sort by precedence.
+  // Implement stable merge sort using cmp_sv.
+  let result = stable_sort(sorted)
+  let k = 0
+  while k < len(result) {
+    print(result[k].raw)
+    k = k + 1
+  }
+  print("invalid " + str(invalid))
+}
+
+// Stable merge sort using cmp_sv.
+fn stable_sort(xs: List[SV]) -> List[SV] {
+  if len(xs) <= 1 { return xs }
+  let mid = quot(len(xs), 2)
+  let left = stable_sort(slice(xs, 0, mid))
+  let right = stable_sort(slice(xs, mid, len(xs)))
+  return merge_sorted(left, right)
+}
+
+fn merge_sorted(a: List[SV], b: List[SV]) -> List[SV] {
+  let out: List[SV] = []
+  let i = 0
+  let j = 0
+  while i < len(a) and j < len(b) {
+    if cmp_sv(a[i], b[j]) <= 0 {
+      push(out, a[i])
+      i = i + 1
+    } else {
+      push(out, b[j])
+      j = j + 1
+    }
+  }
+  while i < len(a) {
+    push(out, a[i])
+    i = i + 1
+  }
+  while j < len(b) {
+    push(out, b[j])
+    j = j + 1
+  }
+  return out
+}
+
+example parse_sv("1.0.0", 0) == Some({major: 1, minor: 0, patch: 0, pre: [], has_pre: false, raw: "1.0.0", idx: 0})
+example parse_sv("01.0.0", 0) == None
+example parse_sv("1.0.0-alpha", 0) != None
+example parse_sv("1.0.0-alpha.01", 0) == None
+example parse_sv("1.0.0+build.5", 0) != None
+example parse_sv("1.0.0-", 0) == None
+example parse_sv("1.0.0+", 0) == None
+example parse_sv("1.0", 0) == None
+example parse_sv("1.0.0.0", 0) == None
+example cmp_pre_ident("1", "2") == (0 - 1)
+example cmp_pre_ident("1", "alpha") == (0 - 1)
+example cmp_pre_ident("alpha", "1") == 1
+example cmp_pre_ident("alpha", "beta") == (0 - 1)
+example cmp_pre_ident("2", "11") == (0 - 1)
+example cmp_pre_ident("alpha", "alpha") == 0

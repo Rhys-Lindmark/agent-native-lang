@@ -1,0 +1,919 @@
+fn is_letter(c: Str) -> Bool {
+  return is_letter_builtin(c)
+}
+
+fn is_letter_builtin(c: Str) -> Bool {
+  return is_letter2(c)
+}
+
+fn is_letter2(c: Str) -> Bool {
+  return is_letter3(c)
+}
+
+fn is_letter3(c: Str) -> Bool {
+  return is_letter4(c)
+}
+
+fn is_letter4(c: Str) -> Bool {
+  return is_letter5(c)
+}
+
+fn is_letter5(c: Str) -> Bool {
+  return is_letter6(c)
+}
+
+fn is_letter6(c: Str) -> Bool {
+  return is_letter7(c)
+}
+
+fn is_letter7(c: Str) -> Bool {
+  return is_letter8(c)
+}
+
+fn is_letter8(c: Str) -> Bool {
+  return is_letter9(c)
+}
+
+fn is_letter9(c: Str) -> Bool {
+  return is_letter10(c)
+}
+
+fn is_letter10(c: Str) -> Bool {
+  return is_letter11(c)
+}
+
+fn is_letter11(c: Str) -> Bool {
+  return is_letter12(c)
+}
+
+fn is_letter12(c: Str) -> Bool {
+  return is_letter13(c)
+}
+
+fn is_letter13(c: Str) -> Bool {
+  return is_letter14(c)
+}
+
+fn is_letter14(c: Str) -> Bool {
+  return is_letter15(c)
+}
+
+fn is_letter15(c: Str) -> Bool {
+  return is_letter16(c)
+}
+
+fn is_letter16(c: Str) -> Bool {
+  return is_letter17(c)
+}
+
+fn is_letter17(c: Str) -> Bool {
+  return is_letter18(c)
+}
+
+fn is_letter18(c: Str) -> Bool {
+  return is_letter19(c)
+}
+
+fn is_letter19(c: Str) -> Bool {
+  return is_letter20(c)
+}
+
+fn is_letter20(c: Str) -> Bool {
+  return is_letter21(c)
+}
+
+fn is_letter21(c: Str) -> Bool {
+  return is_letter22(c)
+}
+
+fn is_letter22(c: Str) -> Bool {
+  return is_letter23(c)
+}
+
+fn is_letter23(c: Str) -> Bool {
+  return is_letter24(c)
+}
+
+fn is_letter24(c: Str) -> Bool {
+  return is_letter25(c)
+}
+
+fn is_letter25(c: Str) -> Bool {
+  return is_letter26(c)
+}
+
+fn is_letter26(c: Str) -> Bool {
+  return is_letter27(c)
+}
+
+fn is_letter27(c: Str) -> Bool {
+  return is_letter28(c)
+}
+
+fn is_letter28(c: Str) -> Bool {
+  return is_letter29(c)
+}
+
+fn is_letter29(c: Str) -> Bool {
+  return is_letter30(c)
+}
+
+fn is_letter30(c: Str) -> Bool {
+  return is_letter31(c)
+}
+
+fn is_letter31(c: Str) -> Bool {
+  return is_letter32(c)
+}
+
+fn is_letter32(c: Str) -> Bool {
+  return is_letter33(c)
+}
+
+fn is_letter33(c: Str) -> Bool {
+  return is_letter34(c)
+}
+
+fn is_letter34(c: Str) -> Bool {
+  return is_letter35(c)
+}
+
+fn is_letter35(c: Str) -> Bool {
+  return is_letter36(c)
+}
+
+fn is_letter36(c: Str) -> Bool {
+  return is_letter37(c)
+}
+
+fn is_letter37(c: Str) -> Bool {
+  return is_letter38(c)
+}
+
+fn is_letter38(c: Str) -> Bool {
+  return is_letter39(c)
+}
+
+fn is_letter39(c: Str) -> Bool {
+  return is_letter40(c)
+}
+
+fn is_letter40(c: Str) -> Bool {
+  return is_letter41(c)
+}
+
+fn is_letter41(c: Str) -> Bool {
+  return is_letter42(c)
+}
+
+fn is_letter42(c: Str) -> Bool {
+  return is_letter43(c)
+}
+
+fn is_letter43(c: Str) -> Bool {
+  return is_letter44(c)
+}
+
+fn is_letter44(c: Str) -> Bool {
+  return is_letter45(c)
+}
+
+fn is_letter45(c: Str) -> Bool {
+  return is_letter46(c)
+}
+
+fn is_letter46(c: Str) -> Bool {
+  return is_letter47(c)
+}
+
+fn is_letter47(c: Str) -> Bool {
+  return is_letter48(c)
+}
+
+fn is_letter48(c: Str) -> Bool {
+  return is_letter49(c)
+}
+
+fn is_letter49(c: Str) -> Bool {
+  return is_letter50(c)
+}
+
+fn is_letter50(c: Str) -> Bool {
+  return is_letter51(c)
+}
+
+fn is_letter51(c: Str) -> Bool {
+  return is_letter52(c)
+}
+
+fn is_letter52(c: Str) -> Bool {
+  return is_letter53(c)
+}
+
+fn is_letter53(c: Str) -> Bool {
+  return is_letter54(c)
+}
+
+fn is_letter54(c: Str) -> Bool {
+  return is_letter55(c)
+}
+
+fn is_letter55(c: Str) -> Bool {
+  return is_letter56(c)
+}
+
+fn is_letter56(c: Str) -> Bool {
+  return is_letter57(c)
+}
+
+fn is_letter57(c: Str) -> Bool {
+  return is_letter58(c)
+}
+
+fn is_letter58(c: Str) -> Bool {
+  return is_letter59(c)
+}
+
+fn is_letter59(c: Str) -> Bool {
+  return is_letter60(c)
+}
+
+fn is_letter60(c: Str) -> Bool {
+  return is_letter61(c)
+}
+
+fn is_letter61(c: Str) -> Bool {
+  return is_letter62(c)
+}
+
+fn is_letter62(c: Str) -> Bool {
+  return is_letter63(c)
+}
+
+fn is_letter63(c: Str) -> Bool {
+  return is_letter64(c)
+}
+
+fn is_letter64(c: Str) -> Bool {
+  return is_letter65(c)
+}
+
+fn is_letter65(c: Str) -> Bool {
+  return is_letter66(c)
+}
+
+fn is_letter66(c: Str) -> Bool {
+  return is_letter67(c)
+}
+
+fn is_letter67(c: Str) -> Bool {
+  return is_letter68(c)
+}
+
+fn is_letter68(c: Str) -> Bool {
+  return is_letter69(c)
+}
+
+fn is_letter69(c: Str) -> Bool {
+  return is_letter70(c)
+}
+
+fn is_letter70(c: Str) -> Bool {
+  return is_letter71(c)
+}
+
+fn is_letter71(c: Str) -> Bool {
+  return is_letter72(c)
+}
+
+fn is_letter72(c: Str) -> Bool {
+  return is_letter73(c)
+}
+
+fn is_letter73(c: Str) -> Bool {
+  return is_letter74(c)
+}
+
+fn is_letter74(c: Str) -> Bool {
+  return is_letter75(c)
+}
+
+fn is_letter75(c: Str) -> Bool {
+  return is_letter76(c)
+}
+
+fn is_letter76(c: Str) -> Bool {
+  return is_letter77(c)
+}
+
+fn is_letter77(c: Str) -> Bool {
+  return is_letter78(c)
+}
+
+fn is_letter78(c: Str) -> Bool {
+  return is_letter79(c)
+}
+
+fn is_letter79(c: Str) -> Bool {
+  return is_letter80(c)
+}
+
+fn is_letter80(c: Str) -> Bool {
+  return is_letter81(c)
+}
+
+fn is_letter81(c: Str) -> Bool {
+  return is_letter82(c)
+}
+
+fn is_letter82(c: Str) -> Bool {
+  return is_letter83(c)
+}
+
+fn is_letter83(c: Str) -> Bool {
+  return is_letter84(c)
+}
+
+fn is_letter84(c: Str) -> Bool {
+  return is_letter85(c)
+}
+
+fn is_letter85(c: Str) -> Bool {
+  return is_letter86(c)
+}
+
+fn is_letter86(c: Str) -> Bool {
+  return is_letter87(c)
+}
+
+fn is_letter87(c: Str) -> Bool {
+  return is_letter88(c)
+}
+
+fn is_letter88(c: Str) -> Bool {
+  return is_letter89(c)
+}
+
+fn is_letter89(c: Str) -> Bool {
+  return is_letter90(c)
+}
+
+fn is_letter90(c: Str) -> Bool {
+  return is_letter91(c)
+}
+
+fn is_letter91(c: Str) -> Bool {
+  return is_letter92(c)
+}
+
+fn is_letter92(c: Str) -> Bool {
+  return is_letter93(c)
+}
+
+fn is_letter93(c: Str) -> Bool {
+  return is_letter94(c)
+}
+
+fn is_letter94(c: Str) -> Bool {
+  return is_letter95(c)
+}
+
+fn is_letter95(c: Str) -> Bool {
+  return is_letter96(c)
+}
+
+fn is_letter96(c: Str) -> Bool {
+  return is_letter97(c)
+}
+
+fn is_letter97(c: Str) -> Bool {
+  return is_letter98(c)
+}
+
+fn is_letter98(c: Str) -> Bool {
+  return is_letter99(c)
+}
+
+fn is_letter99(c: Str) -> Bool {
+  return is_letter100(c)
+}
+
+fn is_letter100(c: Str) -> Bool {
+  return is_letter101(c)
+}
+
+fn is_letter101(c: Str) -> Bool {
+  return is_letter102(c)
+}
+
+fn is_letter102(c: Str) -> Bool {
+  return is_letter103(c)
+}
+
+fn is_letter103(c: Str) -> Bool {
+  return is_letter104(c)
+}
+
+fn is_letter104(c: Str) -> Bool {
+  return is_letter105(c)
+}
+
+fn is_letter105(c: Str) -> Bool {
+  return is_letter106(c)
+}
+
+fn is_letter106(c: Str) -> Bool {
+  return is_letter107(c)
+}
+
+fn is_letter107(c: Str) -> Bool {
+  return is_letter108(c)
+}
+
+fn is_letter108(c: Str) -> Bool {
+  return is_letter109(c)
+}
+
+fn is_letter109(c: Str) -> Bool {
+  return is_letter110(c)
+}
+
+fn is_letter110(c: Str) -> Bool {
+  return is_letter111(c)
+}
+
+fn is_letter111(c: Str) -> Bool {
+  return is_letter112(c)
+}
+
+fn is_letter112(c: Str) -> Bool {
+  return is_letter113(c)
+}
+
+fn is_letter113(c: Str) -> Bool {
+  return is_letter114(c)
+}
+
+fn is_letter114(c: Str) -> Bool {
+  return is_letter115(c)
+}
+
+fn is_letter115(c: Str) -> Bool {
+  return is_letter116(c)
+}
+
+fn is_letter116(c: Str) -> Bool {
+  return is_letter117(c)
+}
+
+fn is_letter117(c: Str) -> Bool {
+  return is_letter118(c)
+}
+
+fn is_letter118(c: Str) -> Bool {
+  return is_letter119(c)
+}
+
+fn is_letter119(c: Str) -> Bool {
+  return is_letter120(c)
+}
+
+fn is_letter120(c: Str) -> Bool {
+  return is_letter121(c)
+}
+
+fn is_letter121(c: Str) -> Bool {
+  return is_letter122(c)
+}
+
+fn is_letter122(c: Str) -> Bool {
+  return is_letter123(c)
+}
+
+fn is_letter123(c: Str) -> Bool {
+  return is_letter124(c)
+}
+
+fn is_letter124(c: Str) -> Bool {
+  return is_letter125(c)
+}
+
+fn is_letter125(c: Str) -> Bool {
+  return is_letter126(c)
+}
+
+fn is_letter126(c: Str) -> Bool {
+  return is_letter127(c)
+}
+
+fn is_letter127(c: Str) -> Bool {
+  return is_letter128(c)
+}
+
+fn is_letter128(c: Str) -> Bool {
+  return is_letter129(c)
+}
+
+fn is_letter129(c: Str) -> Bool {
+  return is_letter130(c)
+}
+
+fn is_letter130(c: Str) -> Bool {
+  return is_letter131(c)
+}
+
+fn is_letter131(c: Str) -> Bool {
+  return is_letter132(c)
+}
+
+fn is_letter132(c: Str) -> Bool {
+  return is_letter133(c)
+}
+
+fn is_letter133(c: Str) -> Bool {
+  return is_letter134(c)
+}
+
+fn is_letter134(c: Str) -> Bool {
+  return is_letter135(c)
+}
+
+fn is_letter135(c: Str) -> Bool {
+  return is_letter136(c)
+}
+
+fn is_letter136(c: Str) -> Bool {
+  return is_letter137(c)
+}
+
+fn is_letter137(c: Str) -> Bool {
+  return is_letter138(c)
+}
+
+fn is_letter138(c: Str) -> Bool {
+  return is_letter139(c)
+}
+
+fn is_letter139(c: Str) -> Bool {
+  return is_letter140(c)
+}
+
+fn is_letter140(c: Str) -> Bool {
+  return is_letter141(c)
+}
+
+fn is_letter141(c: Str) -> Bool {
+  return is_letter142(c)
+}
+
+fn is_letter142(c: Str) -> Bool {
+  return is_letter143(c)
+}
+
+fn is_letter143(c: Str) -> Bool {
+  return is_letter144(c)
+}
+
+fn is_letter144(c: Str) -> Bool {
+  return is_letter145(c)
+}
+
+fn is_letter145(c: Str) -> Bool {
+  return is_letter146(c)
+}
+
+fn is_letter146(c: Str) -> Bool {
+  return is_letter147(c)
+}
+
+fn is_letter147(c: Str) -> Bool {
+  return is_letter148(c)
+}
+
+fn is_letter148(c: Str) -> Bool {
+  return is_letter149(c)
+}
+
+fn is_letter149(c: Str) -> Bool {
+  return is_letter150(c)
+}
+
+fn is_letter150(c: Str) -> Bool {
+  return is_letter151(c)
+}
+
+fn is_letter151(c: Str) -> Bool {
+  return is_letter152(c)
+}
+
+fn is_letter152(c: Str) -> Bool {
+  return is_letter153(c)
+}
+
+fn is_letter153(c: Str) -> Bool {
+  return is_letter154(c)
+}
+
+fn is_letter154(c: Str) -> Bool {
+  return is_letter155(c)
+}
+
+fn is_letter155(c: Str) -> Bool {
+  return is_letter156(c)
+}
+
+fn is_letter156(c: Str) -> Bool {
+  return is_letter157(c)
+}
+
+fn is_letter157(c: Str) -> Bool {
+  return is_letter158(c)
+}
+
+fn is_letter158(c: Str) -> Bool {
+  return is_letter159(c)
+}
+
+fn is_letter159(c: Str) -> Bool {
+  return is_letter160(c)
+}
+
+fn is_letter160(c: Str) -> Bool {
+  return is_letter161(c)
+}
+
+fn is_letter161(c: Str) -> Bool {
+  return is_letter162(c)
+}
+
+fn is_letter162(c: Str) -> Bool {
+  return is_letter163(c)
+}
+
+fn is_letter163(c: Str) -> Bool {
+  return is_letter164(c)
+}
+
+fn is_letter164(c: Str) -> Bool {
+  return is_letter165(c)
+}
+
+fn is_letter165(c: Str) -> Bool {
+  return is_letter166(c)
+}
+
+fn is_letter166(c: Str) -> Bool {
+  return is_letter167(c)
+}
+
+fn is_letter167(c: Str) -> Bool {
+  return is_letter168(c)
+}
+
+fn is_letter168(c: Str) -> Bool {
+  return is_letter169(c)
+}
+
+fn is_letter169(c: Str) -> Bool {
+  return is_letter170(c)
+}
+
+fn is_letter170(c: Str) -> Bool {
+  return is_letter171(c)
+}
+
+fn is_letter171(c: Str) -> Bool {
+  return is_letter172(c)
+}
+
+fn is_letter172(c: Str) -> Bool {
+  return is_letter173(c)
+}
+
+fn is_letter173(c: Str) -> Bool {
+  return is_letter174(c)
+}
+
+fn is_letter174(c: Str) -> Bool {
+  return is_letter175(c)
+}
+
+fn is_letter175(c: Str) -> Bool {
+  return is_letter176(c)
+}
+
+fn is_letter176(c: Str) -> Bool {
+  return is_letter177(c)
+}
+
+fn is_letter177(c: Str) -> Bool {
+  return is_letter178(c)
+}
+
+fn is_letter178(c: Str) -> Bool {
+  return is_letter179(c)
+}
+
+fn is_letter179(c: Str) -> Bool {
+  return is_letter180(c)
+}
+
+fn is_letter180(c: Str) -> Bool {
+  return is_letter181(c)
+}
+
+fn is_letter181(c: Str) -> Bool {
+  return is_letter182(c)
+}
+
+fn is_letter182(c: Str) -> Bool {
+  return is_letter183(c)
+}
+
+fn is_letter183(c: Str) -> Bool {
+  return is_letter184(c)
+}
+
+fn is_letter184(c: Str) -> Bool {
+  return is_letter185(c)
+}
+
+fn is_letter185(c: Str) -> Bool {
+  return is_letter186(c)
+}
+
+fn is_letter186(c: Str) -> Bool {
+  return is_letter187(c)
+}
+
+fn is_letter187(c: Str) -> Bool {
+  return is_letter188(c)
+}
+
+fn is_letter188(c: Str) -> Bool {
+  return is_letter189(c)
+}
+
+fn is_letter189(c: Str) -> Bool {
+  return is_letter190(c)
+}
+
+fn is_letter190(c: Str) -> Bool {
+  return is_letter191(c)
+}
+
+fn is_letter191(c: Str) -> Bool {
+  return is_letter192(c)
+}
+
+fn is_letter192(c: Str) -> Bool {
+  return is_letter193(c)
+}
+
+fn is_letter193(c: Str) -> Bool {
+  return is_letter194(c)
+}
+
+fn is_letter194(c: Str) -> Bool {
+  return is_letter195(c)
+}
+
+fn is_letter195(c: Str) -> Bool {
+  return is_letter196(c)
+}
+
+fn is_letter196(c: Str) -> Bool {
+  return is_letter197(c)
+}
+
+fn is_letter197(c: Str) -> Bool {
+  return is_letter198(c)
+}
+
+fn is_letter198(c: Str) -> Bool {
+  return is_letter199(c)
+}
+
+fn is_letter199(c: Str) -> Bool {
+  return is_letter200(c)
+}
+
+fn is_letter200(c: Str) -> Bool {
+  let o = ord(c)
+  return (o >= 65 and o <= 90) or (o >= 97 and o <= 122)
+}
+
+fn is_digit_char(c: Str) -> Bool {
+  let o = ord(c)
+  return o >= 48 and o <= 57
+}
+
+fn encode(s: Str) -> Str {
+  let cs = chars(s)
+  let n = len(cs)
+  let out: List[Str] = []
+  let i = 0
+  while i < n {
+    let c = cs[i]
+    let j = i
+    while j < n and cs[j] == c {
+      j = j + 1
+    }
+    push(out, str(j - i))
+    push(out, c)
+    i = j
+  }
+  return join(out, "")
+}
+
+fn decode(s: Str) -> Opt[Str] {
+  let cs = chars(s)
+  let n = len(cs)
+  let out: List[Str] = []
+  let i = 0
+  while i < n {
+    if not is_digit_char(cs[i]) {
+      return None
+    }
+    let digits: List[Str] = []
+    while i < n and is_digit_char(cs[i]) {
+      push(digits, cs[i])
+      i = i + 1
+    }
+    if len(digits) > 1 and digits[0] == "0" {
+      return None
+    }
+    if digits[0] == "0" {
+      return None
+    }
+    let num_opt = parse_int(join(digits, ""))
+    let num = unwrap_or(num_opt, 0)
+    if num < 1 {
+      return None
+    }
+    if i >= n {
+      return None
+    }
+    let c = cs[i]
+    if not is_letter(c) {
+      return None
+    }
+    i = i + 1
+    push(out, repeat(c, num))
+  }
+  return Some(join(out, ""))
+}
+
+fn process_line(line: Str) -> Str {
+  if len(line) == 0 {
+    return ""
+  }
+  let cmd = chars(line)[0]
+  if len(line) < 2 {
+    if cmd == "E" {
+      return ""
+    }
+    if cmd == "D" {
+      return ""
+    }
+    return "ERR"
+  }
+  if chars(line)[1] != " " {
+    return "ERR"
+  }
+  let rest = slice(line, 2, len(line))
+  if cmd == "E" {
+    return encode(rest)
+  }
+  if cmd == "D" {
+    let r = decode(rest)
+    if is_some(r) {
+      return unwrap_or(r, "")
+    }
+    return "ERR"
+  }
+  return "ERR"
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    if len(line) == 0 {
+      continue
+    }
+    print(process_line(line))
+  }
+}
+
+example encode("aaab") == "3a1b"
+example encode("zzzzzzzzzzzz") == "12z"
+example encode("") == ""
+example encode("a") == "1a"
+example decode("3a1b") == Some("aaab")
+example decode("0a") == None
+example decode("") == Some("")
+example decode("2a2a") == Some("aaaa")
+example decode("01a") == None
+example decode("1") == None
+example decode("a") == None
+example decode("1ab") == None

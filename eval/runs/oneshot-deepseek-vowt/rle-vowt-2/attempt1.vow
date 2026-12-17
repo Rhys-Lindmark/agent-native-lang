@@ -1,0 +1,129 @@
+// Run-length encode / decode for ASCII letters.
+
+fn encode(s: Str) -> Str {
+  let out = ""
+  let i = 0
+  let n = len(s)
+  while i < n {
+    let c = slice(s, i, i + 1)
+    let j = i
+    while j < n and slice(s, j, j + 1) == c {
+      j = j + 1
+    }
+    out = out + str(j - i) + c
+    i = j
+  }
+  return out
+}
+
+fn is_letter(c: Str) -> Bool {
+  if len(c) != 1 { return false }
+  let o = ord(c)
+  return (o >= 65 and o <= 90) or (o >= 97 and o <= 122)
+}
+
+fn is_digit_char(c: Str) -> Bool {
+  if len(c) != 1 { return false }
+  let o = ord(c)
+  return o >= 48 and o <= 57
+}
+
+fn decode(s: Str) -> Opt[Str] {
+  let out = ""
+  let i = 0
+  let n = len(s)
+  while i < n {
+    // parse a run of digits
+    let j = i
+    while j < n and is_digit_char(slice(s, j, j + 1)) {
+      j = j + 1
+    }
+    if j == i { return None }
+    let digits = slice(s, i, j)
+    // no leading zeros: if more than one digit, first must not be '0'
+    if len(digits) > 1 and slice(digits, 0, 1) == "0" { return None }
+    if j >= n { return None }
+    let c = slice(s, j, j + 1)
+    if not is_letter(c) { return None }
+    let cnt = unwrap_or(parse_int(digits), -1)
+    if cnt < 1 { return None }
+    out = out + repeat(c, cnt)
+    i = j + 1
+  }
+  return Some(out)
+}
+
+fn process_line(line: Str) -> Opt[Str] {
+  if len(line) == 0 { return None }
+  let cmd = slice(line, 0, 1)
+  if cmd == "E" {
+    if len(line) < 2 { return None }
+    if slice(line, 1, 2) != " " { return None }
+    let s = slice(line, 2, len(line))
+    return Some(encode(s))
+  }
+  if cmd == "D" {
+    if len(line) < 2 { return None }
+    if slice(line, 1, 2) != " " { return None }
+    let s = slice(line, 2, len(line))
+    match decode(s) {
+      Some(d) => return Some(d),
+      None => return Some("ERR")
+    }
+  }
+  return None
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    match process_line(line) {
+      Some(r) => print(r),
+      None => {}
+    }
+  }
+}
+
+// ---- examples ----
+
+example encode("aaab") == "3a1b"
+example encode("zzzzzzzzzzzz") == "12z"
+example encode("") == ""
+example encode("abc") == "1a1b1c"
+example encode("aabb") == "2a2b"
+example encode("Aa") == "1A1a"
+example decode("3a1b") == Some("aaab")
+example decode("0a") == None
+example decode("") == Some("")
+example decode("2a2a") == Some("aaaa")
+example decode("12z") == Some("zzzzzzzzzzzz")
+example decode("01a") == None
+example decode("1") == None
+example decode("a") == None
+example decode("1A") == Some("A")
+example decode("10a") == Some("aaaaaaaaaa")
+example decode("1a2") == None
+example decode("2a1") == None
+example decode("1a1") == None
+example decode("1a b") == None
+example process_line("E aaab") == Some("3a1b")
+example process_line("D 3a1b") == Some("aaab")
+example process_line("D 0a") == Some("ERR")
+example process_line("") == None
+
+// ---- laws ----
+
+law decode_encode(s: Str) requires all(chars(s), fn(c) => is_letter(c))
+  => decode(encode(s)) == Some(s)
+
+law encode_prefix(s: Str) requires all(chars(s), fn(c) => is_letter(c))
+  => starts_with(encode(s), if len(s) == 0 { "" } else { str(1) + slice(s, 0, 1) })
+
+law encode_nonempty(s: Str) requires len(s) > 0 and all(chars(s), fn(c) => is_letter(c))
+  => len(encode(s)) > 0
+
+law decode_roundtrip(s: Str) requires all(chars(s), fn(c) => is_letter(c))
+  => decode(encode(s)) == Some(s)
+
+law decode_invalid_digits(s: Str) requires len(s) > 0 and all(chars(s), fn(c) => is_digit_char(c))
+  => decode(s) == None

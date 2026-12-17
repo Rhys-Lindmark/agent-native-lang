@@ -1,0 +1,2 @@
+{"ts": 1797466878.345571, "static_ok": false, "static_s": 0.049, "passed": 0, "total": 1, "src_bytes": 3215, "diag": "Traceback (most recent call last):\n  File \"<string>\", line 6, in <module>\n  File \"/Users/rhyslindmark/Documents/Code/agent-native-lang/eval/runs/oneshot-deepseek-pyt/paths-pyt-7/solution.py\", line 77, in selftest\n    assert solve_query(n5, adj5, 1, 3) == (2, 1)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError\n"}
+{"ts": 1797466882.376124, "static_ok": true, "static_s": 0.05, "passed": 1, "total": 1, "src_bytes": 3256}

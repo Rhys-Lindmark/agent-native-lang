@@ -1,0 +1,295 @@
+```vow
+// Stack machine interpreter
+
+type Instr = Push(Int) | Add | Sub | Mul | Div | Mod | Lt | Eq | Dup | Swap | Over | Drop | Print | Jmp(Str) | Jz(Str) | Call(Str) | Ret | Halt
+
+type Prog = {instrs: List[Instr], labels: Map[Str, Int]}
+
+// Lexing helpers
+fn is_name_start(c: Str) -> Bool { return is_letter(c) || c == "_" }
+fn is_name_char(c: Str) -> Bool { return is_letter(c) || is_digit(c) || c == "_" }
+
+fn is_valid_name(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  let cs = chars(s)
+  if not is_name_start(cs[0]) { return false }
+  return all(slice(cs, 1, len(cs)), fn(c) => is_name_char(c))
+}
+
+fn strip_comment(line: Str) -> Str {
+  let i = find(line, "#")
+  if i < 0 { return line }
+  return slice(line, 0, i)
+}
+
+// Parse a label line "name:" returning Some(name) or None
+fn parse_label(line: Str) -> Opt[Str] {
+  if len(line) < 2 { return None }
+  if not ends_with(line, ":") { return None }
+  let name = slice(line, 0, len(line) - 1)
+  if not is_valid_name(name) { return None }
+  return Some(name)
+}
+
+// Parse instruction line -> Opt[Instr] where None means bad instruction
+fn parse_instr(line: Str) -> Opt[Instr] {
+  let parts = words(line)
+  if len(parts) == 0 { return None }
+  let op = parts[0]
+  if op == "push" {
+    if len(parts) != 2 { return None }
+    let v = parse_int(parts[1])
+    if not is_some(v) { return None }
+    return Some(Push(unwrap_or(v, 0)))
+  }
+  if op == "add" { if len(parts) != 1 { return None } return Some(Add) }
+  if op == "sub" { if len(parts) != 1 { return None } return Some(Sub) }
+  if op == "mul" { if len(parts) != 1 { return None } return Some(Mul) }
+  if op == "div" { if len(parts) != 1 { return None } return Some(Div) }
+  if op == "mod" { if len(parts) != 1 { return None } return Some(Mod) }
+  if op == "lt" { if len(parts) != 1 { return None } return Some(Lt) }
+  if op == "eq" { if len(parts) != 1 { return None } return Some(Eq) }
+  if op == "dup" { if len(parts) != 1 { return None } return Some(Dup) }
+  if op == "swap" { if len(parts) != 1 { return None } return Some(Swap) }
+  if op == "over" { if len(parts) != 1 { return None } return Some(Over) }
+  if op == "drop" { if len(parts) != 1 { return None } return Some(Drop) }
+  if op == "print" { if len(parts) != 1 { return None } return Some(Print) }
+  if op == "ret" { if len(parts) != 1 { return None } return Some(Ret) }
+  if op == "halt" { if len(parts) != 1 { return None } return Some(Halt) }
+  if op == "jmp" { if len(parts) != 2 { return None } return Some(Jmp(parts[1])) }
+  if op == "jz" { if len(parts) != 2 { return None } return Some(Jz(parts[1])) }
+  if op == "call" { if len(parts) != 2 { return None } return Some(Call(parts[1])) }
+  return None
+}
+
+fn instr_label(i: Instr) -> Opt[Str] {
+  match i {
+    Jmp(l) => Some(l),
+    Jz(l) => Some(l),
+    Call(l) => Some(l),
+    _ => None
+  }
+}
+
+fn needs_label(i: Instr) -> Bool {
+  match i {
+    Jmp(_) => true,
+    Jz(_) => true,
+    Call(_) => true,
+    _ => false
+  }
+}
+
+// Parse program. Returns Opt[Prog] on success, or a Str error message.
+// We return (Opt[Prog], Str) - error empty means ok.
+// We'll use a Result-like: {ok: Bool, err: Str, prog: Prog}
+type ParseResult = {ok: Bool, err: Str, instrs: List[Instr], labels: Map[Str, Int]}
+
+fn parse_program(text: Str) -> ParseResult {
+  let raw_lines = split(text, "\n")
+  let instrs: List[Instr] = []
+  let labels: Map[Str, Int] = {}
+  let dup_label = false
+  let bad = false
+  let unknown: List[Str] = []
+  // First pass: build
+  for raw in raw_lines {
+    let line = trim(strip_comment(raw))
+    if len(line) == 0 { continue }
+    let lab = parse_label(line)
+    if is_some(lab) {
+      let name = unwrap_or(lab, "")
+      if has(labels, name) { dup_label = true }
+      else { labels[name] = len(instrs) }
+    } else {
+      let ins = parse_instr(line)
+      if not is_some(ins) { bad = true }
+      else { push(instrs, unwrap_or(ins, Halt)) }
+    }
+  }
+  if dup_label {
+    return {ok: false, err: "ERR duplicate label", instrs: [], labels: {}}
+  }
+  if bad {
+    return {ok: false, err: "ERR bad instruction", instrs: [], labels: {}}
+  }
+  // Check unknown labels in order
+  for i in instrs {
+    let l = instr_label(i)
+    if is_some(l) {
+      if not has(labels, unwrap_or(l, "")) {
+        return {ok: false, err: "ERR unknown label", instrs: [], labels: {}}
+      }
+    }
+  }
+  return {ok: true, err: "", instrs: instrs, labels: labels}
+}
+
+// Execution result
+type ExecResult = {out: List[Str], err: Str}
+
+fn run_program(prog: Prog) -> ExecResult {
+  let out: List[Str] = []
+  let stack: List[Int] = []
+  let calls: List[Int] = []
+  let pc = 0
+  let steps = 0
+  let err = ""
+  let n = len(prog.instrs)
+  loop {
+    if pc < 0 || pc >= n { break }
+    if steps >= 100000 {
+      err = "ERR step limit"
+      break
+    }
+    steps = steps + 1
+    let ins = prog.instrs[pc]
+    // handle each instruction
+    let jumped = false
+    match ins {
+      Push(v) => { push(stack, v); pc = pc + 1 }
+      Add => {
+        if len(stack) < 2 { err = "ERR stack underflow"; break }
+        let b = pop(stack)
+        let a = pop(stack)
+        push(stack, a + b)
+        pc = pc + 1
+      }
+      Sub => {
+        if len(stack) < 2 { err = "ERR stack underflow"; break }
+        let b = pop(stack)
+        let a = pop(stack)
+        push(stack, a - b)
+        pc = pc + 1
+      }
+      Mul => {
+        if len(stack) < 2 { err = "ERR stack underflow"; break }
+        let b = pop(stack)
+        let a = pop(stack)
+        push(stack, a * b)
+        pc = pc + 1
+      }
+      Div => {
+        if len(stack) < 2 { err = "ERR stack underflow"; break }
+        let b = pop(stack)
+        let a = pop(stack)
+        if b == 0 { err = "ERR division by zero"; break }
+        push(stack, quot(a, b))
+        pc = pc + 1
+      }
+      Mod => {
+        if len(stack) < 2 { err = "ERR stack underflow"; break }
+        let b = pop(stack)
+        let a = pop(stack)
+        if b == 0 { err = "ERR division by zero"; break }
+        push(stack, rem(a, b))
+        pc = pc + 1
+      }
+      Lt => {
+        if len(stack) < 2 { err = "ERR stack underflow"; break }
+        let b = pop(stack)
+        let a = pop(stack)
+        push(stack, if a < b { 1 } else { 0 })
+        pc = pc + 1
+      }
+      Eq => {
+        if len(stack) < 2 { err = "ERR stack underflow"; break }
+        let b = pop(stack)
+        let a = pop(stack)
+        push(stack, if a == b { 1 } else { 0 })
+        pc = pc + 1
+      }
+      Dup => {
+        if len(stack) < 1 { err = "ERR stack underflow"; break }
+        let a = stack[len(stack) - 1]
+        push(stack, a)
+        pc = pc + 1
+      }
+      Swap => {
+        if len(stack) < 2 { err = "ERR stack underflow"; break }
+        let b = pop(stack)
+        let a = pop(stack)
+        push(stack, b)
+        push(stack, a)
+        pc = pc + 1
+      }
+      Over => {
+        if len(stack) < 2 { err = "ERR stack underflow"; break }
+        let a = stack[len(stack) - 2]
+        push(stack, a)
+        pc = pc + 1
+      }
+      Drop => {
+        if len(stack) < 1 { err = "ERR stack underflow"; break }
+        let _ = pop(stack)
+        pc = pc + 1
+      }
+      Print => {
+        if len(stack) < 1 { err = "ERR stack underflow"; break }
+        let a = pop(stack)
+        push(out, str(a))
+        pc = pc + 1
+      }
+      Jmp(l) => {
+        pc = get_or(prog.labels, l, 0)
+      }
+      Jz(l) => {
+        if len(stack) < 1 { err = "ERR stack underflow"; break }
+        let a = pop(stack)
+        if a == 0 { pc = get_or(prog.labels, l, 0) }
+        else { pc = pc + 1 }
+      }
+      Call(l) => {
+        if len(calls) >= 1000 { err = "ERR call depth"; break }
+        push(calls, pc + 1)
+        pc = get_or(prog.labels, l, 0)
+      }
+      Ret => {
+        if len(calls) < 1 { err = "ERR return without call"; break }
+        pc = pop(calls)
+      }
+      Halt => { break }
+    }
+  }
+  return {out: out, err: err}
+}
+
+fn interpret(text: Str) -> List[Str] {
+  let r = parse_program(text)
+  if not r.ok { return [r.err] }
+  let prog: Prog = {instrs: r.instrs, labels: r.labels}
+  let er = run_program(prog)
+  let out = er.out
+  if len(er.err) > 0 { push(out, er.err) }
+  return out
+}
+
+fn main() io {
+  let text = read_all()
+  let lines = interpret(text)
+  for l in lines { print(l) }
+}
+
+// ============ Examples ============
+
+example interpret("push 2\npush 3\nadd\nprint") == ["5"]
+example interpret("push 2\npush 3\nsub\nprint") == ["-1"]
+example interpret("push 2\npush 3\nmul\nprint") == ["6"]
+example interpret("push 7\npush 2\ndiv\nprint") == ["3"]
+example interpret("push -7\npush 2\ndiv\nprint") == ["-3"]
+example interpret("push 7\npush 2\nmod\nprint") == ["1"]
+example interpret("push -7\npush 2\nmod\nprint") == ["-1"]
+example interpret("push 2\npush 3\nlt\nprint") == ["1"]
+example interpret("push 3\npush 3\neq\nprint") == ["1"]
+example interpret("push 5\ndup\nadd\nprint") == ["10"]
+example interpret("push 1\npush 2\nswap\nprint\nprint") == ["1", "2"]
+example interpret("push 1\npush 2\nover\nprint") == ["1"]
+example interpret("push 1\npush 2\ndrop\nprint") == ["1"]
+example interpret("push 1\njmp skip\npush 2\nprint\nskip:\npush 3\nprint") == ["3"]
+example interpret("push 0\njz skip\npush 2\nprint\nskip:\npush 3\nprint") == ["3"]
+example interpret("push 1\njz skip\npush 2\nprint\nskip:\npush 3\nprint") == ["2", "3"]
+example interpret("call f\nprint\nhalt\nf:\npush 42\nret") == ["42"]
+example interpret("push 1\nprint\nhalt\npush 2\nprint") == ["1"]
+example interpret("# comment\npush 1 # trailing\nprint") == ["1"]
+example interpret("") == []
+example interpret("push 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1\npush 1

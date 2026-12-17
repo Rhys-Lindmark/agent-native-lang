@@ -1,0 +1,82 @@
+type Edge = {to: Int, w: Int}
+
+fn main() io {
+  let nums = read_all()
+  let tokens = words(nums)
+  let pos = 0
+  let n = parse_int(tokens[0])
+  let m = parse_int(tokens[1])
+  let N = unwrap_or(n, 0)
+  let M = unwrap_or(m, 0)
+  
+  let adj: List[List[Edge]] = []
+  for i in range(0, N + 1) {
+    push(adj, [])
+  }
+  
+  let p = 2
+  for i in range(0, M) {
+    let u = unwrap_or(parse_int(tokens[p]), 0)
+    let v = unwrap_or(parse_int(tokens[p + 1]), 0)
+    let w = unwrap_or(parse_int(tokens[p + 2]), 0)
+    push(adj[u], {to: v, w: w})
+    p = p + 3
+  }
+  
+  let q = unwrap_or(parse_int(tokens[p]), 0)
+  p = p + 1
+  
+  let MOD = 1000000007
+  
+  for qi in range(0, q) {
+    let s = unwrap_or(parse_int(tokens[p]), 0)
+    let t = unwrap_or(parse_int(tokens[p + 1]), 0)
+    p = p + 2
+    
+    let dist: List[Int] = []
+    let cnt: List[Int] = []
+    let done: List[Bool] = []
+    for i in range(0, N + 1) {
+      push(dist, -1)
+      push(cnt, 0)
+      push(done, false)
+    }
+    dist[s] = 0
+    cnt[s] = 1
+    
+    // Dijkstra
+    let iteration = 0
+    while iteration < N {
+      let best = -1
+      let bestd = -1
+      for i in range(1, N + 1) {
+        if not done[i] and dist[i] >= 0 {
+          if bestd < 0 or dist[i] < bestd {
+            bestd = dist[i]
+            best = i
+          }
+        }
+      }
+      if best < 0 {
+        break
+      }
+      done[best] = true
+      for e in adj[best] {
+        let nd = dist[best] + e.w
+        if dist[e.to] < 0 or nd < dist[e.to] {
+          dist[e.to] = nd
+          cnt[e.to] = cnt[best]
+        } else if nd == dist[e.to] {
+          cnt[e.to] = (cnt[e.to] + cnt[best]) % MOD
+        }
+      }
+      iteration = iteration + 1
+    }
+    
+    if dist[t] < 0 {
+      print("-1 0")
+    } else {
+      print(str(dist[t]) + " " + str(cnt[t] % MOD))
+    }
+  }
+}

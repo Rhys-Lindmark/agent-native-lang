@@ -1,0 +1,43 @@
+fn main() io {
+  let lines = read_lines()
+  let nums: List[Int] = []
+  for line in lines {
+    let t = trim(line)
+    if len(t) > 0 {
+      match parse_int(t) {
+        Some(v) => push(nums, v),
+        None => {}
+      }
+    }
+  }
+  let total = 0
+  let best = 0
+  let cur = 0
+  for x in nums {
+    total = total + x
+    cur = cur + x
+    if cur > best { best = cur }
+  }
+  print(total)
+  print(best)
+}
+
+example main_sum([3, -10, 4]) == (-3, 3)
+
+fn main_sum(xs: List[Int]) -> (Int, Int) {
+  let total = 0
+  let best = 0
+  let cur = 0
+  for x in xs {
+    total = total + x
+    cur = cur + x
+    if cur > best { best = cur }
+  }
+  return (total, best)
+}
+
+law sum_empty() => main_sum([]) == (0, 0)
+law sum_single(x: Int) => main_sum([x]) == (x, max(0, x))
+law sum_two(a: Int, b: Int) => main_sum([a, b]) == (a + b, max(0, max(a, a + b)))
+law prefix_nonneg(xs: List[Int]) => main_sum(xs).1 >= 0
+law total_consistent(xs: List[Int]) => main_sum(xs).0 == sum(xs)

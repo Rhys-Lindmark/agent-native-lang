@@ -1,0 +1,145 @@
+fn parse_width(s: Str) -> Opt[Int] {
+  if len(s) == 0 { return None }
+  if len(s) > 1 and s[0] == "0" { return None }
+  let mut ok = true
+  for c in chars(s) {
+    if not is_digit(c) { ok = false }
+  }
+  if not ok { return None }
+  let n = parse_int(s)
+  match n {
+    None => None,
+    Some(v) => {
+      if v >= 1 and v <= 200 { Some(v) } else { None }
+    }
+  }
+}
+
+fn is_word_char(c: Str) -> Bool {
+  c != " " and c != "\n"
+}
+
+fn split_lines(s: Str) -> List[Str] {
+  let parts = split(s, "\n")
+  // drop trailing empty from final newline
+  if len(parts) > 0 and parts[len(parts) - 1] == "" {
+    return slice(parts, 0, len(parts) - 1)
+  }
+  return parts
+}
+
+fn line_has_word(line: Str) -> Bool {
+  for c in chars(line) {
+    if is_word_char(c) { return true }
+  }
+  return false
+}
+
+fn extract_words(line: Str) -> List[Str] {
+  let mut words: List[Str] = []
+  let mut cur = ""
+  for c in chars(line) {
+    if is_word_char(c) {
+      cur = cur + c
+    } else {
+      if len(cur) > 0 {
+        push(words, cur)
+        cur = ""
+      }
+    }
+  }
+  if len(cur) > 0 { push(words, cur) }
+  return words
+}
+
+fn wrap_paragraph(words: List[Str], w: Int) -> List[Str] {
+  let mut out: List[Str] = []
+  let mut cur = ""
+  let mut cur_len = 0
+  let mut i = 0
+  while i < len(words) {
+    let word = words[i]
+    if len(word) > w {
+      // flush current line
+      if cur_len > 0 {
+        push(out, cur)
+        cur = ""
+        cur_len = 0
+      }
+      // cut word into pieces of exactly w
+      let mut pos = 0
+      while pos + w <= len(word) {
+        push(out, slice(word, pos, pos + w))
+        pos = pos + w
+      }
+      let rem = slice(word, pos, len(word))
+      cur = rem
+      cur_len = len(rem)
+    } else {
+      if cur_len == 0 {
+        cur = word
+        cur_len = len(word)
+      } else if cur_len + 1 + len(word) <= w {
+        cur = cur + " " + word
+        cur_len = cur_len + 1 + len(word)
+      } else {
+        push(out, cur)
+        cur = word
+        cur_len = len(word)
+      }
+    }
+    i = i + 1
+  }
+  if cur_len > 0 {
+    push(out, cur)
+  }
+  return out
+}
+
+fn main() io {
+  let input = read_all()
+  let lines = split_lines(input)
+  if len(lines) == 0 {
+    print("ERR")
+    return
+  }
+  let wopt = parse_width(lines[0])
+  match wopt {
+    None => { print("ERR") }
+    Some(w) => {
+      // group lines into paragraphs
+      let mut paragraphs: List[List[Str]] = []
+      let mut cur_para: List[Str] = []
+      let mut i = 1
+      while i < len(lines) {
+        let line = lines[i]
+        if line_has_word(line) {
+          let ws = extract_words(line)
+          for wd in ws { push(cur_para, wd) }
+        } else {
+          if len(cur_para) > 0 {
+            push(paragraphs, cur_para)
+            cur_para = []
+          }
+        }
+        i = i + 1
+      }
+      if len(cur_para) > 0 {
+        push(paragraphs, cur_para)
+      }
+      let mut out_lines: List[Str] = []
+      let mut pi = 0
+      while pi < len(paragraphs) {
+        if pi > 0 {
+          push(out_lines, "")
+        }
+        let wrapped = wrap_paragraph(paragraphs[pi], w)
+        for ol in wrapped { push(out_lines, ol) }
+        pi = pi + 1
+      }
+      for ol in out_lines {
+        print(ol)
+      }
+    }
+  }
+}

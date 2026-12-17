@@ -1,0 +1,2 @@
+{"ts": 1797467027.414627, "static_ok": false, "static_s": 0.019, "passed": 0, "total": 1, "src_bytes": 7908, "diag": "error[E104] at solution.vow:109:28: unexpected character '?'\n  fix: remove it\n1 error; nothing was run\n"}
+{"ts": 1797467032.510255, "static_ok": false, "static_s": 0.049, "passed": 0, "total": 1, "src_bytes": 7177, "diag": "error[E500] at solution.vow:238: example is false: process_line(\"2024-01-01 - 1\") == \"2023-12-31\"\n  fix: fix the code, or the example if it is wrong\n1 error(s)\n"}

@@ -1,0 +1,90 @@
+type Interval = {lo: Int, hi: Int}
+
+fn parse_pair(line: Str) -> Opt[Interval] {
+  let parts = words(line)
+  if len(parts) != 2 { return None }
+  let a = parse_int(parts[0])
+  let b = parse_int(parts[1])
+  match (a, b) {
+    (Some(x), Some(y)) => return Some({lo: x, hi: y})
+    _ => return None
+  }
+}
+
+fn merge_sorted(xs: List[Interval]) -> List[Interval] {
+  let result: List[Interval] = []
+  for iv in xs {
+    if len(result) == 0 {
+      push(result, {lo: iv.lo, hi: iv.hi})
+    } else {
+      let last = result[len(result) - 1]
+      if iv.lo <= last.hi + 1 {
+        if iv.hi > last.hi {
+          result[len(result) - 1] = {lo: last.lo, hi: iv.hi}
+        }
+      } else {
+        push(result, {lo: iv.lo, hi: iv.hi})
+      }
+    }
+  }
+  return result
+}
+
+fn merge(xs: List[Interval]) -> List[Interval] {
+  let sorted = sort_by(xs, fn(i) => (i.lo, i.hi))
+  return merge_sorted(sorted)
+}
+
+example merge([]) == []
+example merge([{lo: 1, hi: 3}, {lo: 2, hi: 6}, {lo: 8, hi: 10}]) == [{lo: 1, hi: 6}, {lo: 8, hi: 10}]
+example merge([{lo: 1, hi: 2}, {lo: 3, hi: 4}]) == [{lo: 1, hi: 4}]
+example merge([{lo: 1, hi: 2}, {lo: 4, hi: 5}]) == [{lo: 1, hi: 2}, {lo: 4, hi: 5}]
+example merge([{lo: 5, hi: 5}]) == [{lo: 5, hi: 5}]
+example merge([{lo: -5, hi: -3}, {lo: -2, hi: 0}]) == [{lo: -5, hi: 0}]
+example merge([{lo: 0, hi: 0}, {lo: 2, hi: 2}]) == [{lo: 0, hi: 0}, {lo: 2, hi: 2}]
+example merge([{lo: 0, hi: 1}, {lo: 2, hi: 2}]) == [{lo: 0, hi: 2}]
+
+law merge_sorted_starts(xs: List[Interval]) => {
+  let m = merge(xs)
+  let ok = true
+  let i = 0
+  while i + 1 < len(m) {
+    if m[i].hi + 1 >= m[i + 1].lo { ok = false }
+    if m[i].lo > m[i + 1].lo { ok = false }
+    i = i + 1
+  }
+  return ok
+}
+
+law merge_covers(xs: List[Interval]) => {
+  let m = merge(xs)
+  let ok = true
+  for iv in xs {
+    let covered = false
+    for jv in m {
+      if iv.lo >= jv.lo and iv.hi <= jv.hi { covered = true }
+    }
+    if not covered { ok = false }
+  }
+  return ok
+}
+
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 { return }
+  let n_opt = parse_int(trim(lines[0]))
+  let n = unwrap_or(n_opt, 0)
+  let intervals: List[Interval] = []
+  let i = 1
+  while i <= n and i < len(lines) {
+    match parse_pair(lines[i]) {
+      Some(iv) => push(intervals, iv)
+      None => {}
+    }
+    i = i + 1
+  }
+  let merged = merge(intervals)
+  for iv in merged {
+    print(str(iv.lo) + " " + str(iv.hi))
+  }
+}

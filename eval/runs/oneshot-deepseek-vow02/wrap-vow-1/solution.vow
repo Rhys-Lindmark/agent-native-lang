@@ -1,0 +1,81 @@
+fn is_space(c: Str) -> Bool { return c == " " || c == "\n" }
+
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 { print("ERR") return }
+  let wopt = parse_int(lines[0])
+  if !is_some(wopt) { print("ERR") return }
+  let w = unwrap_or(wopt, 0)
+  if w < 1 || w > 200 { print("ERR") return }
+  if str(w) != lines[0] { print("ERR") return }
+
+  // collect all words from the remaining lines, grouped into paragraphs
+  let paras: List[List[Str]] = []
+  let cur: List[Str] = []
+  let has_para = false
+  for i in range(1, len(lines)) {
+    let line = lines[i]
+    let toks = words(line)
+    if len(toks) == 0 {
+      if len(cur) > 0 {
+        push(paras, cur)
+        cur = []
+        has_para = true
+      }
+    } else {
+      for t in toks { push(cur, t) }
+    }
+  }
+  if len(cur) > 0 { push(paras, cur) }
+
+  if len(paras) == 0 { return }
+
+  let out: List[Str] = []
+  for p in range(0, len(paras)) {
+    if p > 0 { push(out, "") }
+    let para = paras[p]
+    let line = ""
+    let line_len = 0
+    for wi in range(0, len(para)) {
+      let word = para[wi]
+      // if word fits on current line
+      if line_len == 0 {
+        if len(word) <= w {
+          line = word
+          line_len = len(word)
+        } else {
+          // cut long word into pieces of exactly w
+          let pos = 0
+          while len(word) - pos > w {
+            push(out, slice(word, pos, pos + w))
+            pos = pos + w
+          }
+          line = slice(word, pos, len(word))
+          line_len = len(line)
+        }
+      } else {
+        if line_len + 1 + len(word) <= w {
+          line = line + " " + word
+          line_len = line_len + 1 + len(word)
+        } else {
+          push(out, line)
+          if len(word) <= w {
+            line = word
+            line_len = len(word)
+          } else {
+            let pos = 0
+            while len(word) - pos > w {
+              push(out, slice(word, pos, pos + w))
+              pos = pos + w
+            }
+            line = slice(word, pos, len(word))
+            line_len = len(line)
+          }
+        }
+      }
+    }
+    push(out, line)
+  }
+
+  for o in out { print(o) }
+}

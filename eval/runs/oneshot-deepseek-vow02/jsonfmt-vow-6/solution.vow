@@ -1,0 +1,378 @@
+type Parser = {cs: List[Str], pos: Int, err: Bool}
+type Value = JNull | JBool(Bool) | JNum(Str) | JStr(List[Int]) | JArr(List[Value]) | JObj(List[(List[Int], Value)])
+
+fn is_dig(c: Str) -> Bool {
+  return c >= "0" and c <= "9"
+}
+
+fn hex_val(c: Str) -> Opt[Int] {
+  if c >= "0" and c <= "9" { return Some(ord(c) - 48) }
+  if c >= "a" and c <= "f" { return Some(ord(c) - 87) }
+  if c >= "A" and c <= "F" { return Some(ord(c) - 55) }
+  return None
+}
+
+fn parse_hex4(var p: Parser) -> Opt[Int] {
+  if p.pos + 4 > len(p.cs) { return None }
+  let v = 0
+  let i = 0
+  while i < 4 {
+    let d = hex_val(p.cs[p.pos + i])
+    match d {
+      None => { return None }
+      Some(x) => { v = v * 16 + x }
+    }
+    i = i + 1
+  }
+  p.pos = p.pos + 4
+  return Some(v)
+}
+
+fn skip_ws(var p: Parser) {
+  while p.pos < len(p.cs) {
+    let c = p.cs[p.pos]
+    if c == " " or c == "\t" or c == "\r" or c == "\n" {
+      p.pos = p.pos + 1
+    } else {
+      break
+    }
+  }
+}
+
+fn parse_lit(var p: Parser, lit: Str, v: Value) -> Value {
+  let lcs = chars(lit)
+  let n = len(lcs)
+  if p.pos + n > len(p.cs) { p.err = true; return JNull }
+  let i = 0
+  while i < n {
+    if p.cs[p.pos + i] != lcs[i] { p.err = true; return JNull }
+    i = i + 1
+  }
+  p.pos = p.pos + n
+  return v
+}
+
+fn parse_number(var p: Parser) -> Value {
+  let start = p.pos
+  if p.pos < len(p.cs) and p.cs[p.pos] == "-" { p.pos = p.pos + 1 }
+  if p.pos >= len(p.cs) { p.err = true; return JNull }
+  let c = p.cs[p.pos]
+  if c == "0" {
+    p.pos = p.pos + 1
+  } else if c >= "1" and c <= "9" {
+    p.pos = p.pos + 1
+    while p.pos < len(p.cs) and is_dig(p.cs[p.pos]) { p.pos = p.pos + 1 }
+  } else {
+    p.err = true; return JNull
+  }
+  if p.pos < len(p.cs) and p.cs[p.pos] == "." {
+    p.pos = p.pos + 1
+    if p.pos >= len(p.cs) or not is_dig(p.cs[p.pos]) { p.err = true; return JNull }
+    while p.pos < len(p.cs) and is_dig(p.cs[p.pos]) { p.pos = p.pos + 1 }
+  }
+  if p.pos < len(p.cs) and (p.cs[p.pos] == "e" or p.cs[p.pos] == "E") {
+    p.pos = p.pos + 1
+    if p.pos < len(p.cs) and (p.cs[p.pos] == "+" or p.cs[p.pos] == "-") { p.pos = p.pos + 1 }
+    if p.pos >= len(p.cs) or not is_dig(p.cs[p.pos]) { p.err = true; return JNull }
+    while p.pos < len(p.cs) and is_dig(p.cs[p.pos]) { p.pos = p.pos + 1 }
+  }
+  let raw = join(slice(p.cs, start, p.pos), "")
+  return JNum(raw)
+}
+
+fn parse_string(var p: Parser) -> Value {
+  p.pos = p.pos + 1
+  let units: List[Int] = []
+  while true {
+    if p.pos >= len(p.cs) { p.err = true; return JNull }
+    let c = p.cs[p.pos]
+    if c == "\"" {
+      p.pos = p.pos + 1
+      return JStr(units)
+    }
+    if c == "\\" {
+      p.pos = p.pos + 1
+      if p.pos >= len(p.cs) { p.err = true; return JNull }
+      let e = p.cs[p.pos]
+      p.pos = p.pos + 1
+      if e == "\"" { push(units, 34) }
+      else if e == "\\" { push(units, 92) }
+      else if e == "/" { push(units, 47) }
+      else if e == "b" { push(units, 8) }
+      else if e == "f" { push(units, 12) }
+      else if e == "n" { push(units, 10) }
+      else if e == "r" { push(units, 13) }
+      else if e == "t" { push(units, 9) }
+      else if e == "u" {
+        let r = parse_hex4(p)
+        match r {
+          None => { p.err = true; return JNull }
+          Some(v) => {
+            if v >= 0xD800 and v <= 0xDBFF {
+              let save = p.pos
+              if p.pos + 1 < len(p.cs) and p.cs[p.pos] == "\\" and p.cs[p.pos + 1] == "u" {
+                p.pos = p.pos + 2
+                let r2 = parse_hex4(p)
+                match r2 {
+                  Some(w) => {
+                    if w >= 0xDC00 and w <= 0xDFFF {
+                      let cp = 0x10000 + (v - 0xD800) * 1024 + (w - 0xDC00)
+                      push(units, cp)
+                    } else {
+                      p.pos = save
+                      push(units, v)
+                    }
+                  }
+                  None => {
+                    p.pos = save
+                    push(units, v)
+                  }
+                }
+              } else {
+                push(units, v)
+              }
+            } else {
+              push(units, v)
+            }
+          }
+        }
+      }
+      else { p.err = true; return JNull }
+    } else {
+      let o = ord(c)
+      if o < 0x20 { p.err = true; return JNull }
+      push(units, o)
+      p.pos = p.pos + 1
+    }
+  }
+  return JNull
+}
+
+fn parse_array(var p: Parser) -> Value {
+  p.pos = p.pos + 1
+  let items: List[Value] = []
+  skip_ws(p)
+  if p.pos < len(p.cs) and p.cs[p.pos] == "]" {
+    p.pos = p.pos + 1
+    return JArr(items)
+  }
+  while true {
+    let v = parse_value(p)
+    if p.err { return JNull }
+    push(items, v)
+    skip_ws(p)
+    if p.pos >= len(p.cs) { p.err = true; return JNull }
+    let c = p.cs[p.pos]
+    if c == "," {
+      p.pos = p.pos + 1
+    } else if c == "]" {
+      p.pos = p.pos + 1
+      return JArr(items)
+    } else {
+      p.err = true; return JNull
+    }
+  }
+  return JNull
+}
+
+fn cmp_units(a: List[Int], b: List[Int]) -> Int {
+  let n = min(len(a), len(b))
+  let i = 0
+  while i < n {
+    if a[i] < b[i] { return 0 - 1 }
+    if a[i] > b[i] { return 1 }
+    i = i + 1
+  }
+  if len(a) < len(b) { return 0 - 1 }
+  if len(a) > len(b) { return 1 }
+  return 0
+}
+
+fn insert_sorted(var xs: List[(List[Int], Value)], k: List[Int], v: Value) {
+  let i = 0
+  while i < len(xs) and cmp_units(xs[i].0, k) <= 0 {
+    i = i + 1
+  }
+  insert(xs, i, (k, v))
+}
+
+fn parse_object(var p: Parser) -> Value {
+  p.pos = p.pos + 1
+  let members: List[(List[Int], Value)] = []
+  skip_ws(p)
+  if p.pos < len(p.cs) and p.cs[p.pos] == "}" {
+    p.pos = p.pos + 1
+    return JObj(members)
+  }
+  while true {
+    skip_ws(p)
+    if p.pos >= len(p.cs) or p.cs[p.pos] != "\"" { p.err = true; return JNull }
+    let kr = parse_string(p)
+    if p.err { return JNull }
+    let key: List[Int] = []
+    match kr {
+      JStr(u) => { key = u }
+      _ => { p.err = true; return JNull }
+    }
+    skip_ws(p)
+    if p.pos >= len(p.cs) or p.cs[p.pos] != ":" { p.err = true; return JNull }
+    p.pos = p.pos + 1
+    let val = parse_value(p)
+    if p.err { return JNull }
+    let found = false
+    let i = 0
+    while i < len(members) {
+      if cmp_units(members[i].0, key) == 0 {
+        members[i] = (key, val)
+        found = true
+        break
+      }
+      i = i + 1
+    }
+    if not found {
+      push(members, (key, val))
+    }
+    skip_ws(p)
+    if p.pos >= len(p.cs) { p.err = true; return JNull }
+    let c = p.cs[p.pos]
+    if c == "," {
+      p.pos = p.pos + 1
+    } else if c == "}" {
+      p.pos = p.pos + 1
+      return JObj(members)
+    } else {
+      p.err = true; return JNull
+    }
+  }
+  return JNull
+}
+
+fn parse_value(var p: Parser) -> Value {
+  skip_ws(p)
+  if p.err { return JNull }
+  if p.pos >= len(p.cs) { p.err = true; return JNull }
+  let c = p.cs[p.pos]
+  if c == "{" { return parse_object(p) }
+  if c == "[" { return parse_array(p) }
+  if c == "\"" { return parse_string(p) }
+  if c == "t" { return parse_lit(p, "true", JBool(true)) }
+  if c == "f" { return parse_lit(p, "false", JBool(false)) }
+  if c == "n" { return parse_lit(p, "null", JNull) }
+  if c == "-" or is_dig(c) { return parse_number(p) }
+  p.err = true
+  return JNull
+}
+
+fn hex4_lower(n: Int) -> Str {
+  let digits = "0123456789abcdef"
+  let dcs = chars(digits)
+  let a = fdiv(n, 4096)
+  let b = fdiv(fmod(n, 4096), 256)
+  let c = fdiv(fmod(n, 256), 16)
+  let d = fmod(n, 16)
+  return dcs[a] + dcs[b] + dcs[c] + dcs[d]
+}
+
+fn encode_units(units: List[Int]) -> Str {
+  let parts: List[Str] = []
+  let i = 0
+  while i < len(units) {
+    let u = units[i]
+    if u >= 0xD800 and u <= 0xDFFF {
+      push(parts, "\\u" + hex4_lower(u))
+      i = i + 1
+    } else if u == 34 {
+      push(parts, "\\\"")
+      i = i + 1
+    } else if u == 92 {
+      push(parts, "\\\\")
+      i = i + 1
+    } else if u == 10 {
+      push(parts, "\\n")
+      i = i + 1
+    } else if u == 9 {
+      push(parts, "\\t")
+      i = i + 1
+    } else if u == 13 {
+      push(parts, "\\r")
+      i = i + 1
+    } else if u < 0x20 {
+      push(parts, "\\u" + hex4_lower(u))
+      i = i + 1
+    } else {
+      push(parts, chr(u))
+      i = i + 1
+    }
+  }
+  return join(parts, "")
+}
+
+fn indent_str(n: Int) -> Str {
+  return repeat("  ", n)
+}
+
+fn render(v: Value, indent: Int) -> Str {
+  match v {
+    JNull => { return "null" }
+    JBool(b) => { return if b { "true" } else { "false" } }
+    JNum(s) => { return s }
+    JStr(u) => { return "\"" + encode_units(u) + "\"" }
+    JArr(items) => {
+      if len(items) == 0 { return "[]" }
+      let parts: List[Str] = []
+      push(parts, "[\n")
+      let i = 0
+      while i < len(items) {
+        push(parts, indent_str(indent + 1))
+        push(parts, render(items[i], indent + 1))
+        if i < len(items) - 1 { push(parts, ",") }
+        push(parts, "\n")
+        i = i + 1
+      }
+      push(parts, indent_str(indent))
+      push(parts, "]")
+      return join(parts, "")
+    }
+    JObj(members) => {
+      if len(members) == 0 { return "{}" }
+      let sorted: List[(List[Int], Value)] = []
+      let i = 0
+      while i < len(members) {
+        insert_sorted(sorted, members[i].0, members[i].1)
+        i = i + 1
+      }
+      let parts: List[Str] = []
+      push(parts, "{\n")
+      let j = 0
+      while j < len(sorted) {
+        push(parts, indent_str(indent + 1))
+        push(parts, "\"" + encode_units(sorted[j].0) + "\": ")
+        push(parts, render(sorted[j].1, indent + 1))
+        if j < len(sorted) - 1 { push(parts, ",") }
+        push(parts, "\n")
+        j = j + 1
+      }
+      push(parts, indent_str(indent))
+      push(parts, "}")
+      return join(parts, "")
+    }
+  }
+  return ""
+}
+
+fn main() io {
+  let input = read_all()
+  let p: Parser = {cs: chars(input), pos: 0, err: false}
+  skip_ws(p)
+  let v = parse_value(p)
+  if p.err {
+    print("ERR")
+    return
+  }
+  skip_ws(p)
+  if p.pos != len(p.cs) {
+    print("ERR")
+    return
+  }
+  print(render(v, 0))
+}

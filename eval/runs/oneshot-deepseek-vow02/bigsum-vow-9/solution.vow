@@ -1,0 +1,40 @@
+fn parse_opt(s: Str) -> Opt[Int] {
+  return parse_int(trim(s))
+}
+
+fn main() io {
+  let lines = read_lines()
+  let total = 0
+  let best = 0
+  let running = 0
+  for line in lines {
+    match parse_int(trim(line)) {
+      Some(x) => {
+        total = total + x
+        running = running + x
+        if running > best { best = running }
+      }
+      None => {}
+    }
+  }
+  print(total)
+  print(best)
+}
+
+example main_sum([3, -10, 4]) == (-3, 3)
+
+fn main_sum(xs: List[Int]) -> (Int, Int) {
+  let total = 0
+  let best = 0
+  let running = 0
+  for x in xs {
+    total = total + x
+    running = running + x
+    if running > best { best = running }
+  }
+  return (total, best)
+}
+
+law sum_matches_fold(xs: List[Int]) => main_sum(xs).0 == fold(xs, 0, fn(a, b) => a + b)
+law best_nonneg(xs: List[Int]) => main_sum(xs).1 >= 0
+law empty_zero(xs: List[Int]) requires len(xs) == 0 => main_sum(xs) == (0, 0)

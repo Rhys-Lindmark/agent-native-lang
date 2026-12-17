@@ -1,0 +1,183 @@
+// Semantic version sorting.
+
+type Ver = {
+  major: Str,
+  minor: Str,
+  patch: Str,
+  pre: List[Str],
+  hasPre: Bool,
+  raw: Str,
+  idx: Int
+}
+
+fn is_digit_char(c: Str) -> Bool {
+  return c == "0" or c == "1" or c == "2" or c == "3" or c == "4" or
+         c == "5" or c == "6" or c == "7" or c == "8" or c == "9"
+}
+
+fn all_digits(s: Str) -> Bool {
+  return len(s) > 0 and all(chars(s), fn(c) => is_digit_char(c))
+}
+
+fn is_ident_char(c: Str) -> Bool {
+  return is_digit_char(c) or (c >= "A" and c <= "Z") or (c >= "a" and c <= "z") or c == "-"
+}
+
+fn valid_ident(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  if not all(chars(s), fn(c) => is_ident_char(c)) { return false }
+  if all_digits(s) and len(s) > 1 and s[0] == "0" { return false }
+  return true
+}
+
+fn valid_num(s: Str) -> Bool {
+  if not all_digits(s) { return false }
+  if len(s) > 1 and s[0] == "0" { return false }
+  return true
+}
+
+fn split_dot(s: Str) -> List[Str] {
+  return split(s, ".")
+}
+
+fn parse_version(line: Str, idx: Int) -> Opt[Ver] {
+  let n = len(line)
+  // find first '+' from left
+  var plusPos = -1
+  var i = 0
+  while i < n {
+    let c = slice(line, i, i + 1)
+    if c == "+" { plusPos = i; i = n } else { i = i + 1 }
+  }
+  var core = line
+  var build = ""
+  if plusPos >= 0 {
+    core = slice(line, 0, plusPos)
+    build = slice(line, plusPos + 1, n)
+    // validate build
+    if len(build) == 0 { return None }
+    let bids = split_dot(build)
+    if not all(bids, fn(x) => len(x) > 0 and all(chars(x), fn(c) => is_ident_char(c))) {
+      return None
+    }
+  }
+  // find '-' in core
+  var dashPos = -1
+  var j = 0
+  let cn = len(core)
+  while j < cn {
+    let c = slice(core, j, j + 1)
+    if c == "-" { dashPos = j; j = cn } else { j = j + 1 }
+  }
+  var mainPart = core
+  var prePart = ""
+  var hasPre = false
+  if dashPos >= 0 {
+    mainPart = slice(core, 0, dashPos)
+    prePart = slice(core, dashPos + 1, cn)
+    hasPre = true
+    if len(prePart) == 0 { return None }
+    let pids = split_dot(prePart)
+    if not all(pids, fn(x) => valid_ident(x)) { return None }
+  }
+  let parts = split_dot(mainPart)
+  if len(parts) != 3 { return None }
+  if not valid_num(parts[0]) { return None }
+  if not valid_num(parts[1]) { return None }
+  if not valid_num(parts[2]) { return None }
+  var preList: List[Str] = []
+  if hasPre { preList = split_dot(prePart) }
+  return Some({major: parts[0], minor: parts[1], patch: parts[2],
+               pre: preList, hasPre: hasPre, raw: line, idx: idx})
+}
+
+fn cmp_str_num(a: Str, b: Str) -> Int {
+  // compare as integers represented by digit strings
+  if len(a) < len(b) { return -1 }
+  if len(a) > len(b) { return 1 }
+  if a < b { return -1 }
+  if a > b { return 1 }
+  return 0
+}
+
+fn cmp_ident(a: Str, b: Str) -> Int {
+  let an = all_digits(a)
+  let bn = all_digits(b)
+  if an and bn {
+    return cmp_str_num(a, b)
+  }
+  if an and not bn { return -1 }
+  if bn and not an { return 1 }
+  if a < b { return -1 }
+  if a > b { return 1 }
+  return 0
+}
+
+fn cmp_pre(pa: List[Str], pb: List[Str]) -> Int {
+  let la = len(pa)
+  let lb = len(pb)
+  var i = 0
+  while i < la and i < lb {
+    let c = cmp_ident(pa[i], pb[i])
+    if c != 0 { return c }
+    i = i + 1
+  }
+  if la < lb { return -1 }
+  if la > lb { return 1 }
+  return 0
+}
+
+fn cmp_ver(a: Ver, b: Ver) -> Int {
+  let c1 = cmp_str_num(a.major, b.major)
+  if c1 != 0 { return c1 }
+  let c2 = cmp_str_num(a.minor, b.minor)
+  if c2 != 0 { return c2 }
+  let c3 = cmp_str_num(a.patch, b.patch)
+  if c3 != 0 { return c3 }
+  if a.hasPre and not b.hasPre { return -1 }
+  if b.hasPre and not a.hasPre { return 1 }
+  if not a.hasPre and not b.hasPre { return 0 }
+  return cmp_pre(a.pre, b.pre)
+}
+
+fn main() io {
+  let lines = read_lines()
+  var valid: List[Ver] = []
+  var invalid = 0
+  var idx = 0
+  for line in lines {
+    if len(line) == 0 {
+      // skip empty lines
+    } else {
+      let v = parse_version(line, idx)
+      match v {
+        Some(x) => push(valid, x),
+        None => invalid = invalid + 1
+      }
+    }
+    idx = idx + 1
+  }
+  let sorted = sort_by(valid, fn(v) => {
+    // build a sortable key: we can't easily express comparator, so use sort_by with a key
+    // Instead we'll do a manual stable sort with cmp_ver.
+    return 0
+  })
+  // Manual stable sort using cmp_ver
+  let n = len(valid)
+  var arr = valid
+  var i = 1
+  while i < n {
+    let cur = arr[i]
+    var j = i - 1
+    while j >= 0 and cmp_ver(arr[j], cur) > 0 {
+      arr[j + 1] = arr[j]
+      j = j - 1
+    }
+    arr[j + 1] = cur
+    i = i + 1
+  }
+  for v in arr {
+    print(v.raw)
+  }
+  print("invalid " + str(invalid))
+}

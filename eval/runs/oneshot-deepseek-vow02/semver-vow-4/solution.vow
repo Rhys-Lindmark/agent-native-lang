@@ -1,0 +1,189 @@
+// Semantic version sorter
+
+type SemVer = {
+  line: Str,
+  major: Str,
+  minor: Str,
+  patch: Str,
+  pre: List[Str],
+  has_pre: Bool,
+  idx: Int
+}
+
+fn is_ident_char(c: Str) -> Bool {
+  if is_digit(c) { return true }
+  if is_letter(c) { return true }
+  return c == "-"
+}
+
+fn all_digits(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  for c in chars(s) {
+    if not is_digit(c) { return false }
+  }
+  return true
+}
+
+// numeric string with no leading zero (unless "0")
+fn valid_numeric(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  if not all_digits(s) { return false }
+  if len(s) > 1 and chars(s)[0] == "0" { return false }
+  return true
+}
+
+fn valid_ident(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  for c in chars(s) {
+    if not is_ident_char(c) { return false }
+  }
+  return true
+}
+
+fn valid_pre_ident(s: Str) -> Bool {
+  if not valid_ident(s) { return false }
+  if all_digits(s) and len(s) > 1 and chars(s)[0] == "0" { return false }
+  return true
+}
+
+fn split_dots(s: Str) -> List[Str] {
+  return split(s, ".")
+}
+
+fn all_valid_pre_idents(ids: List[Str]) -> Bool {
+  if len(ids) == 0 { return false }
+  for id in ids {
+    if not valid_pre_ident(id) { return false }
+  }
+  return true
+}
+
+fn all_valid_build_idents(ids: List[Str]) -> Bool {
+  if len(ids) == 0 { return false }
+  for id in ids {
+    if not valid_ident(id) { return false }
+  }
+  return true
+}
+
+// find first occurrence position of ch in s, or -1
+fn find_char(s: Str, ch: Str) -> Int {
+  let cs = chars(s)
+  for i in range(0, len(cs)) {
+    if cs[i] == ch { return i }
+  }
+  return -1
+}
+
+// Parse a line; return None if invalid.
+fn parse_version(line: Str, idx: Int) -> Opt[SemVer] {
+  let plus_pos = find_char(line, "+")
+  let has_build = plus_pos >= 0
+  let core = if has_build { slice(line, 0, plus_pos) } else { line }
+  if has_build {
+    let build = slice(line, plus_pos + 1, len(line))
+    if not all_valid_build_idents(split_dots(build)) { return None }
+  }
+  let dash_pos = find_char(core, "-")
+  let has_pre = dash_pos >= 0
+  let ver_part = if has_pre { slice(core, 0, dash_pos) } else { core }
+  if has_pre {
+    let pre_part = slice(core, dash_pos + 1, len(core))
+    if not all_valid_pre_idents(split_dots(pre_part)) { return None }
+  }
+  let parts = split_dots(ver_part)
+  if len(parts) != 3 { return None }
+  if not valid_numeric(parts[0]) { return None }
+  if not valid_numeric(parts[1]) { return None }
+  if not valid_numeric(parts[2]) { return None }
+  let pre_list: List[Str] = []
+  if has_pre { pre_list = split_dots(slice(core, dash_pos + 1, len(core))) }
+  return Some({
+    line: line,
+    major: parts[0],
+    minor: parts[1],
+    patch: parts[2],
+    pre: pre_list,
+    has_pre: has_pre,
+    idx: idx
+  })
+}
+
+// Compare numeric strings (no leading zeros, arbitrary length) numerically.
+fn cmp_numeric_str(a: Str, b: Str) -> Int {
+  if len(a) < len(b) { return -1 }
+  if len(a) > len(b) { return 1 }
+  if a < b { return -1 }
+  if a > b { return 1 }
+  return 0
+}
+
+// Compare two prerelease identifier lists per SemVer rules.
+fn cmp_pre(a: List[Str], b: List[Str]) -> Int {
+  let n = min(len(a), len(b))
+  for i in range(0, n) {
+    let x = a[i]
+    let y = b[i]
+    let xd = all_digits(x)
+    let yd = all_digits(y)
+    if xd and yd {
+      let c = cmp_numeric_str(x, y)
+      if c != 0 { return c }
+    } else if xd and not yd {
+      return -1
+    } else if not xd and yd {
+      return 1
+    } else {
+      if x < y { return -1 }
+      if x > y { return 1 }
+    }
+  }
+  if len(a) < len(b) { return -1 }
+  if len(a) > len(b) { return 1 }
+  return 0
+}
+
+fn cmp_version(a: SemVer, b: SemVer) -> Int {
+  let c = cmp_numeric_str(a.major, b.major)
+  if c != 0 { return c }
+  c = cmp_numeric_str(a.minor, b.minor)
+  if c != 0 { return c }
+  c = cmp_numeric_str(a.patch, b.patch)
+  if c != 0 { return c }
+  if a.has_pre and not b.has_pre { return -1 }
+  if not a.has_pre and b.has_pre { return 1 }
+  if not a.has_pre and not b.has_pre { return 0 }
+  return cmp_pre(a.pre, b.pre)
+}
+
+fn main() io {
+  let lines = read_lines()
+  let valid: List[SemVer] = []
+  let invalid = 0
+  let idx = 0
+  for line in lines {
+    if len(line) != 0 {
+      match parse_version(line, idx) {
+        Some(v) => push(valid, v),
+        None => invalid = invalid + 1
+      }
+    }
+    idx = idx + 1
+  }
+  // Stable insertion sort by precedence (equal precedence keeps input order).
+  let result: List[SemVer] = []
+  for v in valid {
+    let pos = len(result)
+    for i in range(0, len(result)) {
+      if cmp_version(v, result[i]) < 0 {
+        pos = i
+        break
+      }
+    }
+    insert(result, pos, v)
+  }
+  for v in result {
+    print(v.line)
+  }
+  print("invalid " + str(invalid))
+}

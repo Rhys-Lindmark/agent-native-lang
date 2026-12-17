@@ -1,0 +1,80 @@
+type Interval = {lo: Int, hi: Int}
+
+fn parse_interval(line: Str) -> Interval
+  requires len(words(line)) == 2
+  ensures result.lo <= result.hi
+{
+  let parts = words(line)
+  let a = unwrap_or(parse_int(parts[0]), 0)
+  let b = unwrap_or(parse_int(parts[1]), 0)
+  return {lo: a, hi: b}
+}
+
+fn merge_sorted(xs: List[Interval]) -> List[Interval]
+  requires all(xs, fn(i) => i.lo <= i.hi)
+  ensures all(result, fn(i) => i.lo <= i.hi)
+  ensures len(result) <= len(xs)
+{
+  let out: List[Interval] = []
+  for iv in xs {
+    if len(out) == 0 {
+      push(out, {lo: iv.lo, hi: iv.hi})
+    } else {
+      let last = out[len(out) - 1]
+      if iv.lo <= last.hi + 1 {
+        if iv.hi > last.hi {
+          last.hi = iv.hi
+        }
+      } else {
+        push(out, {lo: iv.lo, hi: iv.hi})
+      }
+    }
+  }
+  return out
+}
+
+fn merge(xs: List[Interval]) -> List[Interval]
+  requires all(xs, fn(i) => i.lo <= i.hi)
+  ensures all(result, fn(i) => i.lo <= i.hi)
+  ensures len(result) <= len(xs)
+  ensures all(result, fn(r) => r.lo <= r.hi)
+{
+  let sorted = sort_by(xs, fn(i) => (i.lo, i.hi))
+  return merge_sorted(sorted)
+}
+
+example merge([]) == []
+example merge([{lo: 1, hi: 3}, {lo: 2, hi: 6}, {lo: 8, hi: 10}]) == [{lo: 1, hi: 6}, {lo: 8, hi: 10}]
+example merge([{lo: 1, hi: 2}, {lo: 3, hi: 4}]) == [{lo: 1, hi: 4}]
+example merge([{lo: 1, hi: 2}, {lo: 4, hi: 5}]) == [{lo: 1, hi: 2}, {lo: 4, hi: 5}]
+example merge([{lo: -5, hi: -1}, {lo: 0, hi: 3}]) == [{lo: -5, hi: 3}]
+
+law merge_idempotent(xs: List[Interval])
+  requires all(xs, fn(i) => i.lo <= i.hi)
+  => merge(merge(xs)) == merge(xs)
+
+law merge_keeps_count_bound(xs: List[Interval])
+  requires all(xs, fn(i) => i.lo <= i.hi)
+  => len(merge(xs)) <= len(xs)
+
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 {
+    return
+  }
+  let n = unwrap_or(parse_int(trim(lines[0])), 0)
+  let ivs: List[Interval] = []
+  for i in range(0, n) {
+    let idx = i + 1
+    if idx < len(lines) {
+      let line = trim(lines[idx])
+      if len(words(line)) == 2 {
+        push(ivs, parse_interval(line))
+      }
+    }
+  }
+  let merged = merge(ivs)
+  for iv in merged {
+    print(str(iv.lo) + " " + str(iv.hi))
+  }
+}

@@ -1,0 +1,227 @@
+// CSV parsing with quoted fields, then group-sum a numeric column.
+
+type Field = {text: Str, quoted: Bool}
+
+fn is_digit_char(c: Str) -> Bool {
+  return is_digit(c)
+}
+
+fn parse_int_field(s: Str) -> Opt[Int] {
+  // optional '-', then at least one digit
+  if len(s) == 0 { return None }
+  let start = if s[0] == "-" { 1 } else { 0 }
+  if start >= len(s) { return None }
+  let i = start
+  while i < len(s) {
+    if not is_digit(chr(ord(s[i]))) { return None }
+    i = i + 1
+  }
+  return parse_int(s)
+}
+
+// Result of parsing the whole CSV: either error or list of records (each a list of fields)
+type ParseResult = OkParse(List[List[Str]]) | ErrParse
+
+fn parse_csv(text: Str) -> ParseResult {
+  let n = len(text)
+  let i = 0
+  let records: List[List[Str]] = []
+  let cur: List[Str] = []
+  let field = ""
+  let in_quotes = false
+  let field_quoted = false
+  let field_started = false
+  let at_field_start = true
+  let record_has_content = false
+  let saw_any = false
+
+  // We'll process char by char. Need to track state carefully.
+  // States per field: at_field_start (no char yet), in unquoted, in quoted, after closing quote.
+  // We'll use flags.
+
+  // Let's restructure with explicit loop.
+  let pos = 0
+  let state = "start"  // "start" | "unquoted" | "quoted" | "afterquote"
+  let buf = ""
+  let recs: List[List[Str]] = []
+  let rec: List[Str] = []
+  let recEmpty = true  // whether current record has any field started / content
+
+  while pos < n {
+    let c = text[pos]
+    if state == "start" {
+      if c == "\"" {
+        state = "quoted"
+        recEmpty = false
+      } else if c == "," {
+        // empty unquoted field
+        push(rec, "")
+        recEmpty = false
+        pos = pos + 1
+      } else if c == "\n" {
+        // end of record: if rec has fields or recEmpty was false, push
+        if not recEmpty or len(rec) > 0 {
+          push(rec, "")
+          push(recs, rec)
+          rec = []
+          recEmpty = true
+        } else {
+          // empty line: skip
+        }
+        pos = pos + 1
+      } else {
+        state = "unquoted"
+        buf = c
+        recEmpty = false
+        pos = pos + 1
+      }
+    } else if state == "unquoted" {
+      if c == "," {
+        push(rec, buf)
+        buf = ""
+        state = "start"
+        pos = pos + 1
+      } else if c == "\n" {
+        push(rec, buf)
+        push(recs, rec)
+        rec = []
+        buf = ""
+        state = "start"
+        recEmpty = true
+        pos = pos + 1
+      } else if c == "\"" {
+        return ErrParse
+      } else {
+        buf = buf + c
+        pos = pos + 1
+      }
+    } else if state == "quoted" {
+      if c == "\"" {
+        // check next char
+        if pos + 1 < n and text[pos + 1] == "\"" {
+          buf = buf + "\""
+          pos = pos + 2
+        } else {
+          state = "afterquote"
+          pos = pos + 1
+        }
+      } else {
+        buf = buf + c
+        pos = pos + 1
+      }
+    } else if state == "afterquote" {
+      if c == "," {
+        push(rec, buf)
+        buf = ""
+        state = "start"
+        recEmpty = false
+        pos = pos + 1
+      } else if c == "\n" {
+        push(rec, buf)
+        push(recs, rec)
+        rec = []
+        buf = ""
+        state = "start"
+        recEmpty = true
+        pos = pos + 1
+      } else {
+        return ErrParse
+      }
+    }
+  }
+
+  // end of input
+  if state == "quoted" {
+    return ErrParse
+  }
+  if state == "afterquote" {
+    push(rec, buf)
+    push(recs, rec)
+  } else if state == "unquoted" {
+    push(rec, buf)
+    push(recs, rec)
+  } else if state == "start" {
+    if not recEmpty or len(rec) > 0 {
+      push(rec, "")
+      push(recs, rec)
+    }
+  }
+
+  return OkParse(recs)
+}
+
+fn process(text: Str) -> Str {
+  // First line: "G V"
+  let nl = find(text, "\n")
+  let firstLine = if nl == -1 { text } else { slice(text, 0, nl) }
+  let rest = if nl == -1 { "" } else { slice(text, nl + 1, len(text)) }
+
+  // parse "G V"
+  let parts = split(firstLine, " ")
+  if len(parts) != 2 { return "ERR" }
+  let gname = parts[0]
+  let vname = parts[1]
+  if len(gname) == 0 or len(vname) == 0 { return "ERR" }
+  if gname == vname { return "ERR" }
+
+  let pr = parse_csv(rest)
+  match pr {
+    ErrParse => { return "ERR" }
+    OkParse(records) => {
+      if len(records) == 0 { return "" }
+      let header = records[0]
+      // header names must be distinct
+      let seen: Map[Str, Bool] = {}
+      for h in header {
+        if has(seen, h) { return "ERR" }
+        seen[h] = true
+      }
+      let gi = index_of(header, gname)
+      let vi = index_of(header, vname)
+      if gi == -1 or vi == -1 { return "ERR" }
+
+      let sums: Map[Str, Int] = {}
+      let order: List[Str] = []
+      let i = 1
+      while i < len(records) {
+        let rec = records[i]
+        if len(rec) != len(header) { return "ERR" }
+        let vfield = rec[vi]
+        let parsed = parse_int_field(vfield)
+        match parsed {
+          None => { return "ERR" }
+          Some(v) => {
+            let g = rec[gi]
+            if has(sums, g) {
+              sums[g] = get_or(sums, g, 0) + v
+            } else {
+              sums[g] = v
+              push(order, g)
+            }
+          }
+        }
+        i = i + 1
+      }
+
+      let sorted = sort(order)
+      let out = ""
+      let j = 0
+      while j < len(sorted) {
+        let g = sorted[j]
+        out = out + g + "\t" + str(get_or(sums, g, 0)) + "\n"
+        j = j + 1
+      }
+      return out
+    }
+  }
+}
+
+fn main() io {
+  let text = read_all()
+  let result = process(text)
+  if result == "ERR" {
+    print("ERR")
+  } else {
+    write(result)
+  }
+}

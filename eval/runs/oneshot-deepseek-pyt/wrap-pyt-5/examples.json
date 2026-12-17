@@ -1,0 +1,6 @@
+[
+ {
+  "input": "10\nthe quick brown fox jumps over the lazy dog\n\nsecond paragraph\n",
+  "output": "the quick\nbrown fox\njumps over\nthe lazy\ndog\n\nsecond\nparagraph\n"
+ }
+]

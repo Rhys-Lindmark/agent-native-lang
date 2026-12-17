@@ -1,0 +1,116 @@
+fn parse_line(line: Str) -> Opt[(Str, List[Str])]
+  requires len(line) > 0
+{
+  let colon = find(line, ":")
+  if colon < 0 {
+    return None
+  }
+  let name = trim(slice(line, 0, colon))
+  if len(name) == 0 {
+    return None
+  }
+  let rest = trim(slice(line, colon + 1, len(line)))
+  let deps = if len(rest) == 0 { [] } else { words(rest) }
+  return Some((name, deps))
+}
+
+fn collect(lines: List[Str]) -> (List[Str], Map[Str, List[Str]])
+{
+  let order: List[Str] = []
+  let seen: Map[Str, Bool] = {}
+  let deps: Map[Str, List[Str]] = {}
+  for line in lines {
+    if len(trim(line)) == 0 {
+      continue
+    }
+    let parsed = parse_line(line)
+    match parsed {
+      Some(p) => {
+        let (name, ds) = p
+        if !has(seen, name) {
+          seen[name] = true
+          push(order, name)
+        }
+        if !has(deps, name) {
+          deps[name] = []
+        }
+        let cur = deps[name]
+        for d in ds {
+          if !contains(cur, d) {
+            push(cur, d)
+          }
+          if !has(seen, d) {
+            seen[d] = true
+            push(order, d)
+          }
+          if !has(deps, d) {
+            deps[d] = []
+          }
+        }
+      }
+      None => {}
+    }
+  }
+  return (order, deps)
+}
+
+fn topo(order: List[Str], deps: Map[Str, List[Str]]) -> List[Str]
+{
+  // indegree = number of deps not yet output
+  let indeg: Map[Str, Int] = {}
+  let rdeps: Map[Str, List[Str]] = {}
+  for n in order {
+    indeg[n] = 0
+    rdeps[n] = []
+  }
+  for n in order {
+    let ds = deps[n]
+    indeg[n] = len(ds)
+    for d in ds {
+      push(rdeps[d], n)
+    }
+  }
+  let result: List[Str] = []
+  let remaining = len(order)
+  while remaining > 0 {
+    // pick smallest ready
+    let best = ""
+    let found = false
+    for n in order {
+      if indeg[n] == 0 {
+        if !found || n < best {
+          best = n
+          found = true
+        }
+      }
+    }
+    if !found {
+      // cycle
+      return ["CYCLE"]
+    }
+    push(result, best)
+    indeg[best] = 0 - 1
+    for r in rdeps[best] {
+      indeg[r] = indeg[r] - 1
+    }
+    remaining = remaining - 1
+  }
+  return result
+}
+
+fn main() io {
+  let lines = read_lines()
+  let (order, deps) = collect(lines)
+  if len(order) == 0 {
+    return
+  }
+  let result = topo(order, deps)
+  for n in result {
+    print(n)
+  }
+}
+
+example topo(["compile", "test", "build"], {"compile": [], "test": ["compile"], "build": ["compile", "test"]}) == ["compile", "test", "build"]
+example topo(["a", "b"], {"a": ["b"], "b": ["a"]}) == ["CYCLE"]
+example topo(["a"], {"a": ["a"]}) == ["CYCLE"]
+example topo(["b", "a"], {"a": [], "b": []}) == ["a", "b"]

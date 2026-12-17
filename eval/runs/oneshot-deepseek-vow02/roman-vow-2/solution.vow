@@ -1,0 +1,134 @@
+type Cmd = ToRoman(Int) | FromRoman(Str) | Add(Str, Str) | Bad
+
+fn digit(c: Str) -> Int {
+  if c == "I" { return 1 }
+  if c == "V" { return 5 }
+  if c == "X" { return 10 }
+  if c == "L" { return 50 }
+  if c == "C" { return 100 }
+  if c == "D" { return 500 }
+  if c == "M" { return 1000 }
+  return -1
+}
+
+fn valid_roman(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  let i = 0
+  let n = len(s)
+  let total = 0
+  while i < n {
+    let d = digit(s[i])
+    if d < 0 { return false }
+    if i + 1 < n {
+      let d2 = digit(s[i + 1])
+      if d2 < 0 { return false }
+      if d2 > d {
+        // subtractive pair: only IV IX XL XC CD CM
+        let pair = s[i] + s[i + 1]
+        if pair != "IV" and pair != "IX" and pair != "XL" and pair != "XC" and pair != "CD" and pair != "CM" {
+          return false
+        }
+        total = total + (d2 - d)
+        i = i + 2
+        continue
+      }
+    }
+    total = total + d
+    i = i + 1
+  }
+  if total < 1 or total > 3999 { return false }
+  return to_roman(total) == s
+}
+
+fn to_roman(n: Int) -> Str {
+  let vals = [1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1]
+  let syms = ["M", "CM", "D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I"]
+  let out = ""
+  let v = n
+  let i = 0
+  while i < len(vals) {
+    while v >= vals[i] {
+      out = out + syms[i]
+      v = v - vals[i]
+    }
+    i = i + 1
+  }
+  return out
+}
+
+fn from_roman(s: Str) -> Int {
+  let i = 0
+  let n = len(s)
+  let total = 0
+  while i < n {
+    let d = digit(s[i])
+    if i + 1 < n {
+      let d2 = digit(s[i + 1])
+      if d2 > d {
+        total = total + (d2 - d)
+        i = i + 2
+        continue
+      }
+    }
+    total = total + d
+    i = i + 1
+  }
+  return total
+}
+
+fn parse_cmd(line: Str) -> Cmd {
+  let toks = split(trim(line), " ")
+  if len(toks) == 2 and toks[0] == "toroman" {
+    let s = toks[1]
+    if len(s) == 0 { return Bad }
+    if s[0] == "0" and len(s) > 1 { return Bad }
+    let i = 0
+    while i < len(s) {
+      let c = s[i]
+      if c < "0" or c > "9" { return Bad }
+      i = i + 1
+    }
+    let o = parse_int(s)
+    match o {
+      Some(n) => {
+        if n < 1 or n > 3999 { return Bad }
+        return ToRoman(n)
+      }
+      None => { return Bad }
+    }
+  }
+  if len(toks) == 2 and toks[0] == "fromroman" {
+    let s = toks[1]
+    if not valid_roman(s) { return Bad }
+    return FromRoman(s)
+  }
+  if len(toks) == 3 and toks[0] == "add" {
+    let a = toks[1]
+    let b = toks[2]
+    if not valid_roman(a) { return Bad }
+    if not valid_roman(b) { return Bad }
+    return Add(a, b)
+  }
+  return Bad
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    if trim(line) == "" { continue }
+    let cmd = parse_cmd(line)
+    match cmd {
+      ToRoman(n) => { print(to_roman(n)) }
+      FromRoman(s) => { print(from_roman(s)) }
+      Add(a, b) => {
+        let sum = from_roman(a) + from_roman(b)
+        if sum < 1 or sum > 3999 {
+          print("ERR")
+        } else {
+          print(to_roman(sum))
+        }
+      }
+      Bad => { print("ERR") }
+    }
+  }
+}

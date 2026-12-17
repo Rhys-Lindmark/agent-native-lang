@@ -1,0 +1,283 @@
+// CSV parsing and grouped sum in Vow.
+
+type Cell = Quoted(Str) | Raw(Str)
+
+// Parse one field starting at position i in s. Returns (value, next index).
+// next index points at the delimiter (',' or '\n') or len(s).
+fn parse_field(s: Str, i: Int) -> (Str, Int)
+  requires i >= 0
+  ensures true
+{
+  if i < len(s) and s[i] == "\"" {
+    // quoted field
+    let j = i + 1
+    let buf = ""
+    let done = -1
+    while j < len(s) {
+      if s[j] == "\"" {
+        if j + 1 < len(s) and s[j + 1] == "\"" {
+          buf = buf + "\""
+          j = j + 2
+        } else {
+          done = j
+          j = len(s) + 1  // signal done
+        }
+      } else {
+        buf = buf + s[j]
+        j = j + 1
+      }
+    }
+    if done == -1 {
+      // unterminated quote; return sentinel
+      return ("\u0000ERR", -1)
+    }
+    let k = done + 1
+    // closing quote must be followed by comma, newline or end
+    if k < len(s) and s[k] != "," and s[k] != "\n" {
+      return ("\u0000ERR", -1)
+    }
+    return (buf, k)
+  } else {
+    // unquoted field
+    let j = i
+    let buf = ""
+    while j < len(s) and s[j] != "," and s[j] != "\n" {
+      if s[j] == "\"" {
+        return ("\u0000ERR", -1)
+      }
+      buf = buf + s[j]
+      j = j + 1
+    }
+    return (buf, j)
+  }
+}
+
+// Parse a record starting at position i. Returns (fields, next index after newline).
+fn parse_record(s: Str, i: Int) -> (List[Str], Int) {
+  let fields: List[Str] = []
+  let pos = i
+  let done = false
+  while not done {
+    let (v, np) = parse_field(s, pos)
+    if np == -1 {
+      return ([], -1)
+    }
+    push(fields, v)
+    if np >= len(s) {
+      pos = np
+      done = true
+    } else if s[np] == "," {
+      pos = np + 1
+    } else {
+      // newline
+      pos = np + 1
+      done = true
+    }
+  }
+  return (fields, pos)
+}
+
+// Parse all records. Returns Opt: Some(list) or None on error.
+fn parse_csv(s: Str) -> Opt[List[List[Str]]] {
+  let records: List[List[Str]] = []
+  let i = 0
+  while i < len(s) {
+    // skip an empty line: a line that is just "\n"
+    if s[i] == "\n" {
+      i = i + 1
+      continue
+    }
+    let (fields, np) = parse_record(s, i)
+    if np == -1 {
+      return None
+    }
+    push(records, fields)
+    i = np
+  }
+  return Some(records)
+}
+
+fn is_int(s: Str) -> Bool {
+  if len(s) == 0 {
+    return false
+  }
+  let start = 0
+  if s[0] == "-" {
+    if len(s) == 1 {
+      return false
+    }
+    start = 1
+  }
+  let i = start
+  while i < len(s) {
+    if not is_digit(s[i]) {
+      return false
+    }
+    i = i + 1
+  }
+  return true
+}
+
+fn find_col(header: List[Str], name: Str) -> Int {
+  let i = 0
+  while i < len(header) {
+    if header[i] == name {
+      return i
+    }
+    i = i + 1
+  }
+  return -1
+}
+
+// Main computation. Returns Opt[Str]: Some(output) or None on invalid.
+fn solve(input: Str) -> Opt[Str] {
+  // split off first line: the G V line
+  let nl = find(input, "\n")
+  if nl == -1 {
+    return None
+  }
+  let first = slice(input, 0, nl)
+  let rest = slice(input, nl + 1, len(input))
+  // first line: G V separated by one space
+  let sp = find(first, " ")
+  if sp == -1 {
+    return None
+  }
+  let g = slice(first, 0, sp)
+  let v = slice(first, sp + 1, len(first))
+  if len(g) == 0 or len(v) == 0 {
+    return None
+  }
+  if find(v, " ") != -1 {
+    return None
+  }
+  let parsed = parse_csv(rest)
+  let records = match parsed {
+    Some(r) => r,
+    None => return None
+  }
+  if len(records) == 0 {
+    return Some("")
+  }
+  let header = records[0]
+  // header names distinct
+  let seen: Map[Str, Bool] = {}
+  let hi = 0
+  while hi < len(header) {
+    if has(seen, header[hi]) {
+      return None
+    }
+    seen[header[hi]] = true
+    hi = hi + 1
+  }
+  let gi = find_col(header, g)
+  let vi = find_col(header, v)
+  if gi == -1 or vi == -1 {
+    return None
+  }
+  let n = len(header)
+  let sums: Map[Str, Int] = {}
+  let order: List[Str] = []
+  let ri = 1
+  while ri < len(records) {
+    let rec = records[ri]
+    if len(rec) != n {
+      return None
+    }
+    let vcell = rec[vi]
+    if not is_int(vcell) {
+      return None
+    }
+    let num = unwrap_or(parse_int(vcell), 0)
+    let gval = rec[gi]
+    if has(sums, gval) {
+      sums[gval] = sums[gval] + num
+    } else {
+      sums[gval] = num
+      push(order, gval)
+    }
+    ri = ri + 1
+  }
+  let sorted = sort(order)
+  let out = ""
+  let k = 0
+  while k < len(sorted) {
+    let gv = sorted[k]
+    out = out + gv + "\t" + str(sums[gv]) + "\n"
+    k = k + 1
+  }
+  return Some(out)
+}
+
+fn main() io {
+  let input = read_all()
+  let res = solve(input)
+  match res {
+    Some(out) => write(out),
+    None => print("ERR")
+  }
+}
+
+// ---- Examples ----
+
+example solve("city amount\ncity,amount\nParis,3\n\"Rome, IT\",4\nParis,-1\n") == Some("Paris\t2\nRome, IT\t4\n")
+example solve("g v\ng,v\n") == Some("")
+example solve("g v\ng,v\na,1\nb,2\na,3\n") == Some("a\t4\nb\t2\n")
+example solve("g v\ng,v\nb,1\na,2\n") == Some("a\t2\nb\t1\n")
+example solve("g v\ng,v\na,-5\nb,10\n") == Some("a\t-5\nb\t10\n")
+example solve("g v\ng,v\n\"a,b\",1\nc,2\n") == Some("\"a,b\"\t1\nc\t2\n") == false
+example solve("g v\ng,v\n\"a,b\",1\nc,2\n") == Some("a,b\t1\nc\t2\n")
+example solve("g v\ng,v\n\"x\"\"y\",7\n") == Some("x\"y\t7\n")
+example solve("g v\ng,v\n\n\na,1\n") == Some("a\t1\n")
+example solve("g v\ng,v\na,1\nb\n") == None
+example solve("g v\ng,v\na,x\n") == None
+example solve("g v\ng,v\na,1\n") == Some("a\t1\n")
+example solve("g v\ng,v\na,1\nb,2\nc,3\n") == Some("a\t1\nb\t2\nc\t3\n")
+example solve("g v\ng,v\n\"multi\nline\",5\n") == Some("multi\nline\t5\n")
+example solve("g v\ng,v\na,1\na,2\na,-3\n") == Some("a\t0\n")
+example solve("g v\ng,v\n\"\",1\nb,2\n") == Some("\t1\nb\t2\n")
+example solve("g v\ng,v\na,\"1\"\n") == None
+example solve("g v\ng,v\na,1\n\"unterminated,2\n") == None
+example solve("g v\ng,v\na\"b,1\n") == None
+example solve("g v\ng,v\na,1x\n") == None
+example solve("g v\ng,v\na,1\nb,2,3\n") == None
+example solve("g v\ng,g\n") == None
+example solve("g v\ng,v\n") == Some("")
+example solve("g v\ng,v\na,0\n") == Some("a\t0\n")
+example solve("g v\ng,v\n\"a\",1\n\"a\",2\n") == Some("a\t3\n")
+
+// ---- Laws ----
+
+law empty_output_when_no_data(g: Str, v: Str) requires len(g) > 0 and len(v) > 0 and g != v and find(g, " ") == -1 and find(v, " ") == -1
+  => solve(g + " " + v + "\n" + g + "," + v + "\n") == Some("")
+
+law err_on_bad_int(g: Str, v: Str, bad: Str) requires len(g) > 0 and len(v) > 0 and g != v and find(g, " ") == -1 and find(v, " ") == -1 and not is_int(bad) and find(bad, ",") == -1 and find(bad, "\n") == -1 and find(bad, "\"") == -1
+  => solve(g + " " + v + "\n" + g + "," + v + "\n" + "x," + bad + "\n") == None
+
+law sorted_output(g: Str, v: Str, a: Str, b: Str, x: Int, y: Int)
+  requires len(g) > 0 and len(v) > 0 and g != v
+    and find(g, " ") == -1 and find(v, " ") == -1
+    and find(a, ",") == -1 and find(a, "\n") == -1 and find(a, "\"") == -1 and len(a) > 0
+    and find(b, ",") == -1 and find(b, "\n") == -1 and find(b, "\"") == -1 and len(b) > 0
+    and a != b
+  => solve(g + " " + v + "\n" + g + "," + v + "\n" + a + "," + str(x) + "\n" + b + "," + str(y) + "\n")
+     == Some(if a < b { a + "\t" + str(x) + "\n" + b + "\t" + str(y) + "\n" } else { b + "\t" + str(y) + "\n" + a + "\t" + str(x) + "\n" })
+
+law sum_accumulates(g: Str, v: Str, a: Str, x: Int, y: Int)
+  requires len(g) > 0 and len(v) > 0 and g != v
+    and find(g, " ") == -1 and find(v, " ") == -1
+    and find(a, ",") == -1 and find(a, "\n") == -1 and find(a, "\"") == -1 and len(a) > 0
+  => solve(g + " " + v + "\n" + g + "," + v + "\n" + a + "," + str(x) + "\n" + a + "," + str(y) + "\n")
+     == Some(a + "\t" + str(x + y) + "\n")
+
+law missing_group_col(g: Str, v: Str, other: Str)
+  requires len(g) > 0 and len(v) > 0 and len(other) > 0
+    and g != v and g != other and v != other
+    and find(g, " ") == -1 and find(v, " ") == -1 and find(other, " ") == -1
+    and find(other, ",") == -1 and find(other, "\n") == -1 and find(other, "\"") == -1
+  => solve(g + " " + v + "\n" + other + "," + v + "\n") == None
+
+law duplicate_header(g: Str, v: Str)
+  requires len(g) > 0 and len(v) > 0 and g != v
+    and find(g, " ") == -1 and find(v, " ") == -1
+  => solve(g + " " + v + "\n" + g + "," + g + "\n") == None

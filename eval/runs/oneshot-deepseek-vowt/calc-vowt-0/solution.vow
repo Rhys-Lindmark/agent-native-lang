@@ -1,0 +1,398 @@
+// Recursive-descent parser + evaluator for integer arithmetic expressions.
+
+type Tok = TNum(Int) | TPlus | TMinus | TStar | TSlash | TPct | TLParen | TRParen
+
+type Step = SOk(Int, Int) | SParseErr | SDiv0
+
+// ---- Lexer ----
+
+fn is_digit_char(c: Str) -> Bool {
+  return c == "0" or c == "1" or c == "2" or c == "3" or c == "4"
+      or c == "5" or c == "6" or c == "7" or c == "8" or c == "9"
+}
+
+fn is_space_char(c: Str) -> Bool {
+  return c == " " or c == "\t" or c == "\r" or c == "\n"
+}
+
+// Tokenize a line into a list of tokens. Returns None if an invalid char.
+fn tokenize(s: Str) -> Opt[List[Tok]] {
+  let cs = chars(s)
+  let toks: List[Tok] = []
+  let i = 0
+  while i < len(cs) {
+    let c = cs[i]
+    if is_space_char(c) {
+      i = i + 1
+    } else if is_digit_char(c) {
+      let j = i
+      while j < len(cs) and is_digit_char(cs[j]) {
+        j = j + 1
+      }
+      let numstr = join(slice(cs, i, j), "")
+      let v = unwrap_or(parse_int(numstr), 0)
+      push(toks, TNum(v))
+      i = j
+    } else if c == "+" {
+      push(toks, TPlus)
+      i = i + 1
+    } else if c == "-" {
+      push(toks, TMinus)
+      i = i + 1
+    } else if c == "*" {
+      push(toks, TStar)
+      i = i + 1
+    } else if c == "/" {
+      push(toks, TSlash)
+      i = i + 1
+    } else if c == "%" {
+      push(toks, TPct)
+      i = i + 1
+    } else if c == "(" {
+      push(toks, TLParen)
+      i = i + 1
+    } else if c == ")" {
+      push(toks, TRParen)
+      i = i + 1
+    } else {
+      return None
+    }
+  }
+  return Some(toks)
+}
+
+// ---- Parser (syntax only) ----
+// We parse into an AST first, so syntax errors are detected before any
+// evaluation (so `1/0+` is a parse error, not a div0 error).
+
+type Expr =
+  ENum(Int)
+  | ENeg(Expr)
+  | EAdd(Expr, Expr)
+  | ESub(Expr, Expr)
+  | EMul(Expr, Expr)
+  | EDiv(Expr, Expr)
+  | ERem(Expr, Expr)
+
+type PStep = POk(Expr, Int) | PErr
+
+fn parse_expr(toks: List[Tok], i: Int) -> PStep {
+  let r = parse_term(toks, i)
+  match r {
+    POk(e, j) => {
+      let cur_e = e
+      let cur_j = j
+      let done = false
+      let err = false
+      while not done {
+        if cur_j < len(toks) {
+          let t = toks[cur_j]
+          match t {
+            TPlus => {
+              let r2 = parse_term(toks, cur_j + 1)
+              match r2 {
+                POk(e2, j2) => { cur_e = EAdd(cur_e, e2); cur_j = j2 }
+                PErr => { err = true; done = true }
+              }
+            }
+            TMinus => {
+              let r2 = parse_term(toks, cur_j + 1)
+              match r2 {
+                POk(e2, j2) => { cur_e = ESub(cur_e, e2); cur_j = j2 }
+                PErr => { err = true; done = true }
+              }
+            }
+            _ => { done = true }
+          }
+        } else {
+          done = true
+        }
+      }
+      if err { PErr } else { POk(cur_e, cur_j) }
+    }
+    PErr => PErr
+  }
+}
+
+fn parse_term(toks: List[Tok], i: Int) -> PStep {
+  let r = parse_unary(toks, i)
+  match r {
+    POk(e, j) => {
+      let cur_e = e
+      let cur_j = j
+      let done = false
+      let err = false
+      while not done {
+        if cur_j < len(toks) {
+          let t = toks[cur_j]
+          match t {
+            TStar => {
+              let r2 = parse_unary(toks, cur_j + 1)
+              match r2 {
+                POk(e2, j2) => { cur_e = EMul(cur_e, e2); cur_j = j2 }
+                PErr => { err = true; done = true }
+              }
+            }
+            TSlash => {
+              let r2 = parse_unary(toks, cur_j + 1)
+              match r2 {
+                POk(e2, j2) => { cur_e = EDiv(cur_e, e2); cur_j = j2 }
+                PErr => { err = true; done = true }
+              }
+            }
+            TPct => {
+              let r2 = parse_unary(toks, cur_j + 1)
+              match r2 {
+                POk(e2, j2) => { cur_e = ERem(cur_e, e2); cur_j = j2 }
+                PErr => { err = true; done = true }
+              }
+            }
+            _ => { done = true }
+          }
+        } else {
+          done = true
+        }
+      }
+      if err { PErr } else { POk(cur_e, cur_j) }
+    }
+    PErr => PErr
+  }
+}
+
+fn parse_unary(toks: List[Tok], i: Int) -> PStep {
+  if i >= len(toks) {
+    return PErr
+  }
+  let t = toks[i]
+  match t {
+    TMinus => {
+      let r = parse_unary(toks, i + 1)
+      match r {
+        POk(e, j) => POk(ENeg(e), j)
+        PErr => PErr
+      }
+    }
+    _ => parse_atom(toks, i)
+  }
+}
+
+fn parse_atom(toks: List[Tok], i: Int) -> PStep {
+  if i >= len(toks) {
+    return PErr
+  }
+  let t = toks[i]
+  match t {
+    TNum(n) => POk(ENum(n), i + 1)
+    TLParen => {
+      let r = parse_expr(toks, i + 1)
+      match r {
+        POk(e, j) => {
+          if j < len(toks) {
+            match toks[j] {
+              TRParen => POk(e, j + 1)
+              _ => PErr
+            }
+          } else {
+            PErr
+          }
+        }
+        PErr => PErr
+      }
+    }
+    _ => PErr
+  }
+}
+
+// ---- Evaluator ----
+
+type EvalResult = VOk(Int) | VDiv0
+
+fn eval_expr(e: Expr) -> EvalResult {
+  match e {
+    ENum(n) => VOk(n)
+    ENeg(x) => {
+      match eval_expr(x) {
+        VOk(v) => VOk(0 - v)
+        VDiv0 => VDiv0
+      }
+    }
+    EAdd(a, b) => {
+      match eval_expr(a) {
+        VOk(va) => {
+          match eval_expr(b) {
+            VOk(vb) => VOk(va + vb)
+            VDiv0 => VDiv0
+          }
+        }
+        VDiv0 => VDiv0
+      }
+    }
+    ESub(a, b) => {
+      match eval_expr(a) {
+        VOk(va) => {
+          match eval_expr(b) {
+            VOk(vb) => VOk(va - vb)
+            VDiv0 => VDiv0
+          }
+        }
+        VDiv0 => VDiv0
+      }
+    }
+    EMul(a, b) => {
+      match eval_expr(a) {
+        VOk(va) => {
+          match eval_expr(b) {
+            VOk(vb) => VOk(va * vb)
+            VDiv0 => VDiv0
+          }
+        }
+        VDiv0 => VDiv0
+      }
+    }
+    EDiv(a, b) => {
+      match eval_expr(a) {
+        VOk(va) => {
+          match eval_expr(b) {
+            VOk(vb) => {
+              if vb == 0 { VDiv0 } else { VOk(quot(va, vb)) }
+            }
+            VDiv0 => VDiv0
+          }
+        }
+        VDiv0 => VDiv0
+      }
+    }
+    ERem(a, b) => {
+      match eval_expr(a) {
+        VOk(va) => {
+          match eval_expr(b) {
+            VOk(vb) => {
+              if vb == 0 { VDiv0 } else { VOk(rem(va, vb)) }
+            }
+            VDiv0 => VDiv0
+          }
+        }
+        VDiv0 => VDiv0
+      }
+    }
+  }
+}
+
+// Evaluate a whole line. Returns a Str: the value or "ERR parse"/"ERR div0".
+fn eval_line(line: Str) -> Str {
+  match tokenize(line) {
+    None => "ERR parse"
+    Some(toks) => {
+      let r = parse_expr(toks, 0)
+      match r {
+        POk(e, j) => {
+          if j == len(toks) {
+            match eval_expr(e) {
+              VOk(v) => str(v)
+              VDiv0 => "ERR div0"
+            }
+          } else {
+            "ERR parse"
+          }
+        }
+        PErr => "ERR parse"
+      }
+    }
+  }
+}
+
+// ---- Examples ----
+
+example eval_line("1+2*3") == "7"
+example eval_line("(1+2)*3") == "9"
+example eval_line("-7/2") == "-3"
+example eval_line("7/-2") == "-3"
+example eval_line("-7%3") == "-1"
+example eval_line("7%-3") == "1"
+example eval_line("1/0") == "ERR div0"
+example eval_line("2*(3") == "ERR parse"
+example eval_line("1/0+") == "ERR parse"
+example eval_line("") == "ERR parse"
+example eval_line("   ") == "ERR parse"
+example eval_line("42") == "42"
+example eval_line("  1 + 2  ") == "3"
+example eval_line("--5") == "5"
+example eval_line("-(-5)") == "5"
+example eval_line("2*3+4*5") == "26"
+example eval_line("10-3-2") == "5"
+example eval_line("100/10/2") == "5"
+example eval_line("1+2+3+4") == "10"
+example eval_line("((((7))))") == "7"
+example eval_line("5%0") == "ERR div0"
+example eval_line("1+") == "ERR parse"
+example eval_line("+1") == "ERR parse"
+example eval_line("()") == "ERR parse"
+example eval_line("1 2") == "ERR parse"
+example eval_line("abc") == "ERR parse"
+
+// ---- Laws ----
+
+// Left-associativity of subtraction: a-b-c = (a-b)-c
+law sub_left_assoc(a: Int, b: Int, c: Int) =>
+  eval_line(str(a) + "-" + str(b) + "-" + str(c)) == str(a - b - c)
+
+// Left-associativity of division
+law div_left_assoc(a: Int, b: Int, c: Int) requires b != 0 and c != 0 =>
+  eval_line(str(a) + "/" + str(b) + "/" + str(c)) == str(quot(quot(a, b), c))
+
+// Multiplication precedence over addition
+law mul_prec(a: Int, b: Int, c: Int) =>
+  eval_line(str(a) + "+" + str(b) + "*" + str(c)) == str(a + b * c)
+
+// Parentheses override precedence
+law paren_override(a: Int, b: Int, c: Int) =>
+  eval_line("(" + str(a) + "+" + str(b) + ")*" + str(c)) == str((a + b) * c)
+
+// Division by zero detection
+law div0_detect(a: Int) =>
+  eval_line(str(a) + "/0") == "ERR div0"
+
+// Remainder by zero detection
+law rem0_detect(a: Int) =>
+  eval_line(str(a) + "%0") == "ERR div0"
+
+// Division/remainder identity: (a/b)*b + a%b == a, when b != 0
+law div_rem_identity(a: Int, b: Int) requires b != 0 =>
+  eval_line(str(a) + "/" + str(b) + "*" + str(b) + "+" + str(a) + "%" + str(b)) == str(a)
+
+// Unary minus
+law unary_minus(a: Int) =>
+  eval_line("-" + str(a)) == str(0 - a)
+
+// Double negation
+law double_neg(a: Int) =>
+  eval_line("--" + str(a)) == str(a)
+
+// Spaces don't matter
+law spaces_irrelevant(a: Int, b: Int) =>
+  eval_line(str(a) + " + " + str(b)) == eval_line(str(a) + "+" + str(b))
+
+// Parse errors: trailing operator
+law trailing_op(a: Int) =>
+  eval_line(str(a) + "+") == "ERR parse"
+
+// Parse errors: unbalanced paren
+law unbalanced(a: Int) =>
+  eval_line("(" + str(a)) == "ERR parse"
+
+// Parse check before eval: div by zero after syntax error is still parse error
+law parse_before_eval(a: Int) =>
+  eval_line(str(a) + "/0+") == "ERR parse"
+
+// ---- Main ----
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    if len(trim(line)) == 0 {
+      // skip blank lines
+    } else {
+      print(eval_line(line))
+    }
+  }
+}

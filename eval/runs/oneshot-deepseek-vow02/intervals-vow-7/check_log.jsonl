@@ -1,0 +1,2 @@
+{"ts": 1797466868.014464, "static_ok": false, "static_s": 0.037, "passed": 0, "total": 2, "src_bytes": 1673, "diag": "error[E228] at solution.vow:34:33: .0 needs a tuple, found Interval\n1 error; nothing was run\n"}
+{"ts": 1797466871.523496, "static_ok": true, "static_s": 0.041, "passed": 2, "total": 2, "src_bytes": 1705}

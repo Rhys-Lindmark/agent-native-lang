@@ -1,0 +1,243 @@
+// LRU cache simulation in Vow.
+//
+// Design:
+//   - `order` is a List[Str] of keys from least-recently-used (index 0) to
+//     most-recently-used (last index).
+//   - `store` is a Map[Str, Str] holding the values.
+//   - Both are mutated in place (lists and maps are shared references), so
+//     functions taking them as `var` parameters can update them.
+//
+// Invariants we rely on and check with laws:
+//   - len(order) == len(store)
+//   - every key in order is in store, and every key in store is in order
+//   - len(order) <= capacity
+//   - order has no duplicate keys
+
+type Cache = {order: List[Str], store: Map[Str, Str]}
+
+// ---------------------------------------------------------------------------
+// Pure-ish helpers (they mutate their `var` arguments but are deterministic)
+// ---------------------------------------------------------------------------
+
+// Move `k` to the most-recently-used end of `order`.
+fn touch(var order: List[Str], k: Str) {
+  let idx = index_of(order, k)
+  if idx >= 0 {
+    let _ = remove_at(order, idx)
+    push(order, k)
+  } else {
+    push(order, k)
+  }
+}
+
+// Remove the least-recently-used key (front of `order`) from both structures.
+fn evict_one(var order: List[Str], var store: Map[Str, Str]) {
+  if len(order) > 0 {
+    let old = order[0]
+    let _ = remove_at(order, 0)
+    delete(store, old)
+  }
+}
+
+// Perform a GET on the cache; returns the value or "-1".
+// Mutates the cache: a hit moves the key to the MRU end.
+fn cache_get(var c: Cache, k: Str) -> Str {
+  match get(c.store, k) {
+    Some(v) => {
+      touch(c.order, k)
+      return v
+    }
+    None => return "-1"
+  }
+}
+
+// Perform a PUT on the cache. Mutates the cache.
+fn cache_put(var c: Cache, k: Str, v: Str, capacity: Int) {
+  if capacity <= 0 {
+    // With capacity 0 nothing is ever stored.
+    return
+  }
+  // Store / overwrite the value.
+  c.store[k] = v
+  // Make k the most recently used.
+  touch(c.order, k)
+  // Evict until within capacity.
+  while len(c.order) > capacity {
+    evict_one(c.order, c.store)
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Parsing
+// ---------------------------------------------------------------------------
+
+// Split a command line into words. Returns [] for blank lines.
+fn command_words(line: Str) -> List[Str] {
+  return words(line)
+}
+
+// ---------------------------------------------------------------------------
+// Examples: one per rule / edge case
+// ---------------------------------------------------------------------------
+
+// Basic example from the task statement.
+example {
+  let c: Cache = {order: [], store: {}}
+  cache_put(c, "a", "1", 2)
+  cache_put(c, "b", "2", 2)
+  let r1 = cache_get(c, "a")
+  cache_put(c, "c", "3", 2)
+  let r2 = cache_get(c, "b")
+  let r3 = cache_get(c, "c")
+  r1 == "1" and r2 == "-1" and r3 == "3"
+}
+
+// GET on an empty cache returns "-1".
+example {
+  let c: Cache = {order: [], store: {}}
+  cache_get(c, "x") == "-1"
+}
+
+// PUT overwrites an existing key and makes it MRU.
+example {
+  let c: Cache = {order: [], store: {}}
+  cache_put(c, "a", "1", 2)
+  cache_put(c, "b", "2", 2)
+  cache_put(c, "a", "9", 2)
+  cache_get(c, "a") == "9" and cache_get(c, "b") == "2"
+}
+
+// Capacity 0: nothing is ever stored.
+example {
+  let c: Cache = {order: [], store: {}}
+  cache_put(c, "a", "1", 0)
+  cache_get(c, "a") == "-1"
+}
+
+// Capacity 1: eviction happens immediately on a new key.
+example {
+  let c: Cache = {order: [], store: {}}
+  cache_put(c, "a", "1", 1)
+  cache_put(c, "b", "2", 1)
+  cache_get(c, "a") == "-1" and cache_get(c, "b") == "2"
+}
+
+// A GET hit refreshes recency, so the other key gets evicted.
+example {
+  let c: Cache = {order: [], store: {}}
+  cache_put(c, "a", "1", 2)
+  cache_put(c, "b", "2", 2)
+  let _ = cache_get(c, "a")   // a becomes MRU
+  cache_put(c, "c", "3", 2)   // b should be evicted
+  cache_get(c, "b") == "-1" and cache_get(c, "a") == "1" and cache_get(c, "c") == "3"
+}
+
+// Overwriting a key does not increase the number of keys, so no eviction.
+example {
+  let c: Cache = {order: [], store: {}}
+  cache_put(c, "a", "1", 2)
+  cache_put(c, "b", "2", 2)
+  cache_put(c, "a", "3", 2)
+  cache_get(c, "a") == "3" and cache_get(c, "b") == "2"
+}
+
+// command_words parses GET and PUT lines.
+example command_words("GET a") == ["GET", "a"]
+example command_words("PUT a 1") == ["PUT", "a", "1"]
+example command_words("   ") == []
+
+// ---------------------------------------------------------------------------
+// Laws
+// ---------------------------------------------------------------------------
+
+// After any sequence of operations within capacity, order and store agree.
+law order_matches_store(k1: Str, v1: Str, k2: Str, v2: Str)
+  requires k1 != k2 and k1 != "" and k2 != ""
+  => {
+    let c: Cache = {order: [], store: {}}
+    cache_put(c, k1, v1, 2)
+    cache_put(c, k2, v2, 2)
+    len(c.order) == len(c.store) and len(c.order) <= 2
+      and contains(c.order, k1) and contains(c.order, k2)
+      and has(c.store, k1) and has(c.store, k2)
+  }
+
+// Recency order: after GET k1, k1 is the last (MRU) element of order.
+law get_hit_moves_to_mru(k1: Str, v1: Str, k2: Str, v2: Str)
+  requires k1 != k2 and k1 != "" and k2 != ""
+  => {
+    let c: Cache = {order: [], store: {}}
+    cache_put(c, k1, v1, 2)
+    cache_put(c, k2, v2, 2)
+    let _ = cache_get(c, k1)
+    c.order[len(c.order) - 1] == k1
+  }
+
+// Eviction removes the least-recently-used key.
+law eviction_removes_lru(k1: Str, v1: Str, k2: Str, v2: Str, k3: Str, v3: Str)
+  requires k1 != k2 and k1 != k3 and k2 != k3
+    and k1 != "" and k2 != "" and k3 != ""
+  => {
+    let c: Cache = {order: [], store: {}}
+    cache_put(c, k1, v1, 2)
+    cache_put(c, k2, v2, 2)
+    cache_put(c, k3, v3, 2)
+    not has(c.store, k1) and has(c.store, k2) and has(c.store, k3)
+      and len(c.order) == 2
+  }
+
+// Capacity 0 never stores anything.
+law capacity_zero_stores_nothing(k: Str, v: Str)
+  requires k != ""
+  => {
+    let c: Cache = {order: [], store: {}}
+    cache_put(c, k, v, 0)
+    cache_get(c, k) == "-1" and len(c.order) == 0 and len(c.store) == 0
+  }
+
+// A PUT then GET (with positive capacity) returns the stored value.
+law put_then_get(k: Str, v: Str)
+  requires k != "" and v != ""
+  => {
+    let c: Cache = {order: [], store: {}}
+    cache_put(c, k, v, 1)
+    cache_get(c, k) == v
+  }
+
+// ---------------------------------------------------------------------------
+// Main
+// ---------------------------------------------------------------------------
+
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 {
+    return
+  }
+  let cap_opt = parse_int(trim(lines[0]))
+  let capacity = match cap_opt {
+    Some(n) => n
+    None => 0
+  }
+
+  let c: Cache = {order: [], store: {}}
+
+  for i in range(1, len(lines)) {
+    let line = trim(lines[i])
+    if line == "" {
+      continue
+    }
+    let parts = command_words(line)
+    if len(parts) == 0 {
+      continue
+    }
+    let cmd = parts[0]
+    if cmd == "GET" and len(parts) >= 2 {
+      let k = parts[1]
+      print(cache_get(c, k))
+    } else if cmd == "PUT" and len(parts) >= 3 {
+      let k = parts[1]
+      let v = parts[2]
+      cache_put(c, k, v, capacity)
+    }
+  }
+}

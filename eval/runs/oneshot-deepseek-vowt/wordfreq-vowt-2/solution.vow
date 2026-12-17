@@ -1,0 +1,209 @@
+// Vow program: print the k most frequent words.
+
+type Pair = {w: Str, c: Int}
+
+fn is_word_char(c: Str) -> Bool {
+  if len(c) != 1 { return false }
+  let o = ord(c)
+  return (o >= 97 && o <= 122) || (o >= 48 && o <= 57)
+}
+
+fn to_lower_ascii(s: Str) -> Str {
+  let cs = chars(s)
+  let out: List[Str] = []
+  for c in cs {
+    let o = ord(c)
+    if o >= 65 && o <= 90 {
+      push(out, chr(o + 32))
+    } else {
+      push(out, c)
+    }
+  }
+  return join(out, "")
+}
+
+fn tokenize(s: Str) -> List[Str] {
+  let cs = chars(s)
+  let out: List[Str] = []
+  let cur: List[Str] = []
+  for c in cs {
+    if is_word_char(c) {
+      push(cur, c)
+    } else {
+      if len(cur) > 0 {
+        push(out, to_lower_ascii(join(cur, "")))
+        cur = []
+      }
+    }
+  }
+  if len(cur) > 0 {
+    push(out, to_lower_ascii(join(cur, "")))
+  }
+  return out
+}
+
+fn count_words(words: List[Str]) -> Map[Str, Int] {
+  let m: Map[Str, Int] = {}
+  for w in words {
+    let n = get_or(m, w, 0)
+    m[w] = n + 1
+  }
+  return m
+}
+
+fn top_k(m: Map[Str, Int], k: Int) -> List[Pair] {
+  let ps: List[Pair] = []
+  for w in keys(m) {
+    push(ps, {w: w, c: m[w]})
+  }
+  let sorted = sort_by(ps, fn(p) => (0 - p.c, p.w))
+  let out: List[Pair] = []
+  let i = 0
+  while i < k && i < len(sorted) {
+    push(out, sorted[i])
+    i = i + 1
+  }
+  return out
+}
+
+fn solve(k: Int, text: Str) -> List[Pair] {
+  let words = tokenize(text)
+  let m = count_words(words)
+  return top_k(m, k)
+}
+
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 {
+    return
+  }
+  let kopt = parse_int(trim(lines[0]))
+  let k = unwrap_or(kopt, 0)
+  let body: List[Str] = []
+  let i = 1
+  while i < len(lines) {
+    push(body, lines[i])
+    i = i + 1
+  }
+  let text = join(body, "\n")
+  let res = solve(k, text)
+  for p in res {
+    print(p.w + " " + str(p.c))
+  }
+}
+
+// ---------------- rules as examples ----------------
+
+example tokenize("the cat and the hat") == ["the", "cat", "and", "the", "hat"]
+example tokenize("Hello, World!") == ["hello", "world"]
+example tokenize("don't stop") == ["don", "t", "stop"]
+example tokenize("a1b2 c3") == ["a1b2", "c3"]
+example tokenize("...") == []
+example tokenize("") == []
+example tokenize("ABC xyz") == ["abc", "xyz"]
+example to_lower_ascii("HeLLo") == "hello"
+example to_lower_ascii("A-Z") == "a-z"
+
+example solve(2, "the cat and the hat\nThe end") == [{w: "the", c: 3}, {w: "and", c: 1}]
+example solve(0, "a b c") == []
+example solve(10, "a b c") == [{w: "a", c: 1}, {w: "b", c: 1}, {w: "c", c: 1}]
+example solve(2, "b b a a c") == [{w: "a", c: 2}, {w: "b", c: 2}]
+example solve(1, "z z y y") == [{w: "y", c: 2}]
+example solve(3, "") == []
+
+// ---------------- laws ----------------
+
+law tokenize_count_matches(s: Str)
+  => sum(map(tokenize(s), fn(w) => 1)) == len(tokenize(s))
+
+law tokenize_lowercase(s: Str)
+  => all(tokenize(s), fn(w) => to_lower_ascii(w) == w)
+
+law tokenize_no_empty(s: Str)
+  => all(tokenize(s), fn(w) => len(w) > 0)
+
+law tokenize_only_word_chars(s: Str)
+  => all(tokenize(s), fn(w) => all(chars(w), fn(c) => is_word_char(c)))
+
+law count_total(m_words: List[Str])
+  => {
+    let m = count_words(m_words)
+    let total = fold(values(m), 0, fn(a, b) => a + b)
+    total == len(m_words)
+  }
+
+law top_k_length(m_words: List[Str], k: Int)
+  requires k >= 0
+  => {
+    let m = count_words(m_words)
+    let r = top_k(m, k)
+    len(r) == min(k, len(m))
+  }
+
+law top_k_sorted(m_words: List[Str], k: Int)
+  requires k >= 0
+  => {
+    let m = count_words(m_words)
+    let r = top_k(m, k)
+    let i = 0
+    let ok = true
+    while i + 1 < len(r) {
+      let a = r[i]
+      let b = r[i + 1]
+      if a.c < b.c { ok = false }
+      if a.c == b.c && a.w >= b.w { ok = false }
+      i = i + 1
+    }
+    ok
+  }
+
+law top_k_counts_correct(m_words: List[Str], k: Int)
+  requires k >= 0
+  => {
+    let m = count_words(m_words)
+    let r = top_k(m, k)
+    all(r, fn(p) => get_or(m, p.w, 0 - 1) == p.c)
+  }
+
+law top_k_is_prefix(m_words: List[Str], k: Int)
+  requires k >= 0
+  => {
+    let m = count_words(m_words)
+    let r = top_k(m, k)
+    let all_ps: List[Pair] = []
+    for w in keys(m) {
+      push(all_ps, {w: w, c: m[w]})
+    }
+    let sorted = sort_by(all_ps, fn(p) => (0 - p.c, p.w))
+    let ok = true
+    let i = 0
+    while i < len(r) {
+      if r[i].w != sorted[i].w || r[i].c != sorted[i].c { ok = false }
+      i = i + 1
+    }
+    ok
+  }
+
+law solve_sorted(k: Int, text: Str)
+  requires k >= 0
+  => {
+    let r = solve(k, text)
+    let i = 0
+    let ok = true
+    while i + 1 < len(r) {
+      let a = r[i]
+      let b = r[i + 1]
+      if a.c < b.c { ok = false }
+      if a.c == b.c && a.w >= b.w { ok = false }
+      i = i + 1
+    }
+    ok
+  }
+
+law solve_len(k: Int, text: Str)
+  requires k >= 0
+  => {
+    let r = solve(k, text)
+    let m = count_words(tokenize(text))
+    len(r) == min(k, len(m))
+  }

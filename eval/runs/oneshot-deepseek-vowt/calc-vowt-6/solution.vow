@@ -1,0 +1,392 @@
+// Integer expression evaluator.
+
+type Tok = Num(Int) | Plus | Minus | Star | Slash | Percent | LParen | RParen
+
+// ---------- Tokenizer ----------
+
+fn is_digit_char(c: Str) -> Bool {
+  return len(c) == 1 and ord(c) >= ord("0") and ord(c) <= ord("9")
+}
+
+fn tokenize(s: Str) -> Opt[List[Tok]] {
+  let cs = chars(s)
+  let toks: List[Tok] = []
+  let i = 0
+  while i < len(cs) {
+    let c = cs[i]
+    if c == " " {
+      i = i + 1
+    } else if is_digit_char(c) {
+      let j = i
+      while j < len(cs) and is_digit_char(cs[j]) {
+        j = j + 1
+      }
+      let numstr = join(slice(cs, i, j), "")
+      let v = parse_int(numstr)
+      match v {
+        Some(n) => push(toks, Num(n)),
+        None => return None
+      }
+      i = j
+    } else if c == "+" {
+      push(toks, Plus)
+      i = i + 1
+    } else if c == "-" {
+      push(toks, Minus)
+      i = i + 1
+    } else if c == "*" {
+      push(toks, Star)
+      i = i + 1
+    } else if c == "/" {
+      push(toks, Slash)
+      i = i + 1
+    } else if c == "%" {
+      push(toks, Percent)
+      i = i + 1
+    } else if c == "(" {
+      push(toks, LParen)
+      i = i + 1
+    } else if c == ")" {
+      push(toks, RParen)
+      i = i + 1
+    } else {
+      return None
+    }
+  }
+  return Some(toks)
+}
+
+// ---------- Parser (recursive descent, builds AST) ----------
+
+type PState = {toks: List[Tok], pos: Int}
+
+fn peek(p: PState) -> Opt[Tok] {
+  if p.pos < len(p.toks) {
+    return Some(p.toks[p.pos])
+  }
+  return None
+}
+
+fn advance(var p: PState) {
+  p.pos = p.pos + 1
+}
+
+type Ast = ANum(Int) | ANeg(Ast) | AAdd(Ast, Ast) | ASub(Ast, Ast) | AMul(Ast, Ast) | ADiv(Ast, Ast) | AMod(Ast, Ast)
+
+type PRes2 = PAst(Ast) | PErr2
+
+fn parse_expr2(var p: PState) -> PRes2 {
+  let first = parse_term2(p)
+  match first {
+    PErr2 => return PErr2,
+    PAst(a0) => {
+      let acc = a0
+      loop {
+        let t = peek(p)
+        match t {
+          None => return PAst(acc),
+          Some(tk) => {
+            if tk == Plus {
+              advance(p)
+              let rhs = parse_term2(p)
+              match rhs {
+                PErr2 => return PErr2,
+                PAst(r) => acc = AAdd(acc, r)
+              }
+            } else if tk == Minus {
+              advance(p)
+              let rhs = parse_term2(p)
+              match rhs {
+                PErr2 => return PErr2,
+                PAst(r) => acc = ASub(acc, r)
+              }
+            } else {
+              return PAst(acc)
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+fn parse_term2(var p: PState) -> PRes2 {
+  let first = parse_unary2(p)
+  match first {
+    PErr2 => return PErr2,
+    PAst(a0) => {
+      let acc = a0
+      loop {
+        let t = peek(p)
+        match t {
+          None => return PAst(acc),
+          Some(tk) => {
+            if tk == Star {
+              advance(p)
+              let rhs = parse_unary2(p)
+              match rhs {
+                PErr2 => return PErr2,
+                PAst(r) => acc = AMul(acc, r)
+              }
+            } else if tk == Slash {
+              advance(p)
+              let rhs = parse_unary2(p)
+              match rhs {
+                PErr2 => return PErr2,
+                PAst(r) => acc = ADiv(acc, r)
+              }
+            } else if tk == Percent {
+              advance(p)
+              let rhs = parse_unary2(p)
+              match rhs {
+                PErr2 => return PErr2,
+                PAst(r) => acc = AMod(acc, r)
+              }
+            } else {
+              return PAst(acc)
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+fn parse_unary2(var p: PState) -> PRes2 {
+  let t = peek(p)
+  match t {
+    None => return PErr2,
+    Some(tk) => {
+      if tk == Minus {
+        advance(p)
+        let inner = parse_unary2(p)
+        match inner {
+          PErr2 => return PErr2,
+          PAst(v) => return PAst(ANeg(v))
+        }
+      } else {
+        return parse_atom2(p)
+      }
+    }
+  }
+}
+
+fn parse_atom2(var p: PState) -> PRes2 {
+  let t = peek(p)
+  match t {
+    None => return PErr2,
+    Some(tk) => {
+      match tk {
+        Num(n) => {
+          advance(p)
+          return PAst(ANum(n))
+        },
+        LParen => {
+          advance(p)
+          let inner = parse_expr2(p)
+          match inner {
+            PErr2 => return PErr2,
+            PAst(v) => {
+              let t2 = peek(p)
+              match t2 {
+                Some(RParen) => {
+                  advance(p)
+                  return PAst(v)
+                },
+                _ => return PErr2
+              }
+            }
+          }
+        },
+        _ => return PErr2
+      }
+    }
+  }
+}
+
+// Evaluation of AST: returns Some(v) or None on div0.
+fn eval_ast(a: Ast) -> Opt[Int] {
+  match a {
+    ANum(n) => return Some(n),
+    ANeg(x) => {
+      let v = eval_ast(x)
+      match v {
+        None => return None,
+        Some(n) => return Some(0 - n)
+      }
+    },
+    AAdd(x, y) => {
+      let vx = eval_ast(x)
+      match vx {
+        None => return None,
+        Some(nx) => {
+          let vy = eval_ast(y)
+          match vy {
+            None => return None,
+            Some(ny) => return Some(nx + ny)
+          }
+        }
+      }
+    },
+    ASub(x, y) => {
+      let vx = eval_ast(x)
+      match vx {
+        None => return None,
+        Some(nx) => {
+          let vy = eval_ast(y)
+          match vy {
+            None => return None,
+            Some(ny) => return Some(nx - ny)
+          }
+        }
+      }
+    },
+    AMul(x, y) => {
+      let vx = eval_ast(x)
+      match vx {
+        None => return None,
+        Some(nx) => {
+          let vy = eval_ast(y)
+          match vy {
+            None => return None,
+            Some(ny) => return Some(nx * ny)
+          }
+        }
+      }
+    },
+    ADiv(x, y) => {
+      let vx = eval_ast(x)
+      match vx {
+        None => return None,
+        Some(nx) => {
+          let vy = eval_ast(y)
+          match vy {
+            None => return None,
+            Some(ny) => {
+              if ny == 0 {
+                return None
+              }
+              return Some(quot(nx, ny))
+            }
+          }
+        }
+      }
+    },
+    AMod(x, y) => {
+      let vx = eval_ast(x)
+      match vx {
+        None => return None,
+        Some(nx) => {
+          let vy = eval_ast(y)
+          match vy {
+            None => return None,
+            Some(ny) => {
+              if ny == 0 {
+                return None
+              }
+              return Some(rem(nx, ny))
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+// Full line evaluation: returns a string to print.
+fn eval_full(s: Str) -> Str {
+  let toks_opt = tokenize(s)
+  match toks_opt {
+    None => return "ERR parse",
+    Some(toks) => {
+      let p: PState = {toks: toks, pos: 0}
+      let r = parse_expr2(p)
+      match r {
+        PErr2 => return "ERR parse",
+        PAst(a) => {
+          if p.pos != len(toks) {
+            return "ERR parse"
+          }
+          let v = eval_ast(a)
+          match v {
+            None => return "ERR div0",
+            Some(n) => return str(n)
+          }
+        }
+      }
+    }
+  }
+}
+
+// ---------- Rules as examples ----------
+
+example eval_full("1+2*3") == "7"
+example eval_full("(1+2)*3") == "9"
+example eval_full("-7/2") == "-3"
+example eval_full("7/-2") == "-3"
+example eval_full("-7%3") == "-1"
+example eval_full("7%-3") == "1"
+example eval_full("1/0") == "ERR div0"
+example eval_full("2*(3") == "ERR parse"
+example eval_full("1/0+") == "ERR parse"
+example eval_full("") == "ERR parse"
+example eval_full("   ") == "ERR parse"
+example eval_full("1 + 2 * 3") == "7"
+example eval_full("10-3-2") == "5"
+example eval_full("100/10/2") == "5"
+example eval_full("-(3)") == "-3"
+example eval_full("--3") == "3"
+example eval_full("0") == "0"
+example eval_full("(1)") == "1"
+example eval_full("1+") == "ERR parse"
+example eval_full("+1") == "ERR parse"
+example eval_full("()") == "ERR parse"
+example eval_full("1 2") == "ERR parse"
+example eval_full("1%0") == "ERR div0"
+example eval_full("-1/0") == "ERR div0"
+example eval_full("2*3+4") == "10"
+example eval_full("2+3*4") == "14"
+
+// ---------- Laws ----------
+
+law quot_rem_identity(a: Int, b: Int) requires b != 0
+  => quot(a, b) * b + rem(a, b) == a
+
+law rem_sign(a: Int, b: Int) requires b != 0
+  => rem(a, b) == 0 or (rem(a, b) > 0) == (a > 0)
+
+law single_num_roundtrip(n: Int) requires n >= 0
+  => eval_full(str(n)) == str(n)
+
+law parens_identity(n: Int) requires n >= 0
+  => eval_full("(" + str(n) + ")") == str(n)
+
+law add_commutes(a: Int, b: Int) requires a >= 0 and b >= 0
+  => eval_full(str(a) + "+" + str(b)) == eval_full(str(b) + "+" + str(a))
+
+law mul_commutes(a: Int, b: Int) requires a >= 0 and b >= 0
+  => eval_full(str(a) + "*" + str(b)) == eval_full(str(b) + "*" + str(a))
+
+law div0_always(a: Int) requires a >= 0
+  => eval_full(str(a) + "/0") == "ERR div0"
+
+law mod0_always(a: Int) requires a >= 0
+  => eval_full(str(a) + "%0") == "ERR div0"
+
+law trailing_op_parse(a: Int) requires a >= 0
+  => eval_full(str(a) + "+") == "ERR parse"
+
+law unbalanced_paren_parse(a: Int) requires a >= 0
+  => eval_full("(" + str(a)) == "ERR parse"
+
+// ---------- Main ----------
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    if trim(line) == "" {
+      continue
+    }
+    print(eval_full(trim(line)))
+  }
+}

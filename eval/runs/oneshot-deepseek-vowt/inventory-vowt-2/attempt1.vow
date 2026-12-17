@@ -1,0 +1,214 @@
+// Warehouse stock tracker with order reservations.
+
+type Cmd = Add(Str, Str) | Reserve(Str, Str, Str) | Ship(Str) | Cancel(Str) | Stock(Str) | Bad
+
+fn is_qty(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  if s[0] == "0" { return false }
+  let cs = chars(s)
+  return all(cs, fn(c) => is_digit(c))
+}
+
+fn parse_qty(s: Str) -> Opt[Int] {
+  if is_qty(s) { return Some(parse_int(s)) } else { return None }
+}
+
+// State: stock map sku -> total units, orders map id -> (sku, qty, status)
+// status: 0 = reserved, 1 = shipped, 2 = cancelled
+type Order = {sku: Str, qty: Int, status: Int}
+
+fn parse_line(line: Str) -> Cmd {
+  let toks = words(line)
+  let n = len(toks)
+  if n == 0 { return Bad }
+  let cmd = toks[0]
+  if cmd == "ADD" {
+    if n != 3 { return Bad }
+    return Add(toks[1], toks[2])
+  } else if cmd == "RESERVE" {
+    if n != 4 { return Bad }
+    return Reserve(toks[1], toks[2], toks[3])
+  } else if cmd == "SHIP" {
+    if n != 2 { return Bad }
+    return Ship(toks[1])
+  } else if cmd == "CANCEL" {
+    if n != 2 { return Bad }
+    return Cancel(toks[1])
+  } else if cmd == "STOCK" {
+    if n != 2 { return Bad }
+    return Stock(toks[1])
+  } else {
+    return Bad
+  }
+}
+
+fn reserved_units(stock: Map[Str, Int], orders: Map[Str, Order], sku: Str) -> Int {
+  let total = 0
+  for k in keys(orders) {
+    let o = orders[k]
+    if o.sku == sku and o.status == 0 {
+      total = total + o.qty
+    }
+  }
+  return total
+}
+
+fn available(stock: Map[Str, Int], orders: Map[Str, Order], sku: Str) -> Int {
+  let s = get_or(stock, sku, 0)
+  return s - reserved_units(stock, orders, sku)
+}
+
+fn run(lines: List[Str]) -> List[Str] {
+  let stock: Map[Str, Int] = {}
+  let orders: Map[Str, Order] = {}
+  let out: List[Str] = []
+  for line in lines {
+    let trimmed = trim(line)
+    if len(trimmed) == 0 { continue }
+    let cmd = parse_line(trimmed)
+    match cmd {
+      Bad => push(out, "ERR bad command"),
+      Add(sku, qs) => {
+        match parse_qty(qs) {
+          None => push(out, "ERR qty"),
+          Some(q) => {
+            let cur = get_or(stock, sku, 0)
+            stock[sku] = cur + q
+            push(out, "OK")
+          }
+        }
+      },
+      Reserve(oid, sku, qs) => {
+        if has(orders, oid) {
+          push(out, "ERR order exists")
+        } else {
+          match parse_qty(qs) {
+            None => push(out, "ERR qty"),
+            Some(q) => {
+              if not has(stock, sku) {
+                push(out, "ERR unknown sku")
+              } else {
+                let avail = available(stock, orders, sku)
+                if q > avail {
+                  push(out, "ERR insufficient")
+                } else {
+                  orders[oid] = {sku: sku, qty: q, status: 0}
+                  push(out, "OK")
+                }
+              }
+            }
+          }
+        }
+      },
+      Ship(oid) => {
+        if not has(orders, oid) {
+          push(out, "ERR unknown order")
+        } else {
+          let o = orders[oid]
+          if o.status != 0 {
+            push(out, "ERR not reserved")
+          } else {
+            let cur = get_or(stock, o.sku, 0)
+            stock[o.sku] = cur - o.qty
+            orders[oid] = {sku: o.sku, qty: o.qty, status: 1}
+            push(out, "OK")
+          }
+        }
+      },
+      Cancel(oid) => {
+        if not has(orders, oid) {
+          push(out, "ERR unknown order")
+        } else {
+          let o = orders[oid]
+          if o.status != 0 {
+            push(out, "ERR not reserved")
+          } else {
+            orders[oid] = {sku: o.sku, qty: o.qty, status: 2}
+            push(out, "OK")
+          }
+        }
+      },
+      Stock(sku) => {
+        if not has(stock, sku) {
+          push(out, "ERR unknown sku")
+        } else {
+          let a = available(stock, orders, sku)
+          let r = reserved_units(stock, orders, sku)
+          push(out, str(a) + " " + str(r))
+        }
+      }
+    }
+  }
+  return out
+}
+
+// Examples for quantity validation.
+example is_qty("5") == true
+example is_qty("05") == false
+example is_qty("0") == false
+example is_qty("+5") == false
+example is_qty("-1") == false
+example is_qty("") == false
+example is_qty("10") == true
+
+// Examples for full command handling.
+example run(["ADD a 5", "RESERVE o1 a 3", "STOCK a", "RESERVE o2 a 3", "SHIP o1", "STOCK a"]) == ["OK", "OK", "2 3", "ERR insufficient", "OK", "2 0"]
+example run(["STOCK z"]) == ["ERR unknown sku"]
+example run(["ADD a 5", "RESERVE o1 a 3", "CANCEL o1", "STOCK a"]) == ["OK", "OK", "OK", "5 0"]
+example run(["ADD a 5", "RESERVE o1 a 3", "CANCEL o1", "CANCEL o1"]) == ["OK", "OK", "OK", "ERR not reserved"]
+example run(["ADD a 5", "RESERVE o1 a 3", "SHIP o1", "SHIP o1"]) == ["OK", "OK", "OK", "ERR not reserved"]
+example run(["ADD a 5", "RESERVE o1 a 3", "RESERVE o1 a 1"]) == ["OK", "OK", "ERR order exists"]
+example run(["ADD a 5", "RESERVE o1 a 05"]) == ["OK", "ERR qty"]
+example run(["RESERVE o1 a 3"]) == ["ERR unknown sku"]
+example run(["ADD a 5", "RESERVE o1 b 3"]) == ["OK", "ERR unknown sku"]
+example run(["SHIP o1"]) == ["ERR unknown order"]
+example run(["CANCEL o1"]) == ["ERR unknown order"]
+example run(["FOO"]) == ["ERR bad command"]
+example run(["ADD a"]) == ["ERR bad command"]
+example run(["ADD a 5 extra"]) == ["ERR bad command"]
+example run(["STOCK a extra"]) == ["ERR bad command"]
+example run(["ADD a 5", "ADD a 3", "STOCK a"]) == ["OK", "OK", "8 0"]
+example run(["ADD a 5", "RESERVE o1 a 5", "STOCK a", "SHIP o1", "STOCK a"]) == ["OK", "OK", "0 5", "OK", "0 0"]
+example run(["ADD a 5", "RESERVE o1 a 2", "RESERVE o2 a 2", "STOCK a"]) == ["OK", "OK", "OK", "1 4"]
+
+// Laws about quantity parsing.
+law parse_qty_some_iff_valid(s: Str) => is_some(parse_qty(s)) == is_qty(s)
+law parse_qty_positive(s: Str) requires is_qty(s) => unwrap_or(parse_qty(s), 0) > 0
+law parse_qty_no_leading_zero(s: Str) requires is_qty(s) => not (len(s) > 1 and s[0] == "0")
+
+// Laws about reserved/available accounting.
+law avail_never_exceeds_stock(stock: Map[Str, Int], orders: Map[Str, Order], sku: Str)
+  requires has(stock, sku)
+  => available(stock, orders, sku) <= get_or(stock, sku, 0)
+law reserved_nonneg(stock: Map[Str, Int], orders: Map[Str, Order], sku: Str)
+  => reserved_units(stock, orders, sku) >= 0
+
+// Law: shipping a reserved order reduces stock by its qty and reserved by its qty.
+law ship_reduces(stock: Map[Str, Int], orders: Map[Str, Order], oid: Str)
+  requires has(orders, oid) and orders[oid].status == 0 and has(stock, orders[oid].sku)
+  => {
+    let o = orders[oid]
+    let s0 = get_or(stock, o.sku, 0)
+    let r0 = reserved_units(stock, orders, o.sku)
+    let stock2 = {o.sku: s0 - o.qty}
+    let orders2 = {oid: {sku: o.sku, qty: o.qty, status: 1}}
+    reserved_units(stock2, orders2, o.sku) == 0
+  }
+
+// Law: cancelling a reserved order frees its units.
+law cancel_frees(stock: Map[Str, Int], orders: Map[Str, Order], oid: Str)
+  requires has(orders, oid) and orders[oid].status == 0
+  => {
+    let o = orders[oid]
+    let r0 = reserved_units(stock, orders, o.sku)
+    let orders2 = {oid: {sku: o.sku, qty: o.qty, status: 2}}
+    reserved_units(stock, orders2, o.sku) == r0 - o.qty
+  }
+
+fn main() io {
+  let lines = read_lines()
+  let out = run(lines)
+  for line in out {
+    print(line)
+  }
+}

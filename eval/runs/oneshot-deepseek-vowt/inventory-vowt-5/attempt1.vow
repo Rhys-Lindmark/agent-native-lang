@@ -1,0 +1,294 @@
+// Warehouse stock with order reservations.
+
+type Sku = {stock: Int, reserved: Int}
+
+fn is_positive_qty(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  // no leading zero unless single "0"? Actually 0 is not allowed (must be positive).
+  // leading zero forbidden: "05" bad. Single "0" is also bad since Q must be positive.
+  if s[0] == "0" { return false }
+  // all digits
+  return all(chars(s), fn(c) => is_digit(c))
+}
+
+fn parse_qty(s: Str) -> Opt[Int] {
+  if is_positive_qty(s) {
+    return parse_int(s)
+  } else {
+    return None
+  }
+}
+
+// Pure helper: available = stock - reserved
+fn available_of(sk: Sku) -> Int {
+  sk.stock - sk.reserved
+}
+
+// Process one command line, returning the output line (or "" if blank).
+// We use a mutable state record passed by reference.
+type State = {
+  skus: Map[Str, Sku],
+  orders: Map[Str, Str],   // order id -> status: "reserved", "shipped", "cancelled"
+  order_sku: Map[Str, Str],// order id -> sku
+  order_qty: Map[Str, Int] // order id -> qty
+}
+
+fn process_line(var st: State, line: Str) -> Opt[Str] {
+  let toks = words(line)
+  if len(toks) == 0 { return None }
+  let cmd = toks[0]
+  if cmd == "ADD" {
+    if len(toks) != 3 { return Some("ERR bad command") }
+    let sku = toks[1]
+    match parse_qty(toks[2]) {
+      None => { return Some("ERR qty") }
+      Some(q) => {
+        match get(st.skus, sku) {
+          Some(sk) => { sk.stock = sk.stock + q }
+          None => {
+            let ns: Sku = {stock: q, reserved: 0}
+            st.skus[sku] = ns
+          }
+        }
+        return Some("OK")
+      }
+    }
+  } else if cmd == "RESERVE" {
+    if len(toks) != 4 { return Some("ERR bad command") }
+    let oid = toks[1]
+    let sku = toks[2]
+    if has(st.orders, oid) { return Some("ERR order exists") }
+    match parse_qty(toks[3]) {
+      None => { return Some("ERR qty") }
+      Some(q) => {
+        match get(st.skus, sku) {
+          None => { return Some("ERR unknown sku") }
+          Some(sk) => {
+            if q > available_of(sk) { return Some("ERR insufficient") }
+            sk.reserved = sk.reserved + q
+            st.orders[oid] = "reserved"
+            st.order_sku[oid] = sku
+            st.order_qty[oid] = q
+            return Some("OK")
+          }
+        }
+      }
+    }
+  } else if cmd == "SHIP" {
+    if len(toks) != 2 { return Some("ERR bad command") }
+    let oid = toks[1]
+    match get(st.orders, oid) {
+      None => { return Some("ERR unknown order") }
+      Some(status) => {
+        if status != "reserved" { return Some("ERR not reserved") }
+        let sku = unwrap_or(get(st.order_sku, oid), "")
+        let q = unwrap_or(get(st.order_qty, oid), 0)
+        match get(st.skus, sku) {
+          Some(sk) => {
+            sk.reserved = sk.reserved - q
+            sk.stock = sk.stock - q
+          }
+          None => { return Some("ERR unknown sku") }
+        }
+        st.orders[oid] = "shipped"
+        return Some("OK")
+      }
+    }
+  } else if cmd == "CANCEL" {
+    if len(toks) != 2 { return Some("ERR bad command") }
+    let oid = toks[1]
+    match get(st.orders, oid) {
+      None => { return Some("ERR unknown order") }
+      Some(status) => {
+        if status != "reserved" { return Some("ERR not reserved") }
+        let sku = unwrap_or(get(st.order_sku, oid), "")
+        let q = unwrap_or(get(st.order_qty, oid), 0)
+        match get(st.skus, sku) {
+          Some(sk) => { sk.reserved = sk.reserved - q }
+          None => { return Some("ERR unknown sku") }
+        }
+        st.orders[oid] = "cancelled"
+        return Some("OK")
+      }
+    }
+  } else if cmd == "STOCK" {
+    if len(toks) != 2 { return Some("ERR bad command") }
+    let sku = toks[1]
+    match get(st.skus, sku) {
+      None => { return Some("ERR unknown sku") }
+      Some(sk) => {
+        return Some(str(available_of(sk)) + " " + str(sk.reserved))
+      }
+    }
+  } else {
+    return Some("ERR bad command")
+  }
+}
+
+fn new_state() -> State {
+  let skus: Map[Str, Sku] = {}
+  let orders: Map[Str, Str] = {}
+  let order_sku: Map[Str, Str] = {}
+  let order_qty: Map[Str, Int] = {}
+  return {skus: skus, orders: orders, order_sku: order_sku, order_qty: order_qty}
+}
+
+fn main() io {
+  let st = new_state()
+  let lines = read_lines()
+  for line in lines {
+    match process_line(st, line) {
+      Some(out) => { print(out) }
+      None => { }
+    }
+  }
+}
+
+// ---------- Examples (rules) ----------
+
+example is_positive_qty("5") == true
+example is_positive_qty("05") == false
+example is_positive_qty("+5") == false
+example is_positive_qty("0") == false
+example is_positive_qty("-1") == false
+example is_positive_qty("") == false
+example is_positive_qty("10") == true
+
+example process_line(new_state(), "ADD a 5") == Some("OK")
+example process_line(new_state(), "ADD a 0") == Some("ERR qty")
+example process_line(new_state(), "ADD a 05") == Some("ERR qty")
+example process_line(new_state(), "ADD a") == Some("ERR bad command")
+example process_line(new_state(), "BOGUS x y") == Some("ERR bad command")
+example process_line(new_state(), "STOCK a") == Some("ERR unknown sku")
+example process_line(new_state(), "SHIP o1") == Some("ERR unknown order")
+example process_line(new_state(), "CANCEL o1") == Some("ERR unknown order")
+example process_line(new_state(), "RESERVE o1 a 3") == Some("ERR unknown sku")
+
+// A small scenario
+example {
+  let st = new_state()
+  let _ = process_line(st, "ADD a 5")
+  let r1 = process_line(st, "RESERVE o1 a 3")
+  let s1 = process_line(st, "STOCK a")
+  let r2 = process_line(st, "RESERVE o2 a 3")
+  let r3 = process_line(st, "SHIP o1")
+  let s2 = process_line(st, "STOCK a")
+  r1 == Some("OK") and s1 == Some("2 3") and r2 == Some("ERR insufficient")
+    and r3 == Some("OK") and s2 == Some("2 0")
+}
+
+example {
+  let st = new_state()
+  let _ = process_line(st, "ADD a 5")
+  let _ = process_line(st, "RESERVE o1 a 3")
+  let _ = process_line(st, "SHIP o1")
+  let r = process_line(st, "SHIP o1")
+  r == Some("ERR not reserved")
+}
+
+example {
+  let st = new_state()
+  let _ = process_line(st, "ADD a 5")
+  let _ = process_line(st, "RESERVE o1 a 3")
+  let _ = process_line(st, "CANCEL o1")
+  let r = process_line(st, "CANCEL o1")
+  let s = process_line(st, "STOCK a")
+  r == Some("ERR not reserved") and s == Some("5 0")
+}
+
+example {
+  let st = new_state()
+  let _ = process_line(st, "ADD a 5")
+  let _ = process_line(st, "RESERVE o1 a 3")
+  let _ = process_line(st, "SHIP o1")
+  let r = process_line(st, "RESERVE o1 a 1")
+  r == Some("ERR order exists")
+}
+
+example {
+  let st = new_state()
+  let _ = process_line(st, "ADD a 5")
+  let _ = process_line(st, "RESERVE o1 a 3")
+  let _ = process_line(st, "CANCEL o1")
+  let s = process_line(st, "STOCK a")
+  s == Some("5 0")
+}
+
+example {
+  let st = new_state()
+  let _ = process_line(st, "ADD a 2")
+  let _ = process_line(st, "ADD a 3")
+  let s = process_line(st, "STOCK a")
+  s == Some("5 0")
+}
+
+// ---------- Laws ----------
+
+law add_increases_stock(sku: Str, q1: Int, q2: Int)
+  requires q1 > 0 and q2 > 0 and len(sku) > 0 and not contains(chars(sku), " ")
+  => {
+    let st = new_state()
+    let _ = process_line(st, "ADD " + sku + " " + str(q1))
+    let _ = process_line(st, "ADD " + sku + " " + str(q2))
+    match get(st.skus, sku) {
+      Some(sk) => sk.stock == q1 + q2 and sk.reserved == 0
+      None => false
+    }
+  }
+
+law reserve_then_cancel_restores(sku: Str, q: Int)
+  requires q > 0 and len(sku) > 0 and not contains(chars(sku), " ")
+  => {
+    let st = new_state()
+    let _ = process_line(st, "ADD " + sku + " " + str(q))
+    let _ = process_line(st, "RESERVE o1 " + sku + " " + str(q))
+    let _ = process_line(st, "CANCEL o1")
+    match get(st.skus, sku) {
+      Some(sk) => available_of(sk) == q and sk.reserved == 0
+      None => false
+    }
+  }
+
+law reserve_then_ship_reduces_stock(sku: Str, q: Int)
+  requires q > 0 and len(sku) > 0 and not contains(chars(sku), " ")
+  => {
+    let st = new_state()
+    let _ = process_line(st, "ADD " + sku + " " + str(q))
+    let _ = process_line(st, "RESERVE o1 " + sku + " " + str(q))
+    let _ = process_line(st, "SHIP o1")
+    match get(st.skus, sku) {
+      Some(sk) => sk.stock == 0 and sk.reserved == 0
+      None => false
+    }
+  }
+
+law reserve_too_much_fails(sku: Str, q: Int)
+  requires q > 0 and len(sku) > 0 and not contains(chars(sku), " ")
+  => {
+    let st = new_state()
+    let _ = process_line(st, "ADD " + sku + " " + str(q))
+    let r = process_line(st, "RESERVE o1 " + sku + " " + str(q + 1))
+    r == Some("ERR insufficient")
+  }
+
+law cancel_then_ship_not_reserved(sku: Str, q: Int)
+  requires q > 0 and len(sku) > 0 and not contains(chars(sku), " ")
+  => {
+    let st = new_state()
+    let _ = process_line(st, "ADD " + sku + " " + str(q))
+    let _ = process_line(st, "RESERVE o1 " + sku + " " + str(q))
+    let _ = process_line(st, "CANCEL o1")
+    let r = process_line(st, "SHIP o1")
+    r == Some("ERR not reserved")
+  }
+
+law stock_after_ship_then_stock(sku: Str, q: Int)
+  requires q > 0 and len(sku) > 0 and not contains(chars(sku), " ")
+  => {
+    let st = new_state()
+    let _ = process_line(st, "ADD " + sku + " " + str(q))
+    let _ = process_line(st, "RESERVE o1 " + sku + " " + str(q))
+    let _ = process_line(st, "SHIP o1")
+    let s = process_line(st, "STOCK " + sku)
+    s == Some("0 0")
+  }

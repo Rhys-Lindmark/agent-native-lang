@@ -1,0 +1,97 @@
+// Shortest paths with path counts in a weighted directed graph.
+
+type Edge = {to: Int, w: Int}
+
+fn inf() -> Int { return 1000000000000000000 }
+fn modv() -> Int { return 1000000007 }
+
+fn dijkstra(n: Int, adj: Map[Int, List[Edge]], s: Int) -> {dist: List[Int], cnt: List[Int]} {
+  let INF = inf()
+  let MOD = modv()
+  let dist: List[Int] = []
+  let cnt: List[Int] = []
+  let done: List[Bool] = []
+  var i = 0
+  while i < n {
+    push(dist, INF)
+    push(cnt, 0)
+    push(done, false)
+    i = i + 1
+  }
+  dist[s] = 0
+  cnt[s] = 1
+  var remaining = n
+  while remaining > 0 {
+    var best = -1
+    var bestd = INF
+    var j = 0
+    while j < n {
+      if not done[j] and dist[j] < bestd {
+        bestd = dist[j]
+        best = j
+      }
+      j = j + 1
+    }
+    if best == -1 { remaining = 0 }
+    else {
+      done[best] = true
+      remaining = remaining - 1
+      let d = dist[best]
+      let c = cnt[best]
+      let es = get_or(adj, best, [])
+      for e in es {
+        let nd = d + e.w
+        if nd < dist[e.to] {
+          dist[e.to] = nd
+          cnt[e.to] = c
+        } else if nd == dist[e.to] {
+          cnt[e.to] = (cnt[e.to] + c) rem MOD
+        }
+      }
+    }
+  }
+  return {dist: dist, cnt: cnt}
+}
+
+fn main() io {
+  let toks = words(read_all())
+  var pos = 0
+  let n = unwrap_or(parse_int(toks[pos]), 0)
+  pos = pos + 1
+  let m = unwrap_or(parse_int(toks[pos]), 0)
+  pos = pos + 1
+  let adj: Map[Int, List[Edge]] = {}
+  var i = 0
+  while i < m {
+    let u = unwrap_or(parse_int(toks[pos]), 0) - 1
+    pos = pos + 1
+    let v = unwrap_or(parse_int(toks[pos]), 0) - 1
+    pos = pos + 1
+    let w = unwrap_or(parse_int(toks[pos]), 0)
+    pos = pos + 1
+    let cur = get_or(adj, u, [])
+    push(cur, {to: v, w: w})
+    adj[u] = cur
+    i = i + 1
+  }
+  let q = unwrap_or(parse_int(toks[pos]), 0)
+  pos = pos + 1
+  var qi = 0
+  while qi < q {
+    let s = unwrap_or(parse_int(toks[pos]), 0) - 1
+    pos = pos + 1
+    let t = unwrap_or(parse_int(toks[pos]), 0) - 1
+    pos = pos + 1
+    let res = dijkstra(n, adj, s)
+    let d = res.dist[t]
+    if d >= inf() {
+      print("-1 0")
+    } else {
+      print(str(d) + " " + str(res.cnt[t]))
+    }
+    qi = qi + 1
+  }
+}
+
+example dijkstra(4, {0: [{to:1,w:1},{to:2,w:1},{to:3,w:3}], 1: [{to:3,w:1}], 2: [{to:3,w:1}]}, 0).dist[3] == 2
+example dijkstra(4, {0: [{to:1,w:1},{to:2,w:1},{to:3,w:3}], 1: [{to:3,w:1}], 2: [{to:3,w:1}]}, 0).cnt[3] == 2

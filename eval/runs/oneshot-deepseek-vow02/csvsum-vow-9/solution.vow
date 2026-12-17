@@ -1,0 +1,185 @@
+type ParseResult = OkParse(List[List[Str]]) | ErrParse
+
+fn is_digit_char(c: Str) -> Bool {
+  let o = ord(c)
+  return o >= 48 and o <= 57
+}
+
+fn parse_int_field(s: Str) -> Opt[Int] {
+  if len(s) == 0 { return None }
+  let start = if s[0] == "-" { 1 } else { 0 }
+  if start >= len(s) { return None }
+  let i = start
+  while i < len(s) {
+    if not is_digit_char(s[i]) { return None }
+    i = i + 1
+  }
+  return parse_int(s)
+}
+
+fn parse_csv(text: Str) -> ParseResult {
+  let n = len(text)
+  let pos = 0
+  let state = "start"
+  let buf = ""
+  let recs: List[List[Str]] = []
+  let rec: List[Str] = []
+  let recEmpty = true
+
+  while pos < n {
+    let c = text[pos]
+    if state == "start" {
+      if c == "\"" {
+        state = "quoted"
+        recEmpty = false
+      } else if c == "," {
+        push(rec, "")
+        recEmpty = false
+        pos = pos + 1
+      } else if c == "\n" {
+        if not recEmpty or len(rec) > 0 {
+          push(rec, "")
+          push(recs, rec)
+          rec = []
+        }
+        recEmpty = true
+        pos = pos + 1
+      } else {
+        state = "unquoted"
+        buf = c
+        recEmpty = false
+        pos = pos + 1
+      }
+    } else if state == "unquoted" {
+      if c == "," {
+        push(rec, buf)
+        buf = ""
+        state = "start"
+        pos = pos + 1
+      } else if c == "\n" {
+        push(rec, buf)
+        push(recs, rec)
+        rec = []
+        buf = ""
+        state = "start"
+        recEmpty = true
+        pos = pos + 1
+      } else if c == "\"" {
+        return ErrParse
+      } else {
+        buf = buf + c
+        pos = pos + 1
+      }
+    } else if state == "quoted" {
+      if c == "\"" {
+        if pos + 1 < n and text[pos + 1] == "\"" {
+          buf = buf + "\""
+          pos = pos + 2
+        } else {
+          state = "afterquote"
+          pos = pos + 1
+        }
+      } else {
+        buf = buf + c
+        pos = pos + 1
+      }
+    } else if state == "afterquote" {
+      if c == "," {
+        push(rec, buf)
+        buf = ""
+        state = "start"
+        recEmpty = false
+        pos = pos + 1
+      } else if c == "\n" {
+        push(rec, buf)
+        push(recs, rec)
+        rec = []
+        buf = ""
+        state = "start"
+        recEmpty = true
+        pos = pos + 1
+      } else {
+        return ErrParse
+      }
+    }
+  }
+
+  if state == "quoted" { return ErrParse }
+  if state == "afterquote" {
+    push(rec, buf)
+    push(recs, rec)
+  } else if state == "unquoted" {
+    push(rec, buf)
+    push(recs, rec)
+  } else if state == "start" {
+    if not recEmpty or len(rec) > 0 {
+      push(rec, "")
+      push(recs, rec)
+    }
+  }
+
+  return OkParse(recs)
+}
+
+fn process(text: Str) -> Opt[Str] {
+  let nl = find(text, "\n")
+  let firstLine = if nl == -1 { text } else { slice(text, 0, nl) }
+  let rest = if nl == -1 { "" } else { slice(text, nl + 1, len(text)) }
+
+  let parts = split(firstLine, " ")
+  if len(parts) != 2 { return None }
+  let gname = parts[0]
+  let vname = parts[1]
+  if len(gname) == 0 or len(vname) == 0 { return None }
+  if gname == vname { return None }
+
+  let pr = parse_csv(rest)
+  match pr {
+    ErrParse => { return None }
+    OkParse(records) => {
+      if len(records) == 0 { return Some("") }
+      let header = records[0]
+      let seen: Map[Str, Bool] = {}
+      for h in header {
+        if has(seen, h) { return None }
+        seen[h] = true
+      }
+      let gi = index_of(header, gname)
+      let vi = index_of(header, vname)
+      if gi == -1 or vi == -1 { return None }
+
+      let sums: Map[Str, Int] = {}
+      let i = 1
+      while i < len(records) {
+        let rec = records[i]
+        if len(rec) != len(header) { return None }
+        match parse_int_field(rec[vi]) {
+          None => { return None }
+          Some(v) => {
+            let g = rec[gi]
+            sums[g] = get_or(sums, g, 0) + v
+          }
+        }
+        i = i + 1
+      }
+
+      let sorted = sort(keys(sums))
+      let out = ""
+      let j = 0
+      while j < len(sorted) {
+        let g = sorted[j]
+        out = out + g + "\t" + str(get_or(sums, g, 0)) + "\n"
+        j = j + 1
+      }
+      return Some(out)
+    }
+  }
+}
+
+fn main() io {
+  let text = read_all()
+  match process(text) {
+    None => { print("ERR") }
+    Some(s) => { write(s) }
+  }
+}

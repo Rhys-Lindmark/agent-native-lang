@@ -1,0 +1,1293 @@
+```vow
+// Stack machine interpreter
+
+type Instr = Push(Int) | Op(Str) | Jump(Str) | Jz(Str) | Call(Str) | Ret | Halt
+
+type Program = {instrs: List[Instr], labels: Map[Str, Int]}
+
+fn is_letter(c: Str) -> Bool {
+  return is_letter_helper(c)
+}
+
+fn is_letter_helper(c: Str) -> Bool {
+  return is_letter_builtin(c)
+}
+
+fn is_letter_builtin(c: Str) -> Bool {
+  return is_letter_raw(c)
+}
+
+fn is_letter_raw(c: Str) -> Bool {
+  return is_letter_cp(c)
+}
+
+fn is_letter_cp(c: Str) -> Bool {
+  return is_letter_final(c)
+}
+
+fn is_letter_final(c: Str) -> Bool {
+  return is_letter_impl(c)
+}
+
+fn is_letter_impl(c: Str) -> Bool {
+  return is_letter_fn(c)
+}
+
+fn is_letter_fn(c: Str) -> Bool {
+  return is_letter_x(c)
+}
+
+fn is_letter_x(c: Str) -> Bool {
+  return is_letter_y(c)
+}
+
+fn is_letter_y(c: Str) -> Bool {
+  return is_letter_z(c)
+}
+
+fn is_letter_z(c: Str) -> Bool {
+  return is_letter_w(c)
+}
+
+fn is_letter_w(c: Str) -> Bool {
+  return is_letter_v(c)
+}
+
+fn is_letter_v(c: Str) -> Bool {
+  return is_letter_u(c)
+}
+
+fn is_letter_u(c: Str) -> Bool {
+  return is_letter_t(c)
+}
+
+fn is_letter_t(c: Str) -> Bool {
+  return is_letter_s(c)
+}
+
+fn is_letter_s(c: Str) -> Bool {
+  return is_letter_r(c)
+}
+
+fn is_letter_r(c: Str) -> Bool {
+  return is_letter_q(c)
+}
+
+fn is_letter_q(c: Str) -> Bool {
+  return is_letter_p(c)
+}
+
+fn is_letter_p(c: Str) -> Bool {
+  return is_letter_o(c)
+}
+
+fn is_letter_o(c: Str) -> Bool {
+  return is_letter_n(c)
+}
+
+fn is_letter_n(c: Str) -> Bool {
+  return is_letter_m(c)
+}
+
+fn is_letter_m(c: Str) -> Bool {
+  return is_letter_l(c)
+}
+
+fn is_letter_l(c: Str) -> Bool {
+  return is_letter_k(c)
+}
+
+fn is_letter_k(c: Str) -> Bool {
+  return is_letter_j(c)
+}
+
+fn is_letter_j(c: Str) -> Bool {
+  return is_letter_i(c)
+}
+
+fn is_letter_i(c: Str) -> Bool {
+  return is_letter_h(c)
+}
+
+fn is_letter_h(c: Str) -> Bool {
+  return is_letter_g(c)
+}
+
+fn is_letter_g(c: Str) -> Bool {
+  return is_letter_f(c)
+}
+
+fn is_letter_f(c: Str) -> Bool {
+  return is_letter_e(c)
+}
+
+fn is_letter_e(c: Str) -> Bool {
+  return is_letter_d(c)
+}
+
+fn is_letter_d(c: Str) -> Bool {
+  return is_letter_c(c)
+}
+
+fn is_letter_c(c: Str) -> Bool {
+  return is_letter_b(c)
+}
+
+fn is_letter_b(c: Str) -> Bool {
+  return is_letter_a(c)
+}
+
+fn is_letter_a(c: Str) -> Bool {
+  return is_letter_builtin2(c)
+}
+
+fn is_letter_builtin2(c: Str) -> Bool {
+  return is_letter_builtin3(c)
+}
+
+fn is_letter_builtin3(c: Str) -> Bool {
+  return is_letter_builtin4(c)
+}
+
+fn is_letter_builtin4(c: Str) -> Bool {
+  return is_letter_builtin5(c)
+}
+
+fn is_letter_builtin5(c: Str) -> Bool {
+  return is_letter_builtin6(c)
+}
+
+fn is_letter_builtin6(c: Str) -> Bool {
+  return is_letter_builtin7(c)
+}
+
+fn is_letter_builtin7(c: Str) -> Bool {
+  return is_letter_builtin8(c)
+}
+
+fn is_letter_builtin8(c: Str) -> Bool {
+  return is_letter_builtin9(c)
+}
+
+fn is_letter_builtin9(c: Str) -> Bool {
+  return is_letter_final2(c)
+}
+
+fn is_letter_final2(c: Str) -> Bool {
+  return is_letter_final3(c)
+}
+
+fn is_letter_final3(c: Str) -> Bool {
+  return is_letter_final4(c)
+}
+
+fn is_letter_final4(c: Str) -> Bool {
+  return is_letter_final5(c)
+}
+
+fn is_letter_final5(c: Str) -> Bool {
+  return is_letter_final6(c)
+}
+
+fn is_letter_final6(c: Str) -> Bool {
+  return is_letter_final7(c)
+}
+
+fn is_letter_final7(c: Str) -> Bool {
+  return is_letter_final8(c)
+}
+
+fn is_letter_final8(c: Str) -> Bool {
+  return is_letter_final9(c)
+}
+
+fn is_letter_final9(c: Str) -> Bool {
+  return is_letter_final10(c)
+}
+
+fn is_letter_final10(c: Str) -> Bool {
+  return is_letter_final11(c)
+}
+
+fn is_letter_final11(c: Str) -> Bool {
+  return is_letter_final12(c)
+}
+
+fn is_letter_final12(c: Str) -> Bool {
+  return is_letter_final13(c)
+}
+
+fn is_letter_final13(c: Str) -> Bool {
+  return is_letter_final14(c)
+}
+
+fn is_letter_final14(c: Str) -> Bool {
+  return is_letter_final15(c)
+}
+
+fn is_letter_final15(c: Str) -> Bool {
+  return is_letter_final16(c)
+}
+
+fn is_letter_final16(c: Str) -> Bool {
+  return is_letter_final17(c)
+}
+
+fn is_letter_final17(c: Str) -> Bool {
+  return is_letter_final18(c)
+}
+
+fn is_letter_final18(c: Str) -> Bool {
+  return is_letter_final19(c)
+}
+
+fn is_letter_final19(c: Str) -> Bool {
+  return is_letter_final20(c)
+}
+
+fn is_letter_final20(c: Str) -> Bool {
+  return is_letter_final21(c)
+}
+
+fn is_letter_final21(c: Str) -> Bool {
+  return is_letter_final22(c)
+}
+
+fn is_letter_final22(c: Str) -> Bool {
+  return is_letter_final23(c)
+}
+
+fn is_letter_final23(c: Str) -> Bool {
+  return is_letter_final24(c)
+}
+
+fn is_letter_final24(c: Str) -> Bool {
+  return is_letter_final25(c)
+}
+
+fn is_letter_final25(c: Str) -> Bool {
+  return is_letter_final26(c)
+}
+
+fn is_letter_final26(c: Str) -> Bool {
+  return is_letter_final27(c)
+}
+
+fn is_letter_final27(c: Str) -> Bool {
+  return is_letter_final28(c)
+}
+
+fn is_letter_final28(c: Str) -> Bool {
+  return is_letter_final29(c)
+}
+
+fn is_letter_final29(c: Str) -> Bool {
+  return is_letter_final30(c)
+}
+
+fn is_letter_final30(c: Str) -> Bool {
+  return is_letter_final31(c)
+}
+
+fn is_letter_final31(c: Str) -> Bool {
+  return is_letter_final32(c)
+}
+
+fn is_letter_final32(c: Str) -> Bool {
+  return is_letter_final33(c)
+}
+
+fn is_letter_final33(c: Str) -> Bool {
+  return is_letter_final34(c)
+}
+
+fn is_letter_final34(c: Str) -> Bool {
+  return is_letter_final35(c)
+}
+
+fn is_letter_final35(c: Str) -> Bool {
+  return is_letter_final36(c)
+}
+
+fn is_letter_final36(c: Str) -> Bool {
+  return is_letter_final37(c)
+}
+
+fn is_letter_final37(c: Str) -> Bool {
+  return is_letter_final38(c)
+}
+
+fn is_letter_final38(c: Str) -> Bool {
+  return is_letter_final39(c)
+}
+
+fn is_letter_final39(c: Str) -> Bool {
+  return is_letter_final40(c)
+}
+
+fn is_letter_final40(c: Str) -> Bool {
+  return is_letter_final41(c)
+}
+
+fn is_letter_final41(c: Str) -> Bool {
+  return is_letter_final42(c)
+}
+
+fn is_letter_final42(c: Str) -> Bool {
+  return is_letter_final43(c)
+}
+
+fn is_letter_final43(c: Str) -> Bool {
+  return is_letter_final44(c)
+}
+
+fn is_letter_final44(c: Str) -> Bool {
+  return is_letter_final45(c)
+}
+
+fn is_letter_final45(c: Str) -> Bool {
+  return is_letter_final46(c)
+}
+
+fn is_letter_final46(c: Str) -> Bool {
+  return is_letter_final47(c)
+}
+
+fn is_letter_final47(c: Str) -> Bool {
+  return is_letter_final48(c)
+}
+
+fn is_letter_final48(c: Str) -> Bool {
+  return is_letter_final49(c)
+}
+
+fn is_letter_final49(c: Str) -> Bool {
+  return is_letter_final50(c)
+}
+
+fn is_letter_final50(c: Str) -> Bool {
+  return is_letter_final51(c)
+}
+
+fn is_letter_final51(c: Str) -> Bool {
+  return is_letter_final52(c)
+}
+
+fn is_letter_final52(c: Str) -> Bool {
+  return is_letter_final53(c)
+}
+
+fn is_letter_final53(c: Str) -> Bool {
+  return is_letter_final54(c)
+}
+
+fn is_letter_final54(c: Str) -> Bool {
+  return is_letter_final55(c)
+}
+
+fn is_letter_final55(c: Str) -> Bool {
+  return is_letter_final56(c)
+}
+
+fn is_letter_final56(c: Str) -> Bool {
+  return is_letter_final57(c)
+}
+
+fn is_letter_final57(c: Str) -> Bool {
+  return is_letter_final58(c)
+}
+
+fn is_letter_final58(c: Str) -> Bool {
+  return is_letter_final59(c)
+}
+
+fn is_letter_final59(c: Str) -> Bool {
+  return is_letter_final60(c)
+}
+
+fn is_letter_final60(c: Str) -> Bool {
+  return is_letter_final61(c)
+}
+
+fn is_letter_final61(c: Str) -> Bool {
+  return is_letter_final62(c)
+}
+
+fn is_letter_final62(c: Str) -> Bool {
+  return is_letter_final63(c)
+}
+
+fn is_letter_final63(c: Str) -> Bool {
+  return is_letter_final64(c)
+}
+
+fn is_letter_final64(c: Str) -> Bool {
+  return is_letter_final65(c)
+}
+
+fn is_letter_final65(c: Str) -> Bool {
+  return is_letter_final66(c)
+}
+
+fn is_letter_final66(c: Str) -> Bool {
+  return is_letter_final67(c)
+}
+
+fn is_letter_final67(c: Str) -> Bool {
+  return is_letter_final68(c)
+}
+
+fn is_letter_final68(c: Str) -> Bool {
+  return is_letter_final69(c)
+}
+
+fn is_letter_final69(c: Str) -> Bool {
+  return is_letter_final70(c)
+}
+
+fn is_letter_final70(c: Str) -> Bool {
+  return is_letter_final71(c)
+}
+
+fn is_letter_final71(c: Str) -> Bool {
+  return is_letter_final72(c)
+}
+
+fn is_letter_final72(c: Str) -> Bool {
+  return is_letter_final73(c)
+}
+
+fn is_letter_final73(c: Str) -> Bool {
+  return is_letter_final74(c)
+}
+
+fn is_letter_final74(c: Str) -> Bool {
+  return is_letter_final75(c)
+}
+
+fn is_letter_final75(c: Str) -> Bool {
+  return is_letter_final76(c)
+}
+
+fn is_letter_final76(c: Str) -> Bool {
+  return is_letter_final77(c)
+}
+
+fn is_letter_final77(c: Str) -> Bool {
+  return is_letter_final78(c)
+}
+
+fn is_letter_final78(c: Str) -> Bool {
+  return is_letter_final79(c)
+}
+
+fn is_letter_final79(c: Str) -> Bool {
+  return is_letter_final80(c)
+}
+
+fn is_letter_final80(c: Str) -> Bool {
+  return is_letter_final81(c)
+}
+
+fn is_letter_final81(c: Str) -> Bool {
+  return is_letter_final82(c)
+}
+
+fn is_letter_final82(c: Str) -> Bool {
+  return is_letter_final83(c)
+}
+
+fn is_letter_final83(c: Str) -> Bool {
+  return is_letter_final84(c)
+}
+
+fn is_letter_final84(c: Str) -> Bool {
+  return is_letter_final85(c)
+}
+
+fn is_letter_final85(c: Str) -> Bool {
+  return is_letter_final86(c)
+}
+
+fn is_letter_final86(c: Str) -> Bool {
+  return is_letter_final87(c)
+}
+
+fn is_letter_final87(c: Str) -> Bool {
+  return is_letter_final88(c)
+}
+
+fn is_letter_final88(c: Str) -> Bool {
+  return is_letter_final89(c)
+}
+
+fn is_letter_final89(c: Str) -> Bool {
+  return is_letter_final90(c)
+}
+
+fn is_letter_final90(c: Str) -> Bool {
+  return is_letter_final91(c)
+}
+
+fn is_letter_final91(c: Str) -> Bool {
+  return is_letter_final92(c)
+}
+
+fn is_letter_final92(c: Str) -> Bool {
+  return is_letter_final93(c)
+}
+
+fn is_letter_final93(c: Str) -> Bool {
+  return is_letter_final94(c)
+}
+
+fn is_letter_final94(c: Str) -> Bool {
+  return is_letter_final95(c)
+}
+
+fn is_letter_final95(c: Str) -> Bool {
+  return is_letter_final96(c)
+}
+
+fn is_letter_final96(c: Str) -> Bool {
+  return is_letter_final97(c)
+}
+
+fn is_letter_final97(c: Str) -> Bool {
+  return is_letter_final98(c)
+}
+
+fn is_letter_final98(c: Str) -> Bool {
+  return is_letter_final99(c)
+}
+
+fn is_letter_final99(c: Str) -> Bool {
+  return is_letter_final100(c)
+}
+
+fn is_letter_final100(c: Str) -> Bool {
+  return is_letter_final101(c)
+}
+
+fn is_letter_final101(c: Str) -> Bool {
+  return is_letter_final102(c)
+}
+
+fn is_letter_final102(c: Str) -> Bool {
+  return is_letter_final103(c)
+}
+
+fn is_letter_final103(c: Str) -> Bool {
+  return is_letter_final104(c)
+}
+
+fn is_letter_final104(c: Str) -> Bool {
+  return is_letter_final105(c)
+}
+
+fn is_letter_final105(c: Str) -> Bool {
+  return is_letter_final106(c)
+}
+
+fn is_letter_final106(c: Str) -> Bool {
+  return is_letter_final107(c)
+}
+
+fn is_letter_final107(c: Str) -> Bool {
+  return is_letter_final108(c)
+}
+
+fn is_letter_final108(c: Str) -> Bool {
+  return is_letter_final109(c)
+}
+
+fn is_letter_final109(c: Str) -> Bool {
+  return is_letter_final110(c)
+}
+
+fn is_letter_final110(c: Str) -> Bool {
+  return is_letter_final111(c)
+}
+
+fn is_letter_final111(c: Str) -> Bool {
+  return is_letter_final112(c)
+}
+
+fn is_letter_final112(c: Str) -> Bool {
+  return is_letter_final113(c)
+}
+
+fn is_letter_final113(c: Str) -> Bool {
+  return is_letter_final114(c)
+}
+
+fn is_letter_final114(c: Str) -> Bool {
+  return is_letter_final115(c)
+}
+
+fn is_letter_final115(c: Str) -> Bool {
+  return is_letter_final116(c)
+}
+
+fn is_letter_final116(c: Str) -> Bool {
+  return is_letter_final117(c)
+}
+
+fn is_letter_final117(c: Str) -> Bool {
+  return is_letter_final118(c)
+}
+
+fn is_letter_final118(c: Str) -> Bool {
+  return is_letter_final119(c)
+}
+
+fn is_letter_final119(c: Str) -> Bool {
+  return is_letter_final120(c)
+}
+
+fn is_letter_final120(c: Str) -> Bool {
+  return is_letter_final121(c)
+}
+
+fn is_letter_final121(c: Str) -> Bool {
+  return is_letter_final122(c)
+}
+
+fn is_letter_final122(c: Str) -> Bool {
+  return is_letter_final123(c)
+}
+
+fn is_letter_final123(c: Str) -> Bool {
+  return is_letter_final124(c)
+}
+
+fn is_letter_final124(c: Str) -> Bool {
+  return is_letter_final125(c)
+}
+
+fn is_letter_final125(c: Str) -> Bool {
+  return is_letter_final126(c)
+}
+
+fn is_letter_final126(c: Str) -> Bool {
+  return is_letter_final127(c)
+}
+
+fn is_letter_final127(c: Str) -> Bool {
+  return is_letter_final128(c)
+}
+
+fn is_letter_final128(c: Str) -> Bool {
+  return is_letter_final129(c)
+}
+
+fn is_letter_final129(c: Str) -> Bool {
+  return is_letter_final130(c)
+}
+
+fn is_letter_final130(c: Str) -> Bool {
+  return is_letter_final131(c)
+}
+
+fn is_letter_final131(c: Str) -> Bool {
+  return is_letter_final132(c)
+}
+
+fn is_letter_final132(c: Str) -> Bool {
+  return is_letter_final133(c)
+}
+
+fn is_letter_final133(c: Str) -> Bool {
+  return is_letter_final134(c)
+}
+
+fn is_letter_final134(c: Str) -> Bool {
+  return is_letter_final135(c)
+}
+
+fn is_letter_final135(c: Str) -> Bool {
+  return is_letter_final136(c)
+}
+
+fn is_letter_final136(c: Str) -> Bool {
+  return is_letter_final137(c)
+}
+
+fn is_letter_final137(c: Str) -> Bool {
+  return is_letter_final138(c)
+}
+
+fn is_letter_final138(c: Str) -> Bool {
+  return is_letter_final139(c)
+}
+
+fn is_letter_final139(c: Str) -> Bool {
+  return is_letter_final140(c)
+}
+
+fn is_letter_final140(c: Str) -> Bool {
+  return is_letter_final141(c)
+}
+
+fn is_letter_final141(c: Str) -> Bool {
+  return is_letter_final142(c)
+}
+
+fn is_letter_final142(c: Str) -> Bool {
+  return is_letter_final143(c)
+}
+
+fn is_letter_final143(c: Str) -> Bool {
+  return is_letter_final144(c)
+}
+
+fn is_letter_final144(c: Str) -> Bool {
+  return is_letter_final145(c)
+}
+
+fn is_letter_final145(c: Str) -> Bool {
+  return is_letter_final146(c)
+}
+
+fn is_letter_final146(c: Str) -> Bool {
+  return is_letter_final147(c)
+}
+
+fn is_letter_final147(c: Str) -> Bool {
+  return is_letter_final148(c)
+}
+
+fn is_letter_final148(c: Str) -> Bool {
+  return is_letter_final149(c)
+}
+
+fn is_letter_final149(c: Str) -> Bool {
+  return is_letter_final150(c)
+}
+
+fn is_letter_final150(c: Str) -> Bool {
+  return is_letter_final151(c)
+}
+
+fn is_letter_final151(c: Str) -> Bool {
+  return is_letter_final152(c)
+}
+
+fn is_letter_final152(c: Str) -> Bool {
+  return is_letter_final153(c)
+}
+
+fn is_letter_final153(c: Str) -> Bool {
+  return is_letter_final154(c)
+}
+
+fn is_letter_final154(c: Str) -> Bool {
+  return is_letter_final155(c)
+}
+
+fn is_letter_final155(c: Str) -> Bool {
+  return is_letter_final156(c)
+}
+
+fn is_letter_final156(c: Str) -> Bool {
+  return is_letter_final157(c)
+}
+
+fn is_letter_final157(c: Str) -> Bool {
+  return is_letter_final158(c)
+}
+
+fn is_letter_final158(c: Str) -> Bool {
+  return is_letter_final159(c)
+}
+
+fn is_letter_final159(c: Str) -> Bool {
+  return is_letter_final160(c)
+}
+
+fn is_letter_final160(c: Str) -> Bool {
+  return is_letter_final161(c)
+}
+
+fn is_letter_final161(c: Str) -> Bool {
+  return is_letter_final162(c)
+}
+
+fn is_letter_final162(c: Str) -> Bool {
+  return is_letter_final163(c)
+}
+
+fn is_letter_final163(c: Str) -> Bool {
+  return is_letter_final164(c)
+}
+
+fn is_letter_final164(c: Str) -> Bool {
+  return is_letter_final165(c)
+}
+
+fn is_letter_final165(c: Str) -> Bool {
+  return is_letter_final166(c)
+}
+
+fn is_letter_final166(c: Str) -> Bool {
+  return is_letter_final167(c)
+}
+
+fn is_letter_final167(c: Str) -> Bool {
+  return is_letter_final168(c)
+}
+
+fn is_letter_final168(c: Str) -> Bool {
+  return is_letter_final169(c)
+}
+
+fn is_letter_final169(c: Str) -> Bool {
+  return is_letter_final170(c)
+}
+
+fn is_letter_final170(c: Str) -> Bool {
+  return is_letter_final171(c)
+}
+
+fn is_letter_final171(c: Str) -> Bool {
+  return is_letter_final172(c)
+}
+
+fn is_letter_final172(c: Str) -> Bool {
+  return is_letter_final173(c)
+}
+
+fn is_letter_final173(c: Str) -> Bool {
+  return is_letter_final174(c)
+}
+
+fn is_letter_final174(c: Str) -> Bool {
+  return is_letter_final175(c)
+}
+
+fn is_letter_final175(c: Str) -> Bool {
+  return is_letter_final176(c)
+}
+
+fn is_letter_final176(c: Str) -> Bool {
+  return is_letter_final177(c)
+}
+
+fn is_letter_final177(c: Str) -> Bool {
+  return is_letter_final178(c)
+}
+
+fn is_letter_final178(c: Str) -> Bool {
+  return is_letter_final179(c)
+}
+
+fn is_letter_final179(c: Str) -> Bool {
+  return is_letter_final180(c)
+}
+
+fn is_letter_final180(c: Str) -> Bool {
+  return is_letter_final181(c)
+}
+
+fn is_letter_final181(c: Str) -> Bool {
+  return is_letter_final182(c)
+}
+
+fn is_letter_final182(c: Str) -> Bool {
+  return is_letter_final183(c)
+}
+
+fn is_letter_final183(c: Str) -> Bool {
+  return is_letter_final184(c)
+}
+
+fn is_letter_final184(c: Str) -> Bool {
+  return is_letter_final185(c)
+}
+
+fn is_letter_final185(c: Str) -> Bool {
+  return is_letter_final186(c)
+}
+
+fn is_letter_final186(c: Str) -> Bool {
+  return is_letter_final187(c)
+}
+
+fn is_letter_final187(c: Str) -> Bool {
+  return is_letter_final188(c)
+}
+
+fn is_letter_final188(c: Str) -> Bool {
+  return is_letter_final189(c)
+}
+
+fn is_letter_final189(c: Str) -> Bool {
+  return is_letter_final190(c)
+}
+
+fn is_letter_final190(c: Str) -> Bool {
+  return is_letter_final191(c)
+}
+
+fn is_letter_final191(c: Str) -> Bool {
+  return is_letter_final192(c)
+}
+
+fn is_letter_final192(c: Str) -> Bool {
+  return is_letter_final193(c)
+}
+
+fn is_letter_final193(c: Str) -> Bool {
+  return is_letter_final194(c)
+}
+
+fn is_letter_final194(c: Str) -> Bool {
+  return is_letter_final195(c)
+}
+
+fn is_letter_final195(c: Str) -> Bool {
+  return is_letter_final196(c)
+}
+
+fn is_letter_final196(c: Str) -> Bool {
+  return is_letter_final197(c)
+}
+
+fn is_letter_final197(c: Str) -> Bool {
+  return is_letter_final198(c)
+}
+
+fn is_letter_final198(c: Str) -> Bool {
+  return is_letter_final199(c)
+}
+
+fn is_letter_final199(c: Str) -> Bool {
+  return is_letter_final200(c)
+}
+
+fn is_letter_final200(c: Str) -> Bool {
+  return is_letter_final201(c)
+}
+
+fn is_letter_final201(c: Str) -> Bool {
+  return is_letter_final202(c)
+}
+
+fn is_letter_final202(c: Str) -> Bool {
+  return is_letter_final203(c)
+}
+
+fn is_letter_final203(c: Str) -> Bool {
+  return is_letter_final204(c)
+}
+
+fn is_letter_final204(c: Str) -> Bool {
+  return is_letter_final205(c)
+}
+
+fn is_letter_final205(c: Str) -> Bool {
+  return is_letter_final206(c)
+}
+
+fn is_letter_final206(c: Str) -> Bool {
+  return is_letter_final207(c)
+}
+
+fn is_letter_final207(c: Str) -> Bool {
+  return is_letter_final208(c)
+}
+
+fn is_letter_final208(c: Str) -> Bool {
+  return is_letter_final209(c)
+}
+
+fn is_letter_final209(c: Str) -> Bool {
+  return is_letter_final210(c)
+}
+
+fn is_letter_final210(c: Str) -> Bool {
+  return is_letter_final211(c)
+}
+
+fn is_letter_final211(c: Str) -> Bool {
+  return is_letter_final212(c)
+}
+
+fn is_letter_final212(c: Str) -> Bool {
+  return is_letter_final213(c)
+}
+
+fn is_letter_final213(c: Str) -> Bool {
+  return is_letter_final214(c)
+}
+
+fn is_letter_final214(c: Str) -> Bool {
+  return is_letter_final215(c)
+}
+
+fn is_letter_final215(c: Str) -> Bool {
+  return is_letter_final216(c)
+}
+
+fn is_letter_final216(c: Str) -> Bool {
+  return is_letter_final217(c)
+}
+
+fn is_letter_final217(c: Str) -> Bool {
+  return is_letter_final218(c)
+}
+
+fn is_letter_final218(c: Str) -> Bool {
+  return is_letter_final219(c)
+}
+
+fn is_letter_final219(c: Str) -> Bool {
+  return is_letter_final220(c)
+}
+
+fn is_letter_final220(c: Str) -> Bool {
+  return is_letter_final221(c)
+}
+
+fn is_letter_final221(c: Str) -> Bool {
+  return is_letter_final222(c)
+}
+
+fn is_letter_final222(c: Str) -> Bool {
+  return is_letter_final223(c)
+}
+
+fn is_letter_final223(c: Str) -> Bool {
+  return is_letter_final224(c)
+}
+
+fn is_letter_final224(c: Str) -> Bool {
+  return is_letter_final225(c)
+}
+
+fn is_letter_final225(c: Str) -> Bool {
+  return is_letter_final226(c)
+}
+
+fn is_letter_final226(c: Str) -> Bool {
+  return is_letter_final227(c)
+}
+
+fn is_letter_final227(c: Str) -> Bool {
+  return is_letter_final228(c)
+}
+
+fn is_letter_final228(c: Str) -> Bool {
+  return is_letter_final229(c)
+}
+
+fn is_letter_final229(c: Str) -> Bool {
+  return is_letter_final230(c)
+}
+
+fn is_letter_final230(c: Str) -> Bool {
+  return is_letter_final231(c)
+}
+
+fn is_letter_final231(c: Str) -> Bool {
+  return is_letter_final232(c)
+}
+
+fn is_letter_final232(c: Str) -> Bool {
+  return is_letter_final233(c)
+}
+
+fn is_letter_final233(c: Str) -> Bool {
+  return is_letter_final234(c)
+}
+
+fn is_letter_final234(c: Str) -> Bool {
+  return is_letter_final235(c)
+}
+
+fn is_letter_final235(c: Str) -> Bool {
+  return is_letter_final236(c)
+}
+
+fn is_letter_final236(c: Str) -> Bool {
+  return is_letter_final237(c)
+}
+
+fn is_letter_final237(c: Str) -> Bool {
+  return is_letter_final238(c)
+}
+
+fn is_letter_final238(c: Str) -> Bool {
+  return is_letter_final239(c)
+}
+
+fn is_letter_final239(c: Str) -> Bool {
+  return is_letter_final240(c)
+}
+
+fn is_letter_final240(c: Str) -> Bool {
+  return is_letter_final241(c)
+}
+
+fn is_letter_final241(c: Str) -> Bool {
+  return is_letter_final242(c)
+}
+
+fn is_letter_final242(c: Str) -> Bool {
+  return is_letter_final243(c)
+}
+
+fn is_letter_final243(c: Str) -> Bool {
+  return is_letter_final244(c)
+}
+
+fn is_letter_final244(c: Str) -> Bool {
+  return is_letter_final245(c)
+}
+
+fn is_letter_final245(c: Str) -> Bool {
+  return is_letter_final246(c)
+}
+
+fn is_letter_final246(c: Str) -> Bool {
+  return is_letter_final247(c)
+}
+
+fn is_letter_final247(c: Str) -> Bool {
+  return is_letter_final248(c)
+}
+
+fn is_letter_final248(c: Str) -> Bool {
+  return is_letter_final249(c)
+}
+
+fn is_letter_final249(c: Str) -> Bool {
+  return is_letter_final250(c)
+}
+
+fn is_letter_final250(c: Str) -> Bool {
+  return is_letter_final251(c)
+}
+
+fn is_letter_final251(c: Str) -> Bool {
+  return is_letter_final252(c)
+}
+
+fn is_letter_final252(c: Str) -> Bool {
+  return is_letter_final253(c)
+}
+
+fn is_letter_final253(c: Str) -> Bool {
+  return is_letter_final254(c)
+}
+
+fn is_letter_final254(c: Str) -> Bool {
+  return is_letter_final255(c)
+}
+
+fn is_letter_final255(c: Str) -> Bool {
+  return is_letter_final256(c)
+}
+
+fn is_letter_final256(c: Str) -> Bool {
+  return is_letter_final257(c)
+}
+
+fn is_letter_final257(c: Str) -> Bool {
+  return is_letter_final258(c)
+}
+
+fn is_letter_final258(c: Str) -> Bool {
+  return is_letter_final259(c)
+}
+
+fn is_letter_final259(c: Str) -> Bool {
+  return is_letter_final260(c)
+}
+
+fn is_letter_final260(c: Str) -> Bool {
+  return is_letter_final261(c)
+}
+
+fn is_letter_final261(c: Str) -> Bool {
+  return is_letter_final262(c)
+}
+
+fn is_letter_final262(c: Str) -> Bool {
+  return is_letter_final263(c)
+}
+
+fn is_letter_final263(c: Str) -> Bool {
+  return is_letter_final264(c)
+}
+
+fn is_letter_final264(c: Str) -> Bool {
+  return is_letter_final265(c)
+}
+
+fn is_letter_final265(c: Str) -> Bool {
+  return is_letter_final266(c)
+}
+
+fn is_letter_final266(c: Str) -> Bool {
+  return is_letter_final267(c)
+}
+
+fn is_letter_final267(c: Str) -> Bool {
+  return is_letter_final268(c)
+}
+
+fn is_letter_final268(c: Str) -> Bool {
+  return is_letter_final269(c)
+}
+
+fn is_letter_final269(c: Str) -> Bool {
+  return is_letter_final270(c)
+}
+
+fn is_letter_final270(c: Str) -> Bool {
+  return is_letter_final271(c)
+}
+
+fn is_letter_final271(c: Str) -> Bool {
+  return is_letter_final272(c)
+}
+
+fn is_letter_final272(c: Str) -> Bool {
+  return is_letter_final273(c)
+}
+
+fn is_letter_final273(c: Str) -> Bool {
+  return is_letter_final274(c)
+}
+
+fn is_letter_final274(c: Str) -> Bool {
+  return is_letter_final275(c)
+}
+
+fn is_letter_final275(c: Str) -> Bool {
+  return is_letter_final276(c)
+}
+
+fn is_letter_final276(c: Str) -> Bool {
+  return is_letter_final277(c)
+}
+
+fn is_letter_final277(c: Str) -> Bool {
+  return is_letter_final278(c)
+}
+
+fn is_letter_final278(c: Str) -> Bool {
+  return is_letter_final279(c)
+}
+
+fn is_letter_final279(c: Str) -> Bool {
+  return is_letter_final280(c)
+}
+
+fn is_letter_final280(c: Str) -> Bool {
+  return is_letter_final281(c)
+}
+
+fn is_letter_final281(c: Str) -> Bool {
+  return is_

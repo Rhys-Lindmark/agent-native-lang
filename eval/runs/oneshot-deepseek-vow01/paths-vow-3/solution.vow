@@ -1,0 +1,94 @@
+type Edge = {to: Int, w: Int}
+
+fn main() io {
+  let data = read_all()
+  let toks = words(data)
+  var idx = 0
+  let n = unwrap_or(parse_int(toks[idx]), 0)
+  idx = idx + 1
+  let m = unwrap_or(parse_int(toks[idx]), 0)
+  idx = idx + 1
+  let adj: List[List[Edge]] = []
+  var i = 0
+  while i <= n {
+    push(adj, [])
+    i = i + 1
+  }
+  var e = 0
+  while e < m {
+    let u = unwrap_or(parse_int(toks[idx]), 0)
+    idx = idx + 1
+    let v = unwrap_or(parse_int(toks[idx]), 0)
+    idx = idx + 1
+    let w = unwrap_or(parse_int(toks[idx]), 0)
+    idx = idx + 1
+    push(adj[u], {to: v, w: w})
+    e = e + 1
+  }
+  let q = unwrap_or(parse_int(toks[idx]), 0)
+  idx = idx + 1
+  var qi = 0
+  while qi < q {
+    let s = unwrap_or(parse_int(toks[idx]), 0)
+    idx = idx + 1
+    let t = unwrap_or(parse_int(toks[idx]), 0)
+    idx = idx + 1
+    let res = shortest(adj, n, s, t)
+    print(str(res.dist) + " " + str(res.cnt))
+    qi = qi + 1
+  }
+}
+
+fn shortest(adj: List[List[Edge]], n: Int, s: Int, t: Int) -> {dist: Int, cnt: Int} {
+  let INF = 1000000000000000000
+  let MOD = 1000000007
+  let dist: List[Int] = []
+  let cnt: List[Int] = []
+  var i = 0
+  while i <= n {
+    push(dist, INF)
+    push(cnt, 0)
+    i = i + 1
+  }
+  dist[s] = 0
+  cnt[s] = 1
+  let done: List[Bool] = []
+  var j = 0
+  while j <= n {
+    push(done, false)
+    j = j + 1
+  }
+  var iter = 0
+  while iter < n {
+    var best = -1
+    var bd = INF
+    var u = 1
+    while u <= n {
+      if not done[u] and dist[u] < bd {
+        bd = dist[u]
+        best = u
+      }
+      u = u + 1
+    }
+    if best == -1 { break }
+    done[best] = true
+    let edges = adj[best]
+    var k = 0
+    while k < len(edges) {
+      let ed = edges[k]
+      let nd = bd + ed.w
+      if nd < dist[ed.to] {
+        dist[ed.to] = nd
+        cnt[ed.to] = cnt[best]
+      } else if nd == dist[ed.to] {
+        cnt[ed.to] = rem(cnt[ed.to] + cnt[best], MOD)
+      }
+      k = k + 1
+    }
+    iter = iter + 1
+  }
+  if dist[t] == INF {
+    return {dist: -1, cnt: 0}
+  }
+  return {dist: dist[t], cnt: cnt[t]}
+}

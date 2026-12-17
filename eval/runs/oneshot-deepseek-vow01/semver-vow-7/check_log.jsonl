@@ -1,0 +1,2 @@
+{"ts": 1797466835.9566422, "static_ok": false, "static_s": 0.033, "passed": 0, "total": 1, "src_bytes": 5120, "diag": "error[E260] at solution.vow:62:5: cannot assign to 'main_part', declared with let\n  fix: declare it with var main_part = ...\nerror[E260] at solution.vow:140:3: cannot assign to 'c', declared with let\n  fix: declare it with var c = ...\n2 errors; nothing was run\n"}
+{"ts": 1797466839.407516, "static_ok": true, "static_s": 0.049, "passed": 1, "total": 1, "src_bytes": 4176}

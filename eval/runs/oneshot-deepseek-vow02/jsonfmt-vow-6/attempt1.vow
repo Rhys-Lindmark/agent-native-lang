@@ -1,0 +1,72 @@
+fn parse_string(var p: Parser) -> Opt[Value] {
+  // p.cs[p.pos] == "\""
+  p.pos = p.pos + 1
+  let units: List[Int] = []
+  while true {
+    if p.pos >= len(p.cs) { return None }
+    let c = p.cs[p.pos]
+    if c == "\"" {
+      p.pos = p.pos + 1
+      return Some(JStr(units))
+    }
+    if c == "\\" {
+      p.pos = p.pos + 1
+      if p.pos >= len(p.cs) { return None }
+      let e = p.cs[p.pos]
+      p.pos = p.pos + 1
+      if e == "\"" { push(units, 34) }
+      else if e == "\\" { push(units, 92) }
+      else if e == "/" { push(units, 47) }
+      else if e == "b" { push(units, 8) }
+      else if e == "f" { push(units, 12) }
+      else if e == "n" { push(units, 10) }
+      else if e == "r" { push(units, 13) }
+      else if e == "t" { push(units, 9) }
+      else if e == "u" {
+        let r = parse_hex4(p)
+        match r {
+          None => return None
+          Some(v) => {
+            if v >= 0xD800 and v <= 0xDBFF {
+              // high surrogate: try to read low
+              // save pos
+              let save = p.pos
+              if p.pos + 1 < len(p.cs) and p.cs[p.pos] == "\\" and p.cs[p.pos+1] == "u" {
+                p.pos = p.pos + 2
+                let r2 = parse_hex4(p)
+                match r2 {
+                  Some(w) => {
+                    if w >= 0xDC00 and w <= 0xDFFF {
+                      let cp = 0x10000 + (v - 0xD800) * 1024 + (w - 0xDC00)
+                      push(units, cp)
+                    } else {
+                      // unpaired high; restore pos, emit v
+                      p.pos = save
+                      push(units, v)
+                    }
+                  }
+                  None => {
+                    p.pos = save
+                    push(units, v)
+                  }
+                }
+              } else {
+                push(units, v)
+              }
+            } else {
+              push(units, v)
+            }
+          }
+        }
+      }
+      else { return None }
+    } else {
+      // raw char — check it's not a control character
+      let o = ord(c)
+      if o < 0x20 { return None }
+      push(units, o)
+      p.pos = p.pos + 1
+    }
+  }
+  return None
+}

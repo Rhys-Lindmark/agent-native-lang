@@ -1,0 +1,2 @@
+{"ts": 1797466853.795991, "static_ok": false, "static_s": 0.024, "passed": 0, "total": 1, "src_bytes": 4477, "diag": "error[E225] at solution.vow:134:30: Opt[Date] has no field 'y'\n  fix: only records have fields; Opt[Date] does not\n1 error; nothing was run\n"}
+{"ts": 1797466857.536024, "static_ok": true, "static_s": 0.034, "passed": 1, "total": 1, "src_bytes": 4674}

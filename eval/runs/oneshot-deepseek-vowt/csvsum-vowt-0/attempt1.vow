@@ -1,0 +1,215 @@
+// CSV numeric column sum grouped by another column.
+
+fn is_digit_char(c: Str) -> Bool {
+  return len(c) == 1 and ord(c) >= ord("0") and ord(c) <= ord("9")
+}
+
+// Parse an integer field: optional '-', then one or more digits.
+fn parse_int_field(s: Str) -> Opt[Int] {
+  if len(s) == 0 { return None }
+  let neg = false
+  let i = 0
+  if s[0] == "-" {
+    neg = true
+    i = 1
+  }
+  if i >= len(s) { return None }
+  let n = 0
+  while i < len(s) {
+    if not is_digit_char(s[i]) { return None }
+    n = n * 10 + (ord(s[i]) - ord("0"))
+    i = i + 1
+  }
+  if neg { return Some(0 - n) }
+  return Some(n)
+}
+
+// Parse CSV text into a list of records (each a list of fields).
+// Returns None if the CSV is invalid.
+fn parse_csv(text: Str) -> Opt[List[List[Str]]] {
+  let records: List[List[Str]] = []
+  let fields: List[Str] = []
+  let cur = ""
+  let in_quotes = false
+  let field_started = false   // whether current field has begun (quoted or unquoted content)
+  let after_quote = false     // just closed a quoted field, need comma/newline/end
+  let n = len(text)
+  let i = 0
+  let at_field_start = true
+
+  while i < n {
+    let c = text[i]
+    if in_quotes {
+      if c == "\"" {
+        // check for escaped quote
+        if i + 1 < n and text[i + 1] == "\"" {
+          cur = cur + "\""
+          i = i + 2
+        } else {
+          in_quotes = false
+          after_quote = true
+          i = i + 1
+        }
+      } else {
+        cur = cur + c
+        i = i + 1
+      }
+    } else if after_quote {
+      // must be comma, newline, or end
+      if c == "," {
+        fields = push(fields, cur)
+        cur = ""
+        after_quote = false
+        at_field_start = true
+        i = i + 1
+      } else if c == "\n" {
+        fields = push(fields, cur)
+        records = push(records, fields)
+        fields = []
+        cur = ""
+        after_quote = false
+        at_field_start = true
+        i = i + 1
+      } else {
+        return None
+      }
+    } else {
+      // not in quotes, not after quote
+      if c == "\"" {
+        if not at_field_start {
+          return None
+        }
+        in_quotes = true
+        at_field_start = false
+        i = i + 1
+      } else if c == "," {
+        fields = push(fields, cur)
+        cur = ""
+        at_field_start = true
+        i = i + 1
+      } else if c == "\n" {
+        fields = push(fields, cur)
+        records = push(records, fields)
+        fields = []
+        cur = ""
+        at_field_start = true
+        i = i + 1
+      } else {
+        cur = cur + c
+        at_field_start = false
+        i = i + 1
+      }
+    }
+  }
+  if in_quotes {
+    return None
+  }
+  // Handle trailing field/record
+  if after_quote or cur != "" or len(fields) > 0 or at_field_start == false {
+    // We have pending content. If nothing at all, and no records, fine.
+    if after_quote or cur != "" or len(fields) > 0 {
+      fields = push(fields, cur)
+      records = push(records, fields)
+    }
+  }
+  return Some(records)
+}
+
+// Skip records that are a single empty field.
+fn skip_empty(records: List[List[Str]]) -> List[List[Str]] {
+  let out: List[List[Str]] = []
+  for r in records {
+    if len(r) == 1 and r[0] == "" {
+      // skip
+    } else {
+      out = push(out, r)
+    }
+  }
+  return out
+}
+
+// Find index of name in header; -1 if absent.
+fn index_of_name(header: List[Str], name: Str) -> Int {
+  let i = 0
+  while i < len(header) {
+    if header[i] == name { return i }
+    i = i + 1
+  }
+  return -1
+}
+
+// Check all header names are distinct.
+fn distinct_names(header: List[Str]) -> Bool {
+  let i = 0
+  while i < len(header) {
+    let j = i + 1
+    while j < len(header) {
+      if header[i] == header[j] { return false }
+      j = j + 1
+    }
+    i = i + 1
+  }
+  return true
+}
+
+// Main solve: returns output string.
+fn solve(input: Str) -> Str {
+  // First line: G V
+  let nl = find(input, "\n")
+  let first_line = if nl == -1 { input } else { slice(input, 0, nl) }
+  let rest = if nl == -1 { "" } else { slice(input, nl + 1, len(input)) }
+
+  let parts = split(first_line, " ")
+  if len(parts) != 2 { return "ERR" }
+  let gname = parts[0]
+  let vname = parts[1]
+  if gname == "" or vname == "" { return "ERR" }
+
+  let parsed = parse_csv(rest)
+  match parsed {
+    None => { return "ERR" }
+    Some(records) => {
+      let recs = skip_empty(records)
+      if len(recs) == 0 { return "" }
+      let header = recs[0]
+      if not distinct_names(header) { return "ERR" }
+      let gi = index_of_name(header, gname)
+      let vi = index_of_name(header, vname)
+      if gi == -1 or vi == -1 { return "ERR" }
+      if gi == vi { return "ERR" }
+      let width = len(header)
+      let sums: Map[Str, Int] = {}
+      let i = 1
+      while i < len(recs) {
+        let r = recs[i]
+        if len(r) != width { return "ERR" }
+        let vf = r[vi]
+        match parse_int_field(vf) {
+          None => { return "ERR" }
+          Some(v) => {
+            let k = r[gi]
+            let prev = get_or(sums, k, 0)
+            sums[k] = prev + v
+          }
+        }
+        i = i + 1
+      }
+      let ks = sort(keys(sums))
+      let out = ""
+      for k in ks {
+        out = out + k + "\t" + str(sums[k]) + "\n"
+      }
+      return out
+    }
+  }
+}
+
+fn main() io {
+  let input = read_all()
+  let out = solve(input)
+  if out != "" {
+    write(out)
+  } else if out == "ERR" {
+    write("ERR\n")
+  }
+}

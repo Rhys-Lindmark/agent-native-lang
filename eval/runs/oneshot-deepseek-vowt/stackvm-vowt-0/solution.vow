@@ -1,0 +1,320 @@
+// Stack machine interpreter
+
+type Instr = Push(Int) | Add | Sub | Mul | Div | Mod | Lt | Eq | Dup | Swap
+           | Over | Drop | Print | Jmp(Str) | Jz(Str) | Call(Str) | Ret | Halt
+
+type Program = {instrs: List[Instr], labels: Map[Str, Int]}
+
+// Parse an integer (decimal, optional leading '-')
+fn parse_int_full(s: Str) -> Opt[Int] {
+  if len(s) == 0 { return None }
+  let start = 0
+  if s[0] == "-" {
+    if len(s) == 1 { return None }
+    start = 1
+  }
+  let i = start
+  while i < len(s) {
+    let c = s[i]
+    if c < "0" or c > "9" { return None }
+    i = i + 1
+  }
+  return parse_int(s)
+}
+
+// Check if a string is a valid label name
+fn is_label_name(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  let c0 = s[0]
+  let ok_first = is_letter(c0) or c0 == "_"
+  if not ok_first { return false }
+  let i = 1
+  while i < len(s) {
+    let c = s[i]
+    if not (is_letter(c) or is_digit(c) or c == "_") { return false }
+    i = i + 1
+  }
+  return true
+}
+
+// Strip comment (from '#') and trim
+fn strip_line(line: Str) -> Str {
+  let i = 0
+  let out = ""
+  while i < len(line) {
+    let c = line[i]
+    if c == "#" { return trim(out) }
+    out = out + c
+    i = i + 1
+  }
+  return trim(out)
+}
+
+// Split on whitespace (runs)
+fn split_ws(s: Str) -> List[Str] {
+  return words(s)
+}
+
+// Parse a single instruction line into Opt[Instr]
+fn parse_instr(line: Str) -> Opt[Instr] {
+  let parts = split_ws(line)
+  if len(parts) == 0 { return None }
+  let op = parts[0]
+  let n = len(parts)
+  if op == "push" {
+    if n != 2 { return None }
+    let v = parse_int_full(parts[1])
+    match v {
+      Some(x) => return Some(Push(x))
+      None => return None
+    }
+  }
+  if op == "add" { if n != 1 { return None } return Some(Add) }
+  if op == "sub" { if n != 1 { return None } return Some(Sub) }
+  if op == "mul" { if n != 1 { return None } return Some(Mul) }
+  if op == "div" { if n != 1 { return None } return Some(Div) }
+  if op == "mod" { if n != 1 { return None } return Some(Mod) }
+  if op == "lt" { if n != 1 { return None } return Some(Lt) }
+  if op == "eq" { if n != 1 { return None } return Some(Eq) }
+  if op == "dup" { if n != 1 { return None } return Some(Dup) }
+  if op == "swap" { if n != 1 { return None } return Some(Swap) }
+  if op == "over" { if n != 1 { return None } return Some(Over) }
+  if op == "drop" { if n != 1 { return None } return Some(Drop) }
+  if op == "print" { if n != 1 { return None } return Some(Print) }
+  if op == "jmp" { if n != 2 { return None } return Some(Jmp(parts[1])) }
+  if op == "jz" { if n != 2 { return None } return Some(Jz(parts[1])) }
+  if op == "call" { if n != 2 { return None } return Some(Call(parts[1])) }
+  if op == "ret" { if n != 1 { return None } return Some(Ret) }
+  if op == "halt" { if n != 1 { return None } return Some(Halt) }
+  return None
+}
+
+// A line that is a label definition: "name:" where name is valid
+fn is_label_def(line: Str) -> Opt[Str] {
+  if len(line) == 0 { return None }
+  if line[len(line) - 1] != ":" { return None }
+  let name = slice(line, 0, len(line) - 1)
+  if is_label_name(name) { return Some(name) }
+  return None
+}
+
+type ParseResult = POk(Program) | PErr(Str)
+
+fn parse_program(src: Str) -> ParseResult {
+  let lines = split(src, "\n")
+  let instrs: List[Instr] = []
+  let labels: Map[Str, Int] = {}
+  let dup_label = false
+  let bad_instr = false
+  let unknown_label = false
+  let i = 0
+  while i < len(lines) {
+    let raw = lines[i]
+    let line = strip_line(raw)
+    if len(line) == 0 {
+      i = i + 1
+      continue
+    }
+    match is_label_def(line) {
+      Some(name) => {
+        if has(labels, name) {
+          dup_label = true
+        } else {
+          labels[name] = len(instrs)
+        }
+      }
+      None => {
+        match parse_instr(line) {
+          Some(ins) => push(instrs, ins)
+          None => bad_instr = true
+        }
+      }
+    }
+    i = i + 1
+  }
+  if dup_label { return PErr("ERR duplicate label") }
+  if bad_instr { return PErr("ERR bad instruction") }
+  let j = 0
+  while j < len(instrs) {
+    let ins = instrs[j]
+    match ins {
+      Jmp(l) => { if not has(labels, l) { unknown_label = true } }
+      Jz(l) => { if not has(labels, l) { unknown_label = true } }
+      Call(l) => { if not has(labels, l) { unknown_label = true } }
+      _ => {}
+    }
+    j = j + 1
+  }
+  if unknown_label { return PErr("ERR unknown label") }
+  return POk({instrs: instrs, labels: labels})
+}
+
+type RunResult = ROk | RErr(Str)
+
+fn run_program(p: Program) io -> RunResult {
+  let stack: List[Int] = []
+  let callstack: List[Int] = []
+  let pc = 0
+  let steps = 0
+  let n = len(p.instrs)
+  loop {
+    if steps >= 100000 {
+      return RErr("ERR step limit")
+    }
+    if pc < 0 or pc >= n {
+      return ROk
+    }
+    steps = steps + 1
+    let ins = p.instrs[pc]
+    match ins {
+      Push(v) => { push(stack, v); pc = pc + 1 }
+      Add => {
+        if len(stack) < 2 { return RErr("ERR stack underflow") }
+        let b = pop(stack)
+        let a = pop(stack)
+        push(stack, a + b)
+        pc = pc + 1
+      }
+      Sub => {
+        if len(stack) < 2 { return RErr("ERR stack underflow") }
+        let b = pop(stack)
+        let a = pop(stack)
+        push(stack, a - b)
+        pc = pc + 1
+      }
+      Mul => {
+        if len(stack) < 2 { return RErr("ERR stack underflow") }
+        let b = pop(stack)
+        let a = pop(stack)
+        push(stack, a * b)
+        pc = pc + 1
+      }
+      Div => {
+        if len(stack) < 2 { return RErr("ERR stack underflow") }
+        let b = pop(stack)
+        let a = pop(stack)
+        if b == 0 { return RErr("ERR division by zero") }
+        push(stack, quot(a, b))
+        pc = pc + 1
+      }
+      Mod => {
+        if len(stack) < 2 { return RErr("ERR stack underflow") }
+        let b = pop(stack)
+        let a = pop(stack)
+        if b == 0 { return RErr("ERR division by zero") }
+        push(stack, rem(a, b))
+        pc = pc + 1
+      }
+      Lt => {
+        if len(stack) < 2 { return RErr("ERR stack underflow") }
+        let b = pop(stack)
+        let a = pop(stack)
+        push(stack, if a < b { 1 } else { 0 })
+        pc = pc + 1
+      }
+      Eq => {
+        if len(stack) < 2 { return RErr("ERR stack underflow") }
+        let b = pop(stack)
+        let a = pop(stack)
+        push(stack, if a == b { 1 } else { 0 })
+        pc = pc + 1
+      }
+      Dup => {
+        if len(stack) < 1 { return RErr("ERR stack underflow") }
+        let a = stack[len(stack) - 1]
+        push(stack, a)
+        pc = pc + 1
+      }
+      Swap => {
+        if len(stack) < 2 { return RErr("ERR stack underflow") }
+        let b = pop(stack)
+        let a = pop(stack)
+        push(stack, b)
+        push(stack, a)
+        pc = pc + 1
+      }
+      Over => {
+        if len(stack) < 2 { return RErr("ERR stack underflow") }
+        let a = stack[len(stack) - 2]
+        push(stack, a)
+        pc = pc + 1
+      }
+      Drop => {
+        if len(stack) < 1 { return RErr("ERR stack underflow") }
+        let _ = pop(stack)
+        pc = pc + 1
+      }
+      Print => {
+        if len(stack) < 1 { return RErr("ERR stack underflow") }
+        let a = pop(stack)
+        print(a)
+        pc = pc + 1
+      }
+      Jmp(l) => {
+        let target = get_or(p.labels, l, 0)
+        pc = target
+      }
+      Jz(l) => {
+        if len(stack) < 1 { return RErr("ERR stack underflow") }
+        let a = pop(stack)
+        if a == 0 {
+          let target = get_or(p.labels, l, 0)
+          pc = target
+        } else {
+          pc = pc + 1
+        }
+      }
+      Call(l) => {
+        if len(callstack) >= 1000 { return RErr("ERR call depth") }
+        push(callstack, pc + 1)
+        let target = get_or(p.labels, l, 0)
+        pc = target
+      }
+      Ret => {
+        if len(callstack) == 0 { return RErr("ERR return without call") }
+        let target = pop(callstack)
+        pc = target
+      }
+      Halt => { return ROk }
+    }
+  }
+}
+
+fn main() io {
+  let src = read_all()
+  match parse_program(src) {
+    PErr(msg) => { print(msg) }
+    POk(p) => {
+      match run_program(p) {
+        ROk => {}
+        RErr(msg) => { print(msg) }
+      }
+    }
+  }
+}
+
+// ----- Examples -----
+
+example parse_int_full("42") == Some(42)
+example parse_int_full("-7") == Some(-7)
+example parse_int_full("") == None
+example parse_int_full("-") == None
+example parse_int_full("abc") == None
+
+example strip_line("  push 2  # comment") == "push 2"
+example strip_line("# only comment") == ""
+example strip_line("   ") == ""
+
+example is_label_name("skip") == true
+example is_label_name("_x1") == true
+example is_label_name("1abc") == false
+example is_label_name("") == false
+
+law div_mod_identity(a: Int, b: Int) requires b != 0
+  => quot(a, b) * b + rem(a, b) == a
+
+example quot(7, 2) == 3
+example quot(-7, 2) == -3
+example quot(7, -2) == -3
+example rem(-7, 2) == -1
+example rem(7, -2) == 1

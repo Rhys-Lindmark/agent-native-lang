@@ -1,0 +1,294 @@
+// Semantic Version Sorting
+
+type Version = {
+  major: Int,
+  minor: Int,
+  patch: Int,
+  prerelease: List[Str],
+  has_pre: Bool,
+  build: Str,
+  raw: Str
+}
+
+fn default_version() -> Version {
+  return {major: 0, minor: 0, patch: 0, prerelease: [], has_pre: false, build: "", raw: ""}
+}
+
+// ---- Parsing helpers ----
+
+fn is_digit_char(c: Str) -> Bool {
+  return c == "0" or c == "1" or c == "2" or c == "3" or c == "4"
+      or c == "5" or c == "6" or c == "7" or c == "8" or c == "9"
+}
+
+fn is_alnum_dash(c: Str) -> Bool {
+  return is_digit_char(c)
+      or (c >= "a" and c <= "z")
+      or (c >= "A" and c <= "Z")
+      or c == "-"
+}
+
+fn all_digits(s: Str) -> Bool {
+  return all(chars(s), fn(c) => is_digit_char(c))
+}
+
+fn all_alnum_dash(s: Str) -> Bool {
+  return all(chars(s), fn(c) => is_alnum_dash(c))
+}
+
+fn valid_numeric_part(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  if not all_digits(s) { return false }
+  if len(s) > 1 and chars(s)[0] == "0" { return false }
+  return true
+}
+
+fn valid_pre_identifier(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  if not all_alnum_dash(s) { return false }
+  if all_digits(s) and len(s) > 1 and chars(s)[0] == "0" { return false }
+  return true
+}
+
+fn valid_build_identifier(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  return all_alnum_dash(s)
+}
+
+fn find_char(s: Str, ch: Str) -> Int {
+  return find(s, ch)
+}
+
+type CoreParse = {ok: Bool, major: Int, minor: Int, patch: Int, rest: Int}
+
+fn parse_core(s: Str) -> CoreParse {
+  let i1 = find_char(s, ".")
+  if i1 < 0 { return {ok: false, major: 0, minor: 0, patch: 0, rest: 0} }
+  let major_s = slice(s, 0, i1)
+  if not valid_numeric_part(major_s) { return {ok: false, major: 0, minor: 0, patch: 0, rest: 0} }
+  let rest1 = slice(s, i1 + 1, len(s))
+  let j = find_char(rest1, ".")
+  if j < 0 { return {ok: false, major: 0, minor: 0, patch: 0, rest: 0} }
+  let minor_s = slice(rest1, 0, j)
+  if not valid_numeric_part(minor_s) { return {ok: false, major: 0, minor: 0, patch: 0, rest: 0} }
+  let rest2 = slice(rest1, j + 1, len(rest1))
+  let k1 = find_char(rest2, "-")
+  let k2 = find_char(rest2, "+")
+  let k = len(rest2)
+  if k1 >= 0 and k1 < k { k = k1 }
+  if k2 >= 0 and k2 < k { k = k2 }
+  let patch_s = slice(rest2, 0, k)
+  if not valid_numeric_part(patch_s) { return {ok: false, major: 0, minor: 0, patch: 0, rest: 0} }
+  let rest_idx = i1 + 1 + j + 1 + k
+  let major_n = match parse_int(major_s) { Some(n) => n, None => 0 }
+  let minor_n = match parse_int(minor_s) { Some(n) => n, None => 0 }
+  let patch_n = match parse_int(patch_s) { Some(n) => n, None => 0 }
+  return {ok: true, major: major_n, minor: minor_n, patch: patch_n, rest: rest_idx}
+}
+
+fn parse_version(line: Str) -> Opt[Version] {
+  let core = parse_core(line)
+  if not core.ok { return None }
+  let rest = slice(line, core.rest, len(line))
+  let pre: List[Str] = []
+  let has_pre = false
+  let build = ""
+  if len(rest) > 0 and chars(rest)[0] == "-" {
+    has_pre = true
+    let after_dash = slice(rest, 1, len(rest))
+    let plus_idx = find_char(after_dash, "+")
+    let pre_str = if plus_idx >= 0 { slice(after_dash, 0, plus_idx) } else { after_dash }
+    if plus_idx >= 0 {
+      build = slice(after_dash, plus_idx + 1, len(after_dash))
+    }
+    if len(pre_str) == 0 { return None }
+    let parts = split(pre_str, ".")
+    for p in parts {
+      if not valid_pre_identifier(p) { return None }
+    }
+    pre = parts
+  } else if len(rest) > 0 and chars(rest)[0] == "+" {
+    build = slice(rest, 1, len(rest))
+  } else if len(rest) > 0 {
+    return None
+  }
+  if len(build) > 0 {
+    let bparts = split(build, ".")
+    for p in bparts {
+      if not valid_build_identifier(p) { return None }
+    }
+  }
+  return Some({major: core.major, minor: core.minor, patch: core.patch,
+               prerelease: pre, has_pre: has_pre, build: build, raw: line})
+}
+
+// ---- Comparison ----
+
+fn is_numeric_ident(s: Str) -> Bool {
+  return all_digits(s)
+}
+
+fn cmp_ident(a: Str, b: Str) -> Int {
+  let an = is_numeric_ident(a)
+  let bn = is_numeric_ident(b)
+  if an and bn {
+    if len(a) < len(b) { return -1 }
+    if len(a) > len(b) { return 1 }
+    if a < b { return -1 }
+    if a > b { return 1 }
+    return 0
+  }
+  if an and not bn { return -1 }
+  if not an and bn { return 1 }
+  if a < b { return -1 }
+  if a > b { return 1 }
+  return 0
+}
+
+fn cmp_pre(a: List[Str], b: List[Str]) -> Int {
+  let n = min(len(a), len(b))
+  let i = 0
+  while i < n {
+    let c = cmp_ident(a[i], b[i])
+    if c != 0 { return c }
+    i = i + 1
+  }
+  if len(a) < len(b) { return -1 }
+  if len(a) > len(b) { return 1 }
+  return 0
+}
+
+fn cmp_version(a: Version, b: Version) -> Int {
+  if a.major < b.major { return -1 }
+  if a.major > b.major { return 1 }
+  if a.minor < b.minor { return -1 }
+  if a.minor > b.minor { return 1 }
+  if a.patch < b.patch { return -1 }
+  if a.patch > b.patch { return 1 }
+  if a.has_pre and not b.has_pre { return -1 }
+  if not a.has_pre and b.has_pre { return 1 }
+  if not a.has_pre and not b.has_pre { return 0 }
+  return cmp_pre(a.prerelease, b.prerelease)
+}
+
+// ---- Stable insertion sort ----
+
+fn stable_sort_versions(xs: List[Version]) -> List[Version] {
+  let out: List[Version] = []
+  for x in xs {
+    let pos = len(out)
+    let i = len(out) - 1
+    while i >= 0 {
+      if cmp_version(out[i], x) > 0 {
+        pos = i
+        i = i - 1
+      } else {
+        break
+      }
+    }
+    insert(out, pos, x)
+  }
+  return out
+}
+
+// ---- Main ----
+
+fn main() io {
+  let lines = read_lines()
+  let valid: List[Version] = []
+  let invalid_count = 0
+  for line in lines {
+    if len(line) == 0 { continue }
+    match parse_version(line) {
+      Some(v) => push(valid, v),
+      None => invalid_count = invalid_count + 1
+    }
+  }
+  let sorted = stable_sort_versions(valid)
+  for v in sorted {
+    print(v.raw)
+  }
+  print("invalid " + str(invalid_count))
+}
+
+// ---- Examples ----
+
+example is_some(parse_version("1.0.0")) == true
+example is_some(parse_version("1.0.0-alpha")) == true
+example is_some(parse_version("1.0.0-alpha.1")) == true
+example is_some(parse_version("1.0.0-0")) == true
+example is_some(parse_version("1.0.0-0.0")) == true
+example is_some(parse_version("1.0.0+build")) == true
+example is_some(parse_version("1.0.0+build.5")) == true
+example is_some(parse_version("1.0.0-alpha+build.5")) == true
+
+example is_some(parse_version("01.0.0")) == false
+example is_some(parse_version("1.01.0")) == false
+example is_some(parse_version("1.0.01")) == false
+example is_some(parse_version("1.0.0-01")) == false
+example is_some(parse_version("1.0.0-0.01")) == false
+
+example is_some(parse_version("1.0.0+01")) == true
+example is_some(parse_version("1.0.0+00.01")) == true
+
+example is_some(parse_version("")) == false
+example is_some(parse_version("1")) == false
+example is_some(parse_version("1.0")) == false
+example is_some(parse_version("1.0.0-")) == false
+example is_some(parse_version("1.0.0+")) == false
+example is_some(parse_version("1.0.0-+")) == false
+example is_some(parse_version("1.0.0.")) == false
+example is_some(parse_version("1.0.0-alpha.")) == false
+example is_some(parse_version("1.0.0+build.")) == false
+
+example is_some(parse_version("1.0.0-alpha_1")) == false
+example is_some(parse_version("1.0.0+build_1")) == false
+example is_some(parse_version(" 1.0.0")) == false
+example is_some(parse_version("1.0.0 ")) == false
+example is_some(parse_version("1.0.0-alpha beta")) == false
+
+example cmp_version(unwrap_or(parse_version("1.0.0"), default_version()),
+                    unwrap_or(parse_version("1.0.0-alpha"), default_version())) == 1
+example cmp_version(unwrap_or(parse_version("1.0.0-alpha"), default_version()),
+                    unwrap_or(parse_version("1.0.0-alpha.1"), default_version())) == -1
+example cmp_version(unwrap_or(parse_version("1.0.0-beta.2"), default_version()),
+                    unwrap_or(parse_version("1.0.0-beta.11"), default_version())) == -1
+example cmp_version(unwrap_or(parse_version("1.0.0-alpha"), default_version()),
+                    unwrap_or(parse_version("1.0.0-alpha.0"), default_version())) == -1
+example cmp_version(unwrap_or(parse_version("1.0.0-1"), default_version()),
+                    unwrap_or(parse_version("1.0.0-alpha"), default_version())) == -1
+example cmp_version(unwrap_or(parse_version("1.0.0+build.5"), default_version()),
+                    unwrap_or(parse_version("1.0.0+build.1"), default_version())) == 0
+
+// ---- Laws ----
+
+law parse_roundtrip(s: Str) requires is_some(parse_version(s))
+  => unwrap_or(parse_version(s), default_version()).raw == s
+
+law cmp_refl(s: Str) requires is_some(parse_version(s))
+  => cmp_version(unwrap_or(parse_version(s), default_version()),
+                 unwrap_or(parse_version(s), default_version())) == 0
+
+law cmp_antisym(a: Str, b: Str) requires is_some(parse_version(a)) and is_some(parse_version(b))
+  => cmp_version(unwrap_or(parse_version(a), default_version()),
+                 unwrap_or(parse_version(b), default_version()))
+   == 0 - cmp_version(unwrap_or(parse_version(b), default_version()),
+                      unwrap_or(parse_version(a), default_version()))
+
+law sort_stable(a: Str, b: Str) requires is_some(parse_version(a)) and is_some(parse_version(b))
+  => {
+    let va = unwrap_or(parse_version(a), default_version())
+    let vb = unwrap_or(parse_version(b), default_version())
+    if cmp_version(va, vb) == 0 {
+      let sorted = stable_sort_versions([va, vb])
+      sorted[0].raw == a and sorted[1].raw == b
+    } else { true }
+  }
+
+law sort_sorted(a: Str, b: Str) requires is_some(parse_version(a)) and is_some(parse_version(b))
+  => {
+    let va = unwrap_or(parse_version(a), default_version())
+    let vb = unwrap_or(parse_version(b), default_version())
+    let sorted = stable_sort_versions([va, vb])
+    cmp_version(sorted[0], sorted[1]) <= 0
+  }

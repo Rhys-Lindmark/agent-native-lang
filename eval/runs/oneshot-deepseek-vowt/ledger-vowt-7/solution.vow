@@ -1,0 +1,290 @@
+type Cmd = Open(Str) | Deposit(Str, Int) | Withdraw(Str, Int)
+         | Transfer(Str, Str, Int) | Balance(Str) | Bad
+
+fn parse_cmd(line: Str) -> Cmd
+  requires len(line) > 0
+{
+  let parts = words(line)
+  if len(parts) == 0 { return Bad }
+  let name = parts[0]
+  if name == "OPEN" {
+    if len(parts) == 2 { return Open(parts[1]) }
+    return Bad
+  }
+  if name == "DEPOSIT" {
+    if len(parts) == 3 {
+      match parse_int(parts[2]) {
+        Some(n) => return Deposit(parts[1], n),
+        None => return Bad
+      }
+    }
+    return Bad
+  }
+  if name == "WITHDRAW" {
+    if len(parts) == 3 {
+      match parse_int(parts[2]) {
+        Some(n) => return Withdraw(parts[1], n),
+        None => return Bad
+      }
+    }
+    return Bad
+  }
+  if name == "TRANSFER" {
+    if len(parts) == 4 {
+      match parse_int(parts[3]) {
+        Some(n) => return Transfer(parts[1], parts[2], n),
+        None => return Bad
+      }
+    }
+    return Bad
+  }
+  if name == "BALANCE" {
+    if len(parts) == 2 { return Balance(parts[1]) }
+    return Bad
+  }
+  return Bad
+}
+
+fn apply(var ledger: Map[Str, Int], cmd: Cmd) -> (Str, Bool) {
+  match cmd {
+    Open(name) => {
+      if has(ledger, name) { return ("ERR exists", false) }
+      ledger[name] = 0
+      return ("OK", true)
+    },
+    Deposit(name, amt) => {
+      if not has(ledger, name) { return ("ERR unknown", false) }
+      if amt <= 0 { return ("ERR amount", false) }
+      ledger[name] = ledger[name] + amt
+      return ("OK", true)
+    },
+    Withdraw(name, amt) => {
+      if not has(ledger, name) { return ("ERR unknown", false) }
+      if amt <= 0 { return ("ERR amount", false) }
+      if amt > ledger[name] { return ("ERR insufficient", false) }
+      ledger[name] = ledger[name] - amt
+      return ("OK", true)
+    },
+    Transfer(from, to, amt) => {
+      if not has(ledger, from) { return ("ERR unknown", false) }
+      if not has(ledger, to) { return ("ERR unknown", false) }
+      if from == to { return ("ERR self", false) }
+      if amt <= 0 { return ("ERR amount", false) }
+      if amt > ledger[from] { return ("ERR insufficient", false) }
+      ledger[from] = ledger[from] - amt
+      ledger[to] = ledger[to] + amt
+      return ("OK", true)
+    },
+    Balance(name) => {
+      if not has(ledger, name) { return ("ERR unknown", false) }
+      return (str(ledger[name]), false)
+    },
+    Bad => return ("ERR unknown", false)
+  }
+}
+
+fn total(ledger: Map[Str, Int]) -> Int {
+  return fold(values(ledger), 0, fn(acc, v) => acc + v)
+}
+
+fn main() io {
+  let lines = read_lines()
+  let ledger: Map[Str, Int] = {}
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 { continue }
+    let cmd = parse_cmd(t)
+    let (out, _changed) = apply(ledger, cmd)
+    print(out)
+  }
+  print("TOTAL " + str(total(ledger)))
+}
+
+// ---------------- examples ----------------
+
+example parse_cmd("OPEN a") == Open("a")
+example parse_cmd("DEPOSIT a 100") == Deposit("a", 100)
+example parse_cmd("WITHDRAW b 5") == Withdraw("b", 5)
+example parse_cmd("TRANSFER a b 30") == Transfer("a", "b", 30)
+example parse_cmd("BALANCE b") == Balance("b")
+example parse_cmd("BOGUS x") == Bad
+example parse_cmd("DEPOSIT a xyz") == Bad
+example parse_cmd("DEPOSIT a") == Bad
+
+example {
+  let l: Map[Str, Int] = {}
+  let (o, _) = apply(l, Open("a"))
+  o == "OK" and get_or(l, "a", -1) == 0
+}
+
+example {
+  let l: Map[Str, Int] = {}
+  let _ = apply(l, Open("a"))
+  let (o, c) = apply(l, Open("a"))
+  o == "ERR exists" and not c and get_or(l, "a", -1) == 0
+}
+
+example {
+  let l: Map[Str, Int] = {}
+  let (o, c) = apply(l, Deposit("a", 10))
+  o == "ERR unknown" and not c
+}
+
+example {
+  let l: Map[Str, Int] = {}
+  let _ = apply(l, Open("a"))
+  let (o1, _) = apply(l, Deposit("a", 0))
+  let (o2, _) = apply(l, Deposit("a", -5))
+  o1 == "ERR amount" and o2 == "ERR amount" and get_or(l, "a", -1) == 0
+}
+
+example {
+  let l: Map[Str, Int] = {}
+  let _ = apply(l, Open("a"))
+  let (o, _) = apply(l, Deposit("a", 100))
+  o == "OK" and get_or(l, "a", -1) == 100
+}
+
+example {
+  let l: Map[Str, Int] = {}
+  let _ = apply(l, Open("a"))
+  let _ = apply(l, Deposit("a", 10))
+  let (o, c) = apply(l, Withdraw("a", 11))
+  o == "ERR insufficient" and not c and get_or(l, "a", -1) == 10
+}
+
+example {
+  let l: Map[Str, Int] = {}
+  let _ = apply(l, Open("a"))
+  let _ = apply(l, Deposit("a", 10))
+  let (o, _) = apply(l, Withdraw("a", 10))
+  o == "OK" and get_or(l, "a", -1) == 0
+}
+
+example {
+  let l: Map[Str, Int] = {}
+  let _ = apply(l, Open("a"))
+  let _ = apply(l, Deposit("a", 10))
+  let (o, c) = apply(l, Transfer("a", "a", 5))
+  o == "ERR self" and not c and get_or(l, "a", -1) == 10
+}
+
+example {
+  let l: Map[Str, Int] = {}
+  let _ = apply(l, Open("b"))
+  let (o, c) = apply(l, Transfer("a", "b", 5))
+  o == "ERR unknown" and not c
+}
+
+example {
+  let l: Map[Str, Int] = {}
+  let _ = apply(l, Open("a"))
+  let _ = apply(l, Deposit("a", 10))
+  let (o, c) = apply(l, Transfer("a", "z", 5))
+  o == "ERR unknown" and not c and get_or(l, "a", -1) == 10
+}
+
+example {
+  let l: Map[Str, Int] = {}
+  let _ = apply(l, Open("a"))
+  let _ = apply(l, Open("b"))
+  let _ = apply(l, Deposit("a", 10))
+  let (o, c) = apply(l, Transfer("a", "b", 11))
+  o == "ERR insufficient" and not c and get_or(l, "a", -1) == 10 and get_or(l, "b", -1) == 0
+}
+
+example {
+  let l: Map[Str, Int] = {}
+  let _ = apply(l, Open("a"))
+  let _ = apply(l, Open("b"))
+  let _ = apply(l, Deposit("a", 100))
+  let (o, _) = apply(l, Transfer("a", "b", 30))
+  o == "OK" and get_or(l, "a", -1) == 70 and get_or(l, "b", -1) == 30
+}
+
+example {
+  let l: Map[Str, Int] = {}
+  let (o, _) = apply(l, Balance("a"))
+  o == "ERR unknown"
+}
+
+example {
+  let l: Map[Str, Int] = {}
+  let _ = apply(l, Open("a"))
+  let _ = apply(l, Deposit("a", 42))
+  let (o, _) = apply(l, Balance("a"))
+  o == "42"
+}
+
+example {
+  let l: Map[Str, Int] = {}
+  let _ = apply(l, Open("a"))
+  let _ = apply(l, Open("b"))
+  let _ = apply(l, Deposit("a", 100))
+  let _ = apply(l, Transfer("a", "b", 30))
+  total(l) == 100
+}
+
+// ---------------- laws ----------------
+
+// A failed command (changed == false) must not modify the ledger.
+// Note: BALANCE succeeds without changing state, so we only check
+// the "did not change" property, not the output format.
+law failed_commands_do_not_change(cmd: Cmd, ledger: Map[Str, Int])
+  => {
+    let before = ledger
+    let copy = ledger
+    let (out, changed) = apply(copy, cmd)
+    if not changed { copy == before } else { true }
+  }
+
+// A failed command preserves total.
+law failed_preserves_total(cmd: Cmd, ledger: Map[Str, Int])
+  => {
+    let copy = ledger
+    let before = total(ledger)
+    let (out, changed) = apply(copy, cmd)
+    if not changed { total(copy) == before } else { true }
+  }
+
+// Balances never negative after any command.
+law balances_nonneg(cmd: Cmd, ledger: Map[Str, Int])
+  requires all(values(ledger), fn(v) => v >= 0)
+  => {
+    let copy = ledger
+    let _ = apply(copy, cmd)
+    all(values(copy), fn(v) => v >= 0)
+  }
+
+// Successful DEPOSIT increases balance by amt.
+law deposit_adds(ledger: Map[Str, Int], name: Str, amt: Int)
+  requires has(ledger, name) and amt > 0
+  => {
+    let copy = ledger
+    let before = copy[name]
+    let (out, changed) = apply(copy, Deposit(name, amt))
+    out == "OK" and changed and copy[name] == before + amt
+  }
+
+// Successful WITHDRAW decreases balance by amt.
+law withdraw_subtracts(ledger: Map[Str, Int], name: Str, amt: Int)
+  requires has(ledger, name) and amt > 0 and amt <= ledger[name]
+  => {
+    let copy = ledger
+    let before = copy[name]
+    let (out, changed) = apply(copy, Withdraw(name, amt))
+    out == "OK" and changed and copy[name] == before - amt
+  }
+
+// Successful TRANSFER conserves total. Use a two-key ledger built inside
+// the law body so the generator only needs to satisfy weaker constraints.
+law transfer_conserves_total(from: Str, to: Str, amt: Int, bal: Int)
+  requires from != to and amt > 0 and amt <= bal and bal >= 0
+  => {
+    let copy: Map[Str, Int] = {}
+    copy[from] = bal
+    copy[to] = 0
+    let before = total(copy)
+    let (out, changed) = apply(copy, Transfer(from, to, amt))
+    out == "OK" and changed and total(copy) == before
+  }

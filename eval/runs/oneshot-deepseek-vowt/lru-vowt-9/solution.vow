@@ -1,0 +1,100 @@
+type Cache = {cap: Int, order: List[Str], vals: Map[Str, Str]}
+
+fn new_cache(cap: Int) -> Cache {
+  return {cap: cap, order: [], vals: {}}
+}
+
+fn touch(var c: Cache, k: Str) {
+  let kept: List[Str] = []
+  for x in c.order {
+    if x != k { push(kept, x) }
+  }
+  push(kept, k)
+  c.order = kept
+}
+
+fn cache_get(var c: Cache, k: Str) -> Str {
+  if has(c.vals, k) {
+    touch(c, k)
+    return c.vals[k]
+  }
+  return "-1"
+}
+
+fn cache_put(var c: Cache, k: Str, v: Str) {
+  if c.cap == 0 { return }
+  c.vals[k] = v
+  touch(c, k)
+  while len(c.order) > c.cap {
+    let old = c.order[0]
+    let rest: List[Str] = []
+    for i in range(1, len(c.order)) { push(rest, c.order[i]) }
+    c.order = rest
+    delete(c.vals, old)
+  }
+}
+
+fn run(lines: List[Str]) -> List[Str] {
+  let out: List[Str] = []
+  if len(lines) == 0 { return out }
+  let cap = unwrap_or(parse_int(lines[0]), 0)
+  let c = new_cache(cap)
+  for i in range(1, len(lines)) {
+    let parts = words(lines[i])
+    if len(parts) == 0 { continue }
+    if parts[0] == "GET" {
+      push(out, cache_get(c, parts[1]))
+    } else if parts[0] == "PUT" {
+      cache_put(c, parts[1], parts[2])
+    }
+  }
+  return out
+}
+
+example run(["2", "PUT a 1", "PUT b 2", "GET a", "PUT c 3", "GET b", "GET c"]) == ["1", "-1", "3"]
+example run(["0", "PUT a 1", "GET a"]) == ["-1"]
+example run(["1", "PUT a 1", "PUT b 2", "GET a", "GET b"]) == ["-1", "2"]
+example run(["2", "PUT a 1", "PUT a 2", "GET a"]) == ["2"]
+example run(["2", "PUT a 1", "PUT b 2", "GET a", "GET b", "PUT c 3", "GET a", "GET b", "GET c"]) == ["1", "2", "-1", "2", "3"]
+example run(["3", "GET x"]) == ["-1"]
+example run(["2", "PUT a 1", "GET a", "GET a"]) == ["1", "1"]
+example run(["1", "PUT a 1", "PUT b 2", "PUT c 3", "GET c"]) == ["3"]
+
+fn put_then_get(c0: Int, k: Str, v: Str) -> Str {
+  let c = new_cache(c0)
+  cache_put(c, k, v)
+  return cache_get(c, k)
+}
+
+fn get_len(c0: Int, k: Str) -> Int {
+  let c = new_cache(c0)
+  cache_get(c, k)
+  return len(c.order)
+}
+
+fn put_len(c0: Int, k: Str, v: Str) -> Int {
+  let c = new_cache(c0)
+  cache_put(c, k, v)
+  return len(c.order)
+}
+
+fn put_vals_len(c0: Int, k: Str, v: Str) -> Int {
+  let c = new_cache(c0)
+  cache_put(c, k, v)
+  return len(keys(c.vals))
+}
+
+law get_miss_is_minus_one(k: Str) => cache_get(new_cache(5), k) == "-1"
+law put_then_get_law(k: Str, v: Str) => put_then_get(5, k, v) == v
+law cap_zero_get(k: Str, v: Str) => put_then_get(0, k, v) == "-1"
+law get_preserves_len(c0: Int, k: Str) requires c0 >= 0 => get_len(c0, k) <= c0
+law put_bounds_size(c0: Int, k: Str, v: Str) requires c0 >= 0 => put_len(c0, k, v) <= c0
+law order_len_matches_vals(c0: Int, k: Str, v: Str) requires c0 >= 0 => put_len(c0, k, v) == put_vals_len(c0, k, v)
+law run_empty() => run([]) == []
+law run_cap_only(c: Int) requires c >= 0 => run([str(c)]) == []
+
+fn main() io {
+  let lines = read_lines()
+  let out = run(lines)
+  for s in out { print(s) }
+}

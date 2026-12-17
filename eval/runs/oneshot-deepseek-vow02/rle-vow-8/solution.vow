@@ -1,0 +1,102 @@
+fn encode(s: Str) -> Str
+  ensures len(result) >= 0
+{
+  if len(s) == 0 { return "" }
+  let out = ""
+  let i = 0
+  let n = len(s)
+  while i < n {
+    let c = slice(s, i, i + 1)
+    let j = i + 1
+    while j < n and slice(s, j, j + 1) == c {
+      j = j + 1
+    }
+    out = out + str(j - i) + c
+    i = j
+  }
+  return out
+}
+
+fn is_letter(c: Str) -> Bool {
+  return is_letter2(c)
+}
+
+fn is_letter2(c: Str) -> Bool {
+  let o = ord(c)
+  return (o >= ord("A") and o <= ord("Z")) or (o >= ord("a") and o <= ord("z"))
+}
+
+fn is_digit(c: Str) -> Bool {
+  let o = ord(c)
+  return o >= ord("0") and o <= ord("9")
+}
+
+fn decode(s: Str) -> Opt[Str] {
+  let n = len(s)
+  let i = 0
+  let out = ""
+  while i < n {
+    // parse count: at least one digit, no leading zero unless single "0"? but count >= 1 so no leading zero
+    if not is_digit(slice(s, i, i + 1)) { return None }
+    let start = i
+    // first digit
+    if slice(s, i, i + 1) == "0" { return None }
+    while i < n and is_digit(slice(s, i, i + 1)) {
+      i = i + 1
+    }
+    let count_str = slice(s, start, i)
+    let count_opt = parse_int(count_str)
+    match count_opt {
+      None => { return None }
+      Some(cnt) => {
+        if cnt < 1 { return None }
+        if i >= n { return None }
+        let c = slice(s, i, i + 1)
+        if not is_letter2(c) { return None }
+        i = i + 1
+        out = out + repeat(c, cnt)
+      }
+    }
+  }
+  return Some(out)
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    if len(line) == 0 { continue }
+    // line must be "X rest" where X is E or D and next char is space
+    if len(line) < 2 { 
+      // could be "E" alone? spec says command letter, one space, then rest. So needs at least "X "
+      // treat as invalid? Only E/D commands here; skip? We'll just handle gracefully
+      continue 
+    }
+    let cmd = slice(line, 0, 1)
+    let sep = slice(line, 1, 2)
+    if sep != " " { continue }
+    let rest = slice(line, 2, len(line))
+    if cmd == "E" {
+      print(encode(rest))
+    } else if cmd == "D" {
+      match decode(rest) {
+        None => { print("ERR") }
+        Some(decoded) => { print(decoded) }
+      }
+    }
+  }
+}
+
+// examples
+example encode("") == ""
+example encode("aaab") == "3a1b"
+example encode("zzzzzzzzzzzz") == "12z"
+example encode("a") == "1a"
+example decode("3a1b") == Some("aaab")
+example decode("0a") == None
+example decode("2a2a") == Some("aaaa")
+example decode("") == Some("")
+example decode("12z") == Some("zzzzzzzzzzzz")
+example decode("01a") == None
+example decode("1") == None
+example decode("a") == None
+example decode("1A") == Some("A")

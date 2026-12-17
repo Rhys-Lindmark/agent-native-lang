@@ -1,0 +1,56 @@
+// Rules of the task, one per example.
+example sum_of([]) == 0
+example sum_of(["3", "-10", "4"]) == -3
+example sum_of(["1000000000000000000", "1000000000000000000"]) == 2000000000000000000
+example sum_of(["", "5", "", "-7", ""]) == -2
+example max_prefix([]) == 0
+example max_prefix([3, -10, 4]) == 3
+example max_prefix([-5, -6]) == 0
+example max_prefix([1, -2, 3, -1]) == 3
+example max_prefix([-1000000000000000000, 1000000000000000000]) == 0
+
+fn parse_ints(lines: List[Str]) -> List[Int] {
+  let out: List[Int] = []
+  for line in lines {
+    let t = trim(line)
+    if len(t) > 0 {
+      match parse_int(t) {
+        Some(n) => push(out, n)
+        None => fail("not an integer: " + t)
+      }
+    }
+  }
+  return out
+}
+
+fn sum_of(lines: List[Str]) -> Int {
+  return sum(parse_ints(lines))
+}
+
+fn max_prefix(xs: List[Int]) -> Int {
+  let best = 0
+  let cur = 0
+  for x in xs {
+    cur = cur + x
+    if cur > best { best = cur }
+  }
+  return best
+}
+
+// Properties we expect of the two computations.
+law sum_of_empty_is_zero() => sum_of([]) == 0
+law max_prefix_never_negative(xs: List[Int]) => max_prefix(xs) >= 0
+law max_prefix_empty_is_zero() => max_prefix([]) == 0
+law max_prefix_dominates_every_prefix(xs: List[Int], k: Int)
+  requires 0 <= k and k <= len(xs)
+  => max_prefix(xs) >= sum(slice(xs, 0, k))
+law sum_of_ignores_blank_lines(xs: List[Str])
+  requires all(xs, fn(s) => len(trim(s)) > 0)
+  => sum_of(xs) == sum_of(map(xs, fn(s) => " " + s + " "))
+
+fn main() io {
+  let lines = read_lines()
+  let xs = parse_ints(lines)
+  print(sum(xs))
+  print(max_prefix(xs))
+}

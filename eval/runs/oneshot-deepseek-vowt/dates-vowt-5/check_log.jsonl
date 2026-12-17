@@ -1,0 +1,2 @@
+{"ts": 1797467013.918163, "static_ok": false, "static_s": 0.027, "passed": 0, "total": 1, "src_bytes": 7297, "diag": "error[E281] at solution.vow:267:19: this expression's value is unused\n  fix: assign it (let x = ...) or remove it\n1 error; nothing was run\n"}
+{"ts": 1797467020.938735, "static_ok": false, "static_s": 0.026, "passed": 0, "total": 1, "src_bytes": 7068, "diag": "error[E281] at solution.vow:258:19: this expression's value is unused\n  fix: assign it (let x = ...) or remove it\n1 error; nothing was run\n"}

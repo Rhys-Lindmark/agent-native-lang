@@ -1,0 +1,2 @@
+{"ts": 1797466862.5574489, "static_ok": false, "static_s": 0.058, "passed": 0, "total": 1, "src_bytes": 6432, "diag": "error[E500] at solution.vow:175: example is false: process_line(\"2024-01-01 - 1\") == \"2023-12-31\"\n  fix: fix the code, or the example if it is wrong\n1 error(s)\n"}
+{"ts": 1797466869.449334, "static_ok": true, "static_s": 0.053, "passed": 1, "total": 1, "src_bytes": 6425}

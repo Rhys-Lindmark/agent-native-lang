@@ -1,0 +1,104 @@
+fn encode(s: Str) -> Str
+  ensures len(result) == len(encode_ok(s))
+{
+  let out = ""
+  let i = 0
+  while i < len(s) {
+    let c = s[i]
+    let j = i
+    while j < len(s) and s[j] == c { j = j + 1 }
+    out = out + str(j - i) + c
+    i = j
+  }
+  return out
+}
+
+fn encode_ok(s: Str) -> Str {
+  let out = ""
+  let i = 0
+  while i < len(s) {
+    let c = s[i]
+    let j = i
+    while j < len(s) and s[j] == c { j = j + 1 }
+    out = out + str(j - i) + c
+    i = j
+  }
+  return out
+}
+
+fn is_letter_char(c: Str) -> Bool {
+  return is_letter(c)
+}
+
+fn decode(s: Str) -> Opt[Str] {
+  let out = ""
+  let i = 0
+  let n = len(s)
+  while i < n {
+    // parse count
+    if not is_digit(s[i]) { return None }
+    let start = i
+    while i < n and is_digit(s[i]) { i = i + 1 }
+    if i == start { return None }
+    let digits = slice(s, start, i)
+    // no leading zeros unless single "0" (but count >= 1, so "0" invalid)
+    if len(digits) > 1 and digits[0] == "0" { return None }
+    if digits == "0" { return None }
+    let cnt = parse_int(digits)
+    match cnt {
+      None => { return None }
+      Some(k) => {
+        if k < 1 { return None }
+        // must have a letter next
+        if i >= n { return None }
+        let c = s[i]
+        if not is_letter(c) { return None }
+        i = i + 1
+        out = out + repeat(c, k)
+      }
+    }
+  }
+  return Some(out)
+}
+
+fn process(line: Str) -> Str {
+  if len(line) < 2 { return "ERR" }
+  let cmd = line[0]
+  if line[1] != " " { return "ERR" }
+  let rest = slice(line, 2, len(line))
+  if cmd == "E" {
+    // validate: only letters
+    let ok = all(chars(rest), fn(c) => is_letter(c))
+    if not ok { return "ERR" }
+    return encode(rest)
+  } else if cmd == "D" {
+    match decode(rest) {
+      Some(r) => { return r }
+      None => { return "ERR" }
+    }
+  } else {
+    return "ERR"
+  }
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    if len(line) == 0 { continue }
+    print(process(line))
+  }
+}
+
+example encode("aaab") == "3a1b"
+example encode("") == ""
+example encode("zzzzzzzzzzzz") == "12z"
+example decode("3a1b") == Some("aaab")
+example decode("") == Some("")
+example decode("2a2a") == Some("aaaa")
+example decode("0a") == None
+example decode("01a") == None
+example decode("1") == None
+example decode("a") == None
+example decode("10a") == Some("aaaaaaaaaa")
+law encode_decode_roundtrip(s: Str) requires all(chars(s), fn(c) => is_letter(c))
+  => decode(encode(s)) == Some(s)

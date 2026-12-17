@@ -1,0 +1,181 @@
+// Semantic version sorting.
+
+type SemVer = {
+  raw: Str,
+  major: Str,
+  minor: Str,
+  patch: Str,
+  pre: List[Str],     // empty means no prerelease
+  hasPre: Bool,
+  build: Str
+}
+
+fn all_digits(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  for c in chars(s) {
+    if !is_digit(c) { return false }
+  }
+  return true
+}
+
+fn valid_ident(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  for c in chars(s) {
+    if !(is_digit(c) || is_letter(c) || c == "-") { return false }
+  }
+  return true
+}
+
+fn valid_ident_list(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  let parts = split(s, ".")
+  for p in parts {
+    if !valid_ident(p) { return false }
+  }
+  return true
+}
+
+fn valid_prerelease(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  let parts = split(s, ".")
+  for p in parts {
+    if !valid_ident(p) { return false }
+    if all_digits(p) && len(p) > 1 && p[0] == "0" { return false }
+  }
+  return true
+}
+
+fn valid_build(s: Str) -> Bool {
+  return valid_ident_list(s)
+}
+
+fn valid_core_num(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  if len(s) > 30 { return false }
+  if !all_digits(s) { return false }
+  if len(s) > 1 && s[0] == "0" { return false }
+  return true
+}
+
+fn parse_version(line: Str) -> Opt[SemVer] {
+  let plus_parts = split(line, "+")
+  var core_and_pre = line
+  var build = ""
+  if len(plus_parts) == 1 {
+    core_and_pre = line
+  } else if len(plus_parts) == 2 {
+    core_and_pre = plus_parts[0]
+    build = plus_parts[1]
+    if !valid_build(build) { return None }
+  } else {
+    return None
+  }
+  let dash_parts = split(core_and_pre, "-")
+  var core = core_and_pre
+  var pre_str = ""
+  var has_pre = false
+  if len(dash_parts) == 1 {
+    core = core_and_pre
+  } else if len(dash_parts) == 2 {
+    core = dash_parts[0]
+    pre_str = dash_parts[1]
+    has_pre = true
+    if !valid_prerelease(pre_str) { return None }
+  } else {
+    return None
+  }
+  let nums = split(core, ".")
+  if len(nums) != 3 { return None }
+  if !valid_core_num(nums[0]) { return None }
+  if !valid_core_num(nums[1]) { return None }
+  if !valid_core_num(nums[2]) { return None }
+  var pre: List[Str] = []
+  if has_pre {
+    pre = split(pre_str, ".")
+  }
+  return Some({
+    raw: line,
+    major: nums[0],
+    minor: nums[1],
+    patch: nums[2],
+    pre: pre,
+    hasPre: has_pre,
+    build: build
+  })
+}
+
+fn cmp_num_str(a: Str, b: Str) -> Int {
+  if len(a) < len(b) { return -1 }
+  if len(a) > len(b) { return 1 }
+  if a < b { return -1 }
+  if a > b { return 1 }
+  return 0
+}
+
+fn cmp_ident(a: Str, b: Str) -> Int {
+  let a_num = all_digits(a)
+  let b_num = all_digits(b)
+  if a_num && b_num { return cmp_num_str(a, b) }
+  if a_num && !b_num { return -1 }
+  if !a_num && b_num { return 1 }
+  if a < b { return -1 }
+  if a > b { return 1 }
+  return 0
+}
+
+fn cmp_pre(a: List[Str], b: List[Str]) -> Int {
+  let n = min(len(a), len(b))
+  for i in range(0, n) {
+    let c = cmp_ident(a[i], b[i])
+    if c != 0 { return c }
+  }
+  if len(a) < len(b) { return -1 }
+  if len(a) > len(b) { return 1 }
+  return 0
+}
+
+fn cmp_ver(a: SemVer, b: SemVer) -> Int {
+  var c = cmp_num_str(a.major, b.major)
+  if c != 0 { return c }
+  c = cmp_num_str(a.minor, b.minor)
+  if c != 0 { return c }
+  c = cmp_num_str(a.patch, b.patch)
+  if c != 0 { return c }
+  if !a.hasPre && !b.hasPre { return 0 }
+  if !a.hasPre { return 1 }
+  if !b.hasPre { return -1 }
+  return cmp_pre(a.pre, b.pre)
+}
+
+fn main() io {
+  let lines = read_lines()
+  var valid: List[SemVer] = []
+  var invalid_count = 0
+  for line in lines {
+    if len(line) == 0 { continue }
+    let p = parse_version(line)
+    match p {
+      Some(v) => push(valid, v),
+      None => invalid_count = invalid_count + 1
+    }
+  }
+  // Stable insertion sort by cmp_ver
+  var result: List[SemVer] = []
+  for v in valid {
+    var inserted = false
+    var new_result: List[SemVer] = []
+    for w in result {
+      if !inserted && cmp_ver(v, w) < 0 {
+        push(new_result, v)
+        inserted = true
+      }
+      push(new_result, w)
+    }
+    if !inserted { push(new_result, v) }
+    result = new_result
+  }
+  for v in result {
+    print(v.raw)
+  }
+  print("invalid " + str(invalid_count))
+}

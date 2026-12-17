@@ -1,0 +1,204 @@
+// LRU cache simulation
+
+type Entry = {key: Str, val: Str}
+
+// A cache is represented as a list of entries, most-recently-used first.
+// Capacity 0 means the list is always empty.
+
+fn lru_new() -> List[Entry] { return [] }
+
+fn lru_get(cache: List[Entry], k: Str) -> Opt[Str]
+{
+  let n = len(cache)
+  let i = 0
+  while i < n {
+    if cache[i].key == k {
+      let v = cache[i].val
+      // move to front
+      let e = cache[i]
+      remove_at(cache, i)
+      insert(cache, 0, e)
+      return Some(v)
+    }
+    i = i + 1
+  }
+  return None
+}
+
+fn lru_put(var cache: List[Entry], cap: Int, k: Str, v: Str) {
+  if cap == 0 { return }
+  // remove existing entry for k if present
+  let n = len(cache)
+  let i = 0
+  let found = false
+  while i < n {
+    if cache[i].key == k {
+      remove_at(cache, i)
+      found = true
+      break
+    }
+    i = i + 1
+  }
+  // insert at front
+  insert(cache, 0, {key: k, val: v})
+  // evict if too large
+  while len(cache) > cap {
+    pop(cache)
+  }
+}
+
+// ---- examples ----
+
+example lru_new() == []
+
+example lru_get(lru_new(), "a") == None
+
+example {
+  let c = lru_new()
+  lru_put(c, 2, "a", "1")
+  lru_get(c, "a")
+} == Some("1")
+
+example {
+  let c = lru_new()
+  lru_put(c, 2, "a", "1")
+  lru_put(c, 2, "b", "2")
+  lru_get(c, "a")
+  lru_put(c, 2, "c", "3")
+  lru_get(c, "b")
+} == None
+
+example {
+  let c = lru_new()
+  lru_put(c, 2, "a", "1")
+  lru_put(c, 2, "b", "2")
+  lru_get(c, "a")
+  lru_put(c, 2, "c", "3")
+  lru_get(c, "c")
+} == Some("3")
+
+example {
+  let c = lru_new()
+  lru_put(c, 0, "a", "1")
+  len(c)
+} == 0
+
+example {
+  let c = lru_new()
+  lru_put(c, 2, "a", "1")
+  lru_put(c, 2, "a", "2")
+  lru_get(c, "a")
+} == Some("2")
+
+example {
+  let c = lru_new()
+  lru_put(c, 2, "a", "1")
+  lru_put(c, 2, "a", "2")
+  len(c)
+} == 1
+
+// ---- laws ----
+
+law get_after_put(cap: Int, k: Str, v: Str) requires cap > 0
+  => {
+    let c = lru_new()
+    lru_put(c, cap, k, v)
+    lru_get(c, k) == Some(v)
+  }
+
+law get_missing(cap: Int, k: Str) requires cap >= 0
+  => lru_get(lru_new(), k) == None
+
+law size_bounded(cap: Int, k: Str, v: Str) requires cap >= 0
+  => {
+    let c = lru_new()
+    lru_put(c, cap, k, v)
+    len(c) <= cap
+  }
+
+law put_zero_noop(k: Str, v: Str)
+  => {
+    let c = lru_new()
+    lru_put(c, 0, k, v)
+    len(c) == 0
+  }
+
+law put_overwrite_size(k: Str, v1: Str, v2: Str) requires k != ""
+  => {
+    let c = lru_new()
+    lru_put(c, 5, k, v1)
+    lru_put(c, 5, k, v2)
+    len(c) == 1
+  }
+
+law overwrite_value(k: Str, v1: Str, v2: Str) requires k != ""
+  => {
+    let c = lru_new()
+    lru_put(c, 5, k, v1)
+    lru_put(c, 5, k, v2)
+    lru_get(c, k) == Some(v2)
+  }
+
+law get_moves_to_front(k1: Str, k2: Str, v1: Str, v2: Str)
+  requires k1 != k2
+  => {
+    let c = lru_new()
+    lru_put(c, 2, k1, v1)
+    lru_put(c, 2, k2, v2)
+    let _ = lru_get(c, k1)
+    c[0].key == k1
+  }
+
+law evicts_lru(k1: Str, k2: Str, k3: Str, v1: Str, v2: Str, v3: Str)
+  requires k1 != k2 and k2 != k3 and k1 != k3
+  => {
+    let c = lru_new()
+    lru_put(c, 2, k1, v1)
+    lru_put(c, 2, k2, v2)
+    let _ = lru_get(c, k1)
+    lru_put(c, 2, k3, v3)
+    lru_get(c, k2) == None
+  }
+
+law evicts_lru_keeps_recent(k1: Str, k2: Str, k3: Str, v1: Str, v2: Str, v3: Str)
+  requires k1 != k2 and k2 != k3 and k1 != k3
+  => {
+    let c = lru_new()
+    lru_put(c, 2, k1, v1)
+    lru_put(c, 2, k2, v2)
+    let _ = lru_get(c, k1)
+    lru_put(c, 2, k3, v3)
+    lru_get(c, k1) == Some(v1)
+  }
+
+// ---- main ----
+
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 { return }
+  let cap_opt = parse_int(trim(lines[0]))
+  let cap = unwrap_or(cap_opt, 0)
+  let cache = lru_new()
+  let i = 1
+  while i < len(lines) {
+    let line = trim(lines[i])
+    i = i + 1
+    if line == "" { continue }
+    let parts = words(line)
+    if len(parts) == 0 { continue }
+    let cmd = parts[0]
+    if cmd == "GET" and len(parts) >= 2 {
+      let k = parts[1]
+      let r = lru_get(cache, k)
+      if is_some(r) {
+        print(unwrap_or(r, ""))
+      } else {
+        print("-1")
+      }
+    } else if cmd == "PUT" and len(parts) >= 3 {
+      let k = parts[1]
+      let v = parts[2]
+      lru_put(cache, cap, k, v)
+    }
+  }
+}

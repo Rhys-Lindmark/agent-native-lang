@@ -1,0 +1,182 @@
+// Calendar arithmetic on the proleptic Gregorian calendar.
+
+fn is_leap(y: Int) -> Bool {
+  if rem(y, 4) != 0 { return false }
+  if rem(y, 100) != 0 { return true }
+  return rem(y, 400) == 0
+}
+
+fn days_in_month(y: Int, m: Int) -> Int {
+  if m == 2 {
+    return if is_leap(y) { 29 } else { 28 }
+  }
+  if m == 4 or m == 6 or m == 9 or m == 11 { return 30 }
+  return 31
+}
+
+fn is_valid_date(y: Int, m: Int, d: Int) -> Bool {
+  if y < 1 or y > 9999 { return false }
+  if m < 1 or m > 12 { return false }
+  if d < 1 or d > days_in_month(y, m) { return false }
+  return true
+}
+
+// Days since 0001-01-01 (which is day 0). Valid for any y >= 1.
+fn days_from_civil(y: Int, m: Int, d: Int) -> Int {
+  let yy = y - 1
+  let total = yy * 365 + quot(yy, 4) - quot(yy, 100) + quot(yy, 400)
+  let i = 1
+  while i < m {
+    total = total + days_in_month(y, i)
+    i = i + 1
+  }
+  return total + (d - 1)
+}
+
+// Inverse of days_from_civil. n >= 0.
+fn civil_from_days(n: Int) -> (Int, Int, Int) {
+  // Find year via 400-year cycle.
+  let cycles = quot(n, 146097)
+  let rem400 = n - cycles * 146097
+  let y = cycles * 400 + 1
+  // Advance years within the 400-year cycle.
+  while true {
+    let diy = if is_leap(y) { 366 } else { 365 }
+    if rem400 < diy { break }
+    // We need to advance rem400, but it is a let; restructure below.
+    break
+  }
+  // Simpler: linear-ish search using binary search would work but let's
+  // do explicit loop with var.
+  let r = rem400
+  let year = cycles * 400 + 1
+  while true {
+    let diy = if is_leap(year) { 366 } else { 365 }
+    if r < diy { break }
+    r = r - diy
+    year = year + 1
+  }
+  let month = 1
+  while true {
+    let dim = days_in_month(year, month)
+    if r < dim { break }
+    r = r - dim
+    month = month + 1
+  }
+  return (year, month, r + 1)
+}
+
+fn parse_date(s: Str) -> Opt[(Int, Int, Int)] {
+  if len(s) != 10 { return None }
+  if s[4] != "-" or s[7] != "-" { return None }
+  let ys = slice(s, 0, 4)
+  let ms = slice(s, 5, 7)
+  let ds = slice(s, 8, 10)
+  let yo = parse_int(ys)
+  let mo = parse_int(ms)
+  let dobj = parse_int(ds)
+  if not is_some(yo) or not is_some(mo) or not is_some(dobj) { return None }
+  let y = unwrap_or(yo, 0)
+  let m = unwrap_or(mo, 0)
+  let d = unwrap_or(dobj, 0)
+  // parse_int accepts leading "-" and also things like "-0"; but 4-char
+  // fields with digits only are fine. Reject non-digit chars explicitly.
+  if not all(chars(ys), fn(c) => is_digit(c)) { return None }
+  if not all(chars(ms), fn(c) => is_digit(c)) { return None }
+  if not all(chars(ds), fn(c) => is_digit(c)) { return None }
+  if not is_valid_date(y, m, d) { return None }
+  return Some((y, m, d))
+}
+
+fn pad2(n: Int) -> Str {
+  if n < 10 { return "0" + str(n) }
+  return str(n)
+}
+
+fn pad4(n: Int) -> Str {
+  let s = str(n)
+  while len(s) < 4 {
+    s = "0" + s
+  }
+  return s
+}
+
+fn format_date(y: Int, m: Int, d: Int) -> Str {
+  return pad4(y) + "-" + pad2(m) + "-" + pad2(d)
+}
+
+fn parse_int_strict(s: Str) -> Opt[Int] {
+  if len(s) == 0 { return None }
+  let i = 0
+  let neg = false
+  if s[0] == "-" {
+    neg = true
+    i = 1
+    if len(s) == 1 { return None }
+  }
+  let v = 0
+  while i < len(s) {
+    let c = s[i]
+    if not is_digit(c) { return None }
+    v = v * 10 + (ord(c) - ord("0"))
+    i = i + 1
+  }
+  if neg { return Some(0 - v) }
+  return Some(v)
+}
+
+fn split_spaces(s: Str) -> List[Str] {
+  return words(s)
+}
+
+fn weekday_name(n: Int) -> Str {
+  // n = days since 0001-01-01; 0001-01-01 is a Monday.
+  let idx = fmod(n, 7)
+  let names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+  return names[idx]
+}
+
+fn process_line(line: Str) -> Str {
+  let toks = split_spaces(line)
+  if len(toks) == 0 { return "ERR" }
+  if toks[0] == "weekday" {
+    if len(toks) != 2 { return "ERR" }
+    let pd = parse_date(toks[1])
+    if not is_some(pd) { return "ERR" }
+    let (y, m, d) = unwrap_or(pd, (0, 0, 0))
+    let n = days_from_civil(y, m, d)
+    return weekday_name(n)
+  }
+  // Otherwise: D op X
+  if len(toks) != 3 { return "ERR" }
+  let pd = parse_date(toks[0])
+  if not is_some(pd) { return "ERR" }
+  let (y, m, d) = unwrap_or(pd, (0, 0, 0))
+  let base = days_from_civil(y, m, d)
+  let op = toks[1]
+  if op == "+" {
+    let no = parse_int_strict(toks[2])
+    if not is_some(no) { return "ERR" }
+    let n = unwrap_or(no, 0)
+    let target = base + n
+    if target < 0 or target > days_from_civil(9999, 12, 31) { return "ERR" }
+    let (ty, tm, td) = civil_from_days(target)
+    return format_date(ty, tm, td)
+  }
+  if op == "-" {
+    let pd2 = parse_date(toks[2])
+    if not is_some(pd2) { return "ERR" }
+    let (y2, m2, d2) = unwrap_or(pd2, (0, 0, 0))
+    let base2 = days_from_civil(y2, m2, d2)
+    return str(base - base2)
+  }
+  return "ERR"
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    if trim(line) == "" { continue }
+    print(process_line(line))
+  }
+}

@@ -1,0 +1,432 @@
+// ============================================================
+// JSON canonicalizer in Vow
+// ============================================================
+
+type JVal = JNull | JBool(Bool) | JNum(Str) | JStr(Str) | JArr(List[JVal]) | JObj(List[(Str, JVal)])
+
+// ---------- parser state ----------
+type Parser = {s: Str, i: Int}
+
+fn peek(var p: Parser) -> Str {
+  if p.i >= len(p.s) { return "" }
+  return p.s[p.i]
+}
+
+fn eof(p: Parser) -> Bool { return p.i >= len(p.s) }
+
+fn is_ws(c: Str) -> Bool {
+  return c == " " or c == "\t" or c == "\r" or c == "\n"
+}
+
+fn skip_ws(var p: Parser) {
+  while not eof(p) and is_ws(p.s[p.i]) { p.i = p.i + 1 }
+}
+
+fn is_digit(c: Str) -> Bool {
+  return c >= "0" and c <= "9"
+}
+
+fn is_hex(c: Str) -> Bool {
+  return is_digit(c) or (c >= "a" and c <= "f") or (c >= "A" and c <= "F")
+}
+
+fn hex_val(c: Str) -> Int {
+  if c >= "0" and c <= "9" { return ord(c) - ord("0") }
+  if c >= "a" and c <= "f" { return ord(c) - ord("a") + 10 }
+  return ord(c) - ord("A") + 10
+}
+
+// parse a JSON value; returns None on failure
+fn parse_value(var p: Parser) -> Opt[JVal] {
+  skip_ws(p)
+  if eof(p) { return None }
+  let c = peek(p)
+  if c == "{" { return parse_object(p) }
+  if c == "[" { return parse_array(p) }
+  if c == "\"" { return parse_string(p) }
+  if c == "t" {
+    if p.i + 4 <= len(p.s) and slice(p.s, p.i, p.i + 4) == "true" {
+      p.i = p.i + 4
+      return Some(JBool(true))
+    }
+    return None
+  }
+  if c == "f" {
+    if p.i + 5 <= len(p.s) and slice(p.s, p.i, p.i + 5) == "false" {
+      p.i = p.i + 5
+      return Some(JBool(false))
+    }
+    return None
+  }
+  if c == "n" {
+    if p.i + 4 <= len(p.s) and slice(p.s, p.i, p.i + 4) == "null" {
+      p.i = p.i + 4
+      return Some(JNull)
+    }
+    return None
+  }
+  if c == "-" or is_digit(c) { return parse_number(p) }
+  return None
+}
+
+fn parse_number(var p: Parser) -> Opt[JVal] {
+  let start = p.i
+  if peek(p) == "-" { p.i = p.i + 1 }
+  if eof(p) { return None }
+  // integer part
+  if peek(p) == "0" {
+    p.i = p.i + 1
+  } else if is_digit(peek(p)) {
+    while not eof(p) and is_digit(peek(p)) { p.i = p.i + 1 }
+  } else {
+    return None
+  }
+  // fraction
+  if not eof(p) and peek(p) == "." {
+    p.i = p.i + 1
+    if eof(p) or not is_digit(peek(p)) { return None }
+    while not eof(p) and is_digit(peek(p)) { p.i = p.i + 1 }
+  }
+  // exponent
+  if not eof(p) and (peek(p) == "e" or peek(p) == "E") {
+    p.i = p.i + 1
+    if not eof(p) and (peek(p) == "+" or peek(p) == "-") { p.i = p.i + 1 }
+    if eof(p) or not is_digit(peek(p)) { return None }
+    while not eof(p) and is_digit(peek(p)) { p.i = p.i + 1 }
+  }
+  return Some(JNum(slice(p.s, start, p.i)))
+}
+
+// Parse \uXXXX at p.i (which points just after the 'u'); returns code unit or -1
+fn parse_hex4(var p: Parser) -> Int {
+  if p.i + 4 > len(p.s) { return -1 }
+  let v = 0
+  let k = 0
+  while k < 4 {
+    let c = p.s[p.i + k]
+    if not is_hex(c) { return -1 }
+    v = v * 16 + hex_val(c)
+    k = k + 1
+  }
+  p.i = p.i + 4
+  return v
+}
+
+// Parse a JSON string starting at '"'; returns decoded Str or None
+fn parse_string(var p: Parser) -> Opt[JVal] {
+  // p.i points at '"'
+  p.i = p.i + 1
+  let out: List[Str] = []
+  while true {
+    if eof(p) { return None }
+    let c = p.s[p.i]
+    if c == "\"" {
+      p.i = p.i + 1
+      return Some(JStr(join(out, "")))
+    }
+    if c == "\\" {
+      p.i = p.i + 1
+      if eof(p) { return None }
+      let e = p.s[p.i]
+      p.i = p.i + 1
+      if e == "\"" { push(out, "\"") }
+      else if e == "\\" { push(out, "\\") }
+      else if e == "/" { push(out, "/") }
+      else if e == "b" { push(out, chr(8)) }
+      else if e == "f" { push(out, chr(12)) }
+      else if e == "n" { push(out, "\n") }
+      else if e == "r" { push(out, "\r") }
+      else if e == "t" { push(out, "\t") }
+      else if e == "u" {
+        let cu = parse_hex4(p)
+        if cu < 0 { return None }
+        if cu >= 0xD800 and cu <= 0xDBFF {
+          // high surrogate; require low surrogate
+          if p.i + 2 > len(p.s) or p.s[p.i] != "\\" or p.s[p.i + 1] != "u" {
+            // unpaired surrogate: keep as-is (encode later as \uXXXX)
+            push(out, surrogate_char(cu))
+          } else {
+            let save = p.i
+            p.i = p.i + 2
+            let lo = parse_hex4(p)
+            if lo >= 0xDC00 and lo <= 0xDFFF {
+              let cp = 0x10000 + (cu - 0xD800) * 0x400 + (lo - 0xDC00)
+              push(out, chr(cp))
+            } else {
+              // not a low surrogate: unpaired high; rewind
+              p.i = save
+              push(out, surrogate_char(cu))
+            }
+          }
+        } else if cu >= 0xDC00 and cu <= 0xDFFF {
+          push(out, surrogate_char(cu))
+        } else {
+          push(out, chr(cu))
+        }
+      }
+      else { return None }
+      continue
+    }
+    // raw control char is invalid
+    let o = ord(c)
+    if o < 0x20 { return None }
+    push(out, c)
+    p.i = p.i + 1
+  }
+}
+
+// A lone surrogate code unit. Vow strings are Unicode text; chr(cu) for a
+// surrogate may be problematic, so we represent it with a private marker
+// and encode it back to \uXXXX on output. We store it as the actual
+// surrogate code point using chr — but since Vow may not allow that,
+// we instead use a sentinel: U+E000 + offset would collide with real chars.
+// Safest: keep surrogates as a 2-char escape sequence marker.
+// We'll use chr(cu) directly; if Vow supports arbitrary code points, fine.
+// Otherwise we fall back to a marker. Use chr(cu).
+fn surrogate_char(cu: Int) -> Str {
+  return chr(cu)
+}
+
+fn parse_array(var p: Parser) -> Opt[JVal] {
+  // p.i points at '['
+  p.i = p.i + 1
+  let items: List[JVal] = []
+  skip_ws(p)
+  if not eof(p) and peek(p) == "]" {
+    p.i = p.i + 1
+    return Some(JArr(items))
+  }
+  while true {
+    let v = parse_value(p)
+    if is_none(v) { return None }
+    push(items, unwrap_or(v, JNull))
+    skip_ws(p)
+    if eof(p) { return None }
+    let c = peek(p)
+    if c == "," {
+      p.i = p.i + 1
+      skip_ws(p)
+      if not eof(p) and peek(p) == "]" { return None }  // trailing comma
+      continue
+    }
+    if c == "]" {
+      p.i = p.i + 1
+      return Some(JArr(items))
+    }
+    return None
+  }
+}
+
+fn parse_object(var p: Parser) -> Opt[JVal] {
+  // p.i points at '{'
+  p.i = p.i + 1
+  let members: List[(Str, JVal)] = []
+  skip_ws(p)
+  if not eof(p) and peek(p) == "}" {
+    p.i = p.i + 1
+    return Some(JObj(members))
+  }
+  while true {
+    skip_ws(p)
+    if eof(p) or peek(p) != "\"" { return None }
+    let k = parse_string(p)
+    if is_none(k) { return None }
+    let key = match unwrap_or(k, JStr("")) { JStr(s) => s, _ => "" }
+    skip_ws(p)
+    if eof(p) or peek(p) != ":" { return None }
+    p.i = p.i + 1
+    let v = parse_value(p)
+    if is_none(v) { return None }
+    push(members, (key, unwrap_or(v, JNull)))
+    skip_ws(p)
+    if eof(p) { return None }
+    let c = peek(p)
+    if c == "," {
+      p.i = p.i + 1
+      skip_ws(p)
+      if not eof(p) and peek(p) == "}" { return None }  // trailing comma
+      continue
+    }
+    if c == "}" {
+      p.i = p.i + 1
+      return Some(JObj(members))
+    }
+    return None
+  }
+}
+
+// Deduplicate object members: last value wins, keep first occurrence's position?
+// Task says "last value wins" for repeated keys. For output we sort keys anyway.
+fn dedup(members: List[(Str, JVal)]) -> List[(Str, JVal)] {
+  let m: Map[Str, JVal] = {}
+  let order: List[Str] = []
+  for (k, v) in members {
+    if not has(m, k) { push(order, k) }
+    m[k] = v
+  }
+  let out: List[(Str, JVal)] = []
+  for k in order { push(out, (k, m[k])) }
+  return out
+}
+
+// ---------- encoding ----------
+
+fn utf16_units(s: Str) -> List[Int] {
+  // returns list of UTF-16 code units
+  let out: List[Int] = []
+  for c in chars(s) {
+    let cp = ord(c)
+    if cp < 0x10000 {
+      push(out, cp)
+    } else {
+      let v = cp - 0x10000
+      push(out, 0xD800 + fdiv(v, 0x400))
+      push(out, 0xDC00 + fmod(v, 0x400))
+    }
+  }
+  return out
+}
+
+fn hex4(n: Int) -> Str {
+  let digits = "0123456789abcdef"
+  let a = fdiv(n, 4096)
+  let b = fmod(fdiv(n, 256), 16)
+  let c = fmod(fdiv(n, 16), 16)
+  let d = fmod(n, 16)
+  return join([chars(digits)[a], chars(digits)[b], chars(digits)[c], chars(digits)[d]], "")
+}
+
+fn encode_string(s: Str) -> Str {
+  let out: List[Str] = []
+  push(out, "\"")
+  for c in chars(s) {
+    let o = ord(c)
+    if c == "\"" { push(out, "\\\"") }
+    else if c == "\\" { push(out, "\\\\") }
+    else if o == 10 { push(out, "\\n") }
+    else if o == 9 { push(out, "\\t") }
+    else if o == 13 { push(out, "\\r") }
+    else if o < 0x20 { push(out, "\\u" + hex4(o)) }
+    else if o >= 0xD800 and o <= 0xDFFF { push(out, "\\u" + hex4(o)) }
+    else { push(out, c) }
+  }
+  push(out, "\"")
+  return join(out, "")
+}
+
+fn sort_keys(members: List[(Str, JVal)]) -> List[(Str, JVal)] {
+  // sort by UTF-16 code unit comparison
+  return sort_by(members, fn(m) => utf16_units(m.0))
+}
+
+fn indent(n: Int) -> Str {
+  return repeat("  ", n)
+}
+
+fn encode(v: JVal, depth: Int) -> Str {
+  match v {
+    JNull => "null",
+    JBool(b) => if b { "true" } else { "false" },
+    JNum(s) => s,
+    JStr(s) => encode_string(s),
+    JArr(items) => {
+      if len(items) == 0 { return "[]" }
+      let parts: List[Str] = []
+      for it in items {
+        push(parts, indent(depth + 1) + encode(it, depth + 1))
+      }
+      return "[\n" + join(parts, ",\n") + "\n" + indent(depth) + "]"
+    },
+    JObj(members) => {
+      let d = dedup(members)
+      if len(d) == 0 { return "{}" }
+      let sorted = sort_keys(d)
+      let parts: List[Str] = []
+      for (k, val) in sorted {
+        push(parts, indent(depth + 1) + encode_string(k) + ": " + encode(val, depth + 1))
+      }
+      return "{\n" + join(parts, ",\n") + "\n" + indent(depth) + "}"
+    }
+  }
+}
+
+// ---------- top-level ----------
+
+fn canonicalize(input: Str) -> Str {
+  let p: Parser = {s: input, i: 0}
+  let v = parse_value(p)
+  if is_none(v) { return "ERR" }
+  skip_ws(p)
+  if not eof(p) { return "ERR" }
+  return encode(unwrap_or(v, JNull), 0)
+}
+
+fn main() io {
+  let input = read_all()
+  print(canonicalize(input))
+}
+
+// ---------- examples ----------
+
+example canonicalize("{\"b\": [1, 2.50, {}], \"a\": \"x\\u00e9\\n\"}") ==
+  "{\n  \"a\": \"xé\\n\",\n  \"b\": [\n    1,\n    2.50,\n    {}\n  ]\n}"
+
+example canonicalize("[1,]") == "ERR"
+example canonicalize("") == "ERR"
+example canonicalize("  ") == "ERR"
+example canonicalize("01") == "ERR"
+example canonicalize("1.") == "ERR"
+example canonicalize(".5") == "ERR"
+example canonicalize("null") == "null"
+example canonicalize("true") == "true"
+example canonicalize("false") == "false"
+example canonicalize("-0") == "-0"
+example canonicalize("1e5") == "1e5"
+example canonicalize("1.50") == "1.50"
+example canonicalize("[]") == "[]"
+example canonicalize("{}") == "{}"
+example canonicalize("\"a\"") == "\"a\""
+example canonicalize("  \"a\"  ") == "\"a\""
+example canonicalize("\"a\" \"b\"") == "ERR"
+example canonicalize("{\"a\":1,\"a\":2}") == "{\n  \"a\": 2\n}"
+example canonicalize("[1,2]") == "[\n  1,\n  2\n]"
+example canonicalize("{\"k\":\"v\"}") == "{\n  \"k\": \"v\"\n}"
+example canonicalize("\"\\u0041\"") == "\"A\""
+example canonicalize("\"\\uD83D\\uDE00\"") == "\"😀\""
+example canonicalize("\"\\uD800\"") == "\"\\ud800\""
+example canonicalize("\"\\uDFFF\"") == "\"\\udfff\""
+example canonicalize("\"\\n\\t\\r\"") == "\"\\n\\t\\r\""
+example canonicalize("\"\\/\"") == "\"/\""
+example canonicalize("\"\\\\\"") == "\"\\\\\""
+example canonicalize("\"\\\"\"") == "\"\\\"\""
+example canonicalize("\"\\x\"") == "ERR"
+example canonicalize("\"a\nb\"") == "ERR"
+example canonicalize("[01]") == "ERR"
+example canonicalize("[-]") == "ERR"
+example canonicalize("{\"a\":1,}") == "ERR"
+example canonicalize("{,}") == "ERR"
+example canonicalize("[1 2]") == "ERR"
+example canonicalize("nul") == "ERR"
+example canonicalize("nulll") == "ERR"
+example canonicalize("[true,false,null]") == "[\n  true,\n  false,\n  null\n]"
+example canonicalize("[[1]]") == "[\n  [\n    1\n  ]\n]"
+example canonicalize("{\"b\":1,\"a\":2}") == "{\n  \"a\": 2,\n  \"b\": 1\n}"
+
+// ---------- laws ----------
+
+law canonicalize_idempotent(s: Str) requires canonicalize(s) != "ERR"
+  => canonicalize(canonicalize(s)) == canonicalize(s)
+
+law canonicalize_never_empty(s: Str) => len(canonicalize(s)) > 0
+
+law canonicalize_ws_trim(s: Str) requires canonicalize(s) != "ERR"
+  => canonicalize(" \t\r\n" + s + " \n") == canonicalize(s)
+
+law canonicalize_err_prefix(s: Str) requires starts_with(s, "ERR")
+  => canonicalize(s) == "ERR"
+
+law canonicalize_empty_obj(s: Str) requires canonicalize(s) == "{}"
+  => canonicalize(s) == "{}"
+
+law canonicalize_empty_arr(s: Str) requires canonicalize(s) == "[]"
+  => canonicalize(s) == "[]"

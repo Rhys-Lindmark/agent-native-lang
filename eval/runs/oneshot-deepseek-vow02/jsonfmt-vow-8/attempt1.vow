@@ -1,0 +1,77 @@
+fn parse_string(var p: Parser) -> Str {
+  // p.cs[p.pos] == '"'
+  p.pos = p.pos + 1
+  let out: List[Str] = []
+  while true {
+    if p.pos >= len(p.cs) {
+      p.ok = false
+      return ""
+    }
+    let c = p.cs[p.pos]
+    if c == "\"" {
+      p.pos = p.pos + 1
+      return join(out, "")
+    }
+    if c == "\\" {
+      p.pos = p.pos + 1
+      if p.pos >= len(p.cs) {
+        p.ok = false
+        return ""
+      }
+      let e = p.cs[p.pos]
+      p.pos = p.pos + 1
+      if e == "\"" { push(out, "\"") }
+      else if e == "\\" { push(out, "\\") }
+      else if e == "/" { push(out, "/") }
+      else if e == "b" { push(out, chr(8)) }
+      else if e == "f" { push(out, chr(12)) }
+      else if e == "n" { push(out, "\n") }
+      else if e == "r" { push(out, "\r") }
+      else if e == "t" { push(out, "\t") }
+      else if e == "u" {
+        let hi = parse_hex4(p)
+        if not p.ok { return "" }
+        if hi >= 0xD800 and hi <= 0xDBFF {
+          // expect low surrogate
+          if p.pos + 1 < len(p.cs) and p.cs[p.pos] == "\\" and p.cs[p.pos+1] == "u" {
+            p.pos = p.pos + 2
+            let lo = parse_hex4(p)
+            if not p.ok { return "" }
+            if lo >= 0xDC00 and lo <= 0xDFFF {
+              let cp = 0x10000 + (hi - 0xD800) * 0x400 + (lo - 0xDC00)
+              push(out, chr(cp))
+            } else {
+              // unpaired high surrogate; keep as-is (will be escaped later)
+              push(out, chr(hi))
+              // also push lo as separate char? No — lo isn't a valid surrogate pairing.
+              // Actually we consumed \uXXXX for lo. If lo isn't low surrogate, it's an error or...?
+              // JSON spec: unpaired surrogates are technically allowed in \u escapes.
+              // The task says "unpaired surrogate becomes \uXXXX". So we should keep both.
+              push(out, chr(lo))
+            }
+          } else {
+            // unpaired high surrogate
+            push(out, chr(hi))
+          }
+        } else if hi >= 0xDC00 and hi <= 0xDFFF {
+          // unpaired low surrogate
+          push(out, chr(hi))
+        } else {
+          push(out, chr(hi))
+        }
+      }
+      else {
+        p.ok = false
+        return ""
+      }
+    } else if ord(c) < 0x20 {
+      // raw control character
+      p.ok = false
+      return ""
+    } else {
+      push(out, c)
+      p.pos = p.pos + 1
+    }
+  }
+  return ""
+}

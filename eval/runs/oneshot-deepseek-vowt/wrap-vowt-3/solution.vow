@@ -1,0 +1,194 @@
+// Word-wrap text to a width.
+
+// Parse width: decimal integer 1..200, no sign, no leading zero.
+fn parse_width(s: Str) -> Opt[Int] {
+  if len(s) == 0 { return None }
+  if len(s) > 1 and s[0] == "0" { return None }
+  let i = 0
+  while i < len(s) {
+    let c = s[i]
+    if not (c >= "0" and c <= "9") { return None }
+    i = i + 1
+  }
+  let o = parse_int(s)
+  match o {
+    Some(n) => {
+      if n < 1 or n > 200 { return None }
+      return Some(n)
+    }
+    None => return None
+  }
+}
+
+fn split_words(s: Str) -> List[Str] {
+  let out: List[Str] = []
+  let cur = ""
+  let i = 0
+  while i < len(s) {
+    let c = s[i]
+    if c == " " or c == "\n" {
+      if len(cur) > 0 {
+        push(out, cur)
+        cur = ""
+      }
+    } else {
+      cur = cur + c
+    }
+    i = i + 1
+  }
+  if len(cur) > 0 { push(out, cur) }
+  return out
+}
+
+fn split_paragraphs(text: Str) -> List[List[Str]] {
+  let paras: List[List[Str]] = []
+  let cur_words: List[Str] = []
+  let i = 0
+  let n = len(text)
+  while i < n {
+    let start = i
+    while i < n and text[i] != "\n" { i = i + 1 }
+    let line = slice(text, start, i)
+    if i < n { i = i + 1 }
+    let ws = split_words(line)
+    if len(ws) == 0 {
+      if len(cur_words) > 0 {
+        push(paras, cur_words)
+        cur_words = []
+      }
+    } else {
+      let j = 0
+      while j < len(ws) { push(cur_words, ws[j]); j = j + 1 }
+    }
+  }
+  if len(cur_words) > 0 { push(paras, cur_words) }
+  return paras
+}
+
+fn wrap_paragraph(words: List[Str], w: Int) -> List[Str] {
+  let lines: List[Str] = []
+  let cur = ""
+  let i = 0
+  while i < len(words) {
+    let word = words[i]
+    if len(word) > w {
+      if len(cur) > 0 {
+        push(lines, cur)
+        cur = ""
+      }
+      let k = 0
+      while k + w <= len(word) {
+        push(lines, slice(word, k, k + w))
+        k = k + w
+      }
+      cur = slice(word, k, len(word))
+    } else {
+      if len(cur) == 0 {
+        cur = word
+      } else if len(cur) + 1 + len(word) <= w {
+        cur = cur + " " + word
+      } else {
+        push(lines, cur)
+        cur = word
+      }
+    }
+    i = i + 1
+  }
+  if len(cur) > 0 { push(lines, cur) }
+  return lines
+}
+
+fn wrap_all(text: Str, w: Int) -> List[Str] {
+  let paras = split_paragraphs(text)
+  let out: List[Str] = []
+  let p = 0
+  while p < len(paras) {
+    if p > 0 { push(out, "") }
+    let ls = wrap_paragraph(paras[p], w)
+    let j = 0
+    while j < len(ls) { push(out, ls[j]); j = j + 1 }
+    p = p + 1
+  }
+  return out
+}
+
+fn main() io {
+  let input = read_all()
+  let nl = find(input, "\n")
+  let first = if nl >= 0 { slice(input, 0, nl) } else { input }
+  let rest = if nl >= 0 { slice(input, nl + 1, len(input)) } else { "" }
+  match parse_width(first) {
+    None => print("ERR")
+    Some(w) => {
+      let lines = wrap_all(rest, w)
+      let i = 0
+      while i < len(lines) {
+        print(lines[i])
+        i = i + 1
+      }
+    }
+  }
+}
+
+// ---- Examples ----
+
+example parse_width("10") == Some(10)
+example parse_width("1") == Some(1)
+example parse_width("200") == Some(200)
+example parse_width("0") == None
+example parse_width("201") == None
+example parse_width("01") == None
+example parse_width("+5") == None
+example parse_width("-5") == None
+example parse_width("") == None
+example parse_width("1a") == None
+
+example split_paragraphs("a b\n\nc d") == [["a","b"],["c","d"]]
+example split_paragraphs("a b\n   \nc d") == [["a","b"],["c","d"]]
+example split_paragraphs("") == []
+example split_paragraphs("   \n  \n") == []
+example split_paragraphs("hello") == [["hello"]]
+
+example wrap_paragraph(["the","quick","brown","fox"], 10) == ["the quick","brown fox"]
+example wrap_paragraph(["abcdefghijk"], 5) == ["abcde","fghij","k"]
+example wrap_paragraph(["abc","defghij"], 5) == ["abc","defgh","ij"]
+example wrap_paragraph(["abcdefghij","x"], 5) == ["abcde","fghij","x"]
+example wrap_paragraph([], 10) == []
+example wrap_paragraph(["a"], 1) == ["a"]
+example wrap_paragraph(["ab","cd"], 2) == ["ab","cd"]
+
+example wrap_all("the quick brown fox jumps over the lazy dog\n\nsecond paragraph", 10)
+  == ["the quick","brown fox","jumps over","the lazy","dog","","second","paragraph"]
+
+example wrap_all("", 10) == []
+example wrap_all("   \n\n  ", 10) == []
+
+// ---- Laws ----
+
+law width_roundtrip(n: Int) requires n >= 1 and n <= 200 =>
+  parse_width(str(n)) == Some(n)
+
+law width_rejects_leading_zero(s: Str)
+  requires len(s) > 1 and s[0] == "0" and all(chars(s), fn(c) => is_digit(c))
+  => parse_width(s) == None
+
+law wrap_no_word_lost(words: List[Str], w: Int)
+  requires w >= 1 and len(words) > 0 and all(words, fn(x) => len(x) > 0)
+  => {
+    let ls = wrap_paragraph(words, w)
+    let joined = join(ls, " ")
+    let back = filter(split(joined, " "), fn(x) => len(x) > 0)
+    back == words
+  }
+
+law wrap_short_lines(words: List[Str], w: Int)
+  requires w >= 1 and all(words, fn(x) => len(x) > 0 and len(x) <= w)
+  => all(wrap_paragraph(words, w), fn(l) => len(l) <= w)
+
+law paragraphs_keep_word_count(text: Str) =>
+  {
+    let ps = split_paragraphs(text)
+    let total = fold(ps, 0, fn(acc, p) => acc + len(p))
+    let all_words = split_words(text)
+    total == len(all_words)
+  }

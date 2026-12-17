@@ -1,0 +1,227 @@
+// ---------- CSV parsing ----------
+
+type Field = {text: Str, quoted: Bool}
+
+fn parse_record(s: Str, pos: Int) -> Opt[(List[Field], Int)]
+  requires pos >= 0
+{
+  let cs = chars(s)
+  let n = len(cs)
+  if pos >= n {
+    return Some(([{text: "", quoted: false}], pos))
+  }
+  let fields: List[Field] = []
+  let i = pos
+  loop {
+    if i < n and cs[i] == "\"" {
+      let j = i + 1
+      let buf: List[Str] = []
+      loop {
+        if j >= n {
+          return None
+        }
+        if cs[j] == "\"" {
+          if j + 1 < n and cs[j+1] == "\"" {
+            push(buf, "\"")
+            j = j + 2
+          } else {
+            j = j + 1
+            break
+          }
+        } else {
+          push(buf, cs[j])
+          j = j + 1
+        }
+      }
+      if j < n and cs[j] != "," and cs[j] != "\n" {
+        return None
+      }
+      push(fields, {text: join(buf, ""), quoted: true})
+      i = j
+    } else {
+      let j = i
+      let buf: List[Str] = []
+      loop {
+        if j >= n { break }
+        let c = cs[j]
+        if c == "," or c == "\n" { break }
+        if c == "\"" {
+          return None
+        }
+        push(buf, c)
+        j = j + 1
+      }
+      push(fields, {text: join(buf, ""), quoted: false})
+      i = j
+    }
+    if i >= n {
+      return Some((fields, i))
+    }
+    if cs[i] == "," {
+      i = i + 1
+    } else {
+      return Some((fields, i + 1))
+    }
+  }
+}
+
+fn parse_csv(s: Str) -> Opt[List[List[Field]]]
+{
+  let cs = chars(s)
+  let n = len(cs)
+  let recs: List[List[Field]] = []
+  let i = 0
+  if n == 0 {
+    return Some(recs)
+  }
+  loop {
+    if i >= n { break }
+    let r = parse_record(s, i)
+    let ok = false
+    match r {
+      None => { return None }
+      Some(pair) => {
+        let (fs, ni) = pair
+        push(recs, fs)
+        i = ni
+        ok = true
+      }
+    }
+    if not ok { return None }
+  }
+  return Some(recs)
+}
+
+fn is_empty_record(fs: List[Field]) -> Bool
+{
+  return len(fs) == 1 and not fs[0].quoted and fs[0].text == ""
+}
+
+fn parse_int_strict(s: Str) -> Opt[Int]
+{
+  let cs = chars(s)
+  let n = len(cs)
+  if n == 0 { return None }
+  let start = 0
+  if cs[0] == "-" {
+    if n == 1 { return None }
+    start = 1
+  }
+  let i = start
+  while i < n {
+    let c = cs[i]
+    if c < "0" or c > "9" { return None }
+    i = i + 1
+  }
+  return parse_int(s)
+}
+
+// ---------- main logic ----------
+
+fn solve(input: Str) -> Str
+{
+  let nl = find(input, "\n")
+  let first = if nl < 0 { input } else { slice(input, 0, nl) }
+  let rest = if nl < 0 { "" } else { slice(input, nl + 1, len(input)) }
+  let parts = split(first, " ")
+  if len(parts) != 2 { return "ERR" }
+  let G = parts[0]
+  let V = parts[1]
+  if G == "" or V == "" { return "ERR" }
+
+  let csv_opt = parse_csv(rest)
+  let recs: List[List[Field]] = []
+  match csv_opt {
+    None => { return "ERR" }
+    Some(r) => { recs = r }
+  }
+
+  let filtered: List[List[Field]] = []
+  for r in recs {
+    if not is_empty_record(r) {
+      push(filtered, r)
+    }
+  }
+
+  if len(filtered) == 0 {
+    return ""
+  }
+
+  let header = filtered[0]
+  let names: List[Str] = []
+  for f in header {
+    push(names, f.text)
+  }
+  let seen: Map[Str, Bool] = {}
+  for nm in names {
+    if has(seen, nm) { return "ERR" }
+    seen[nm] = true
+  }
+  let gi = index_of(names, G)
+  let vi = index_of(names, V)
+  if gi < 0 or vi < 0 { return "ERR" }
+  let width = len(names)
+
+  let sums: Map[Str, Int] = {}
+  let i = 1
+  while i < len(filtered) {
+    let r = filtered[i]
+    if len(r) != width { return "ERR" }
+    let vtext = r[vi].text
+    let vopt = parse_int_strict(vtext)
+    let v = 0
+    match vopt {
+      None => { return "ERR" }
+      Some(x) => { v = x }
+    }
+    let g = r[gi].text
+    if has(sums, g) {
+      sums[g] = sums[g] + v
+    } else {
+      sums[g] = v
+    }
+    i = i + 1
+  }
+
+  let gs = keys(sums)
+  let sorted = sort(gs)
+  let out: List[Str] = []
+  for g in sorted {
+    push(out, g + "\t" + str(sums[g]))
+  }
+  return join(out, "\n")
+}
+
+fn main() io {
+  let input = read_all()
+  let result = solve(input)
+  if result != "" {
+    print(result)
+  }
+}
+
+// ---------- examples ----------
+
+example solve("city amount\ncity,amount\nParis,3\n\"Rome, IT\",4\nParis,-1") == "Paris\t2\nRome, IT\t4"
+example solve("city amount\ncity,amount\n") == ""
+example solve("g v\ng,v\na,1\na,2\nb,10") == "a\t3\nb\t10"
+example solve("g v\ng,v\na,1\n\nb,2") == "a\t1\nb\t2"
+example solve("g v\ng,v\n\"a\"\"b\",5") == "a\"b\t5"
+example solve("g v\ng,v\na,1\nb") == "ERR"
+example solve("g v\ng,v\na,1\nb,x") == "ERR"
+example solve("g v\ng,v\na,1\nb,1x") == "ERR"
+example solve("g v\ng,v\na,1\nb,\"1\"") == "ERR"
+example solve("g v\ng,v\na,1\nb,\"1") == "ERR"
+example solve("g v\ng,v\na,1\nb,1\"2") == "ERR"
+example solve("g v\ng,v\na,1\nb,\"1\"x") == "ERR"
+example solve("g v\ng,g\na,1") == "ERR"
+example solve("g v\ng,v\nb,1\na,2") == "a\t2\nb\t1"
+example solve("g v\ng,v\na,-5\na,3") == "a\t-2"
+example solve("g v\ng,v\n\"x,y\",1\n\"x,y\",2") == "x,y\t3"
+example solve("g v\ng,v\na,1\nb,2") == "a\t1\nb\t2"
+
+// ---------- laws ----------
+
+law parse_csv_empty() => parse_csv("") == Some([])
+law parse_int_strict_neg(s: Str) => is_some(parse_int_strict(s)) == is_some(parse_int(s))
+law solve_no_groups() => solve("g v\ng,v\n") == ""

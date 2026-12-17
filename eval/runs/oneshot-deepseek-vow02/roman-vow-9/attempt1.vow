@@ -1,0 +1,142 @@
+fn toroman(n: Int) -> Str
+  requires n >= 1 and n <= 3999
+{
+  let vals = [1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1]
+  let syms = ["M", "CM", "D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I"]
+  let out = ""
+  var rem = n
+  for i in range(0, len(vals)) {
+    while rem >= vals[i] {
+      out = out + syms[i]
+      rem = rem - vals[i]
+    }
+  }
+  return out
+}
+
+fn fromroman(s: Str) -> Opt[Int] {
+  let vals = [1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1]
+  let syms = ["M", "CM", "D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I"]
+  var total = 0
+  var pos = 0
+  var i = 0
+  while i < len(vals) {
+    let sym = syms[i]
+    let slen = len(sym)
+    while pos + slen <= len(s) and slice(s, pos, pos + slen) == sym {
+      total = total + vals[i]
+      pos = pos + slen
+    }
+    i = i + 1
+  }
+  if pos != len(s) { return None }
+  if total < 1 or total > 3999 { return None }
+  // canonical check
+  if toroman(total) != s { return None }
+  return Some(total)
+}
+
+fn is_valid_roman(s: Str) -> Bool {
+  match fromroman(s) {
+    Some(_) => true,
+    None => false
+  }
+}
+
+fn parse_positive(s: Str) -> Opt[Int] {
+  if len(s) == 0 { return None }
+  if s == "0" { return None }
+  let c0 = slice(s, 0, 1)
+  if c0 == "0" { return None }
+  let i = 0
+  while i < len(s) {
+    let c = slice(s, i, i + 1)
+    if not is_digit(c) { return None }
+    i = i + 1
+  }
+  let p = parse_int(s)
+  match p {
+    Some(v) => {
+      if v >= 1 and v <= 3999 { return Some(v) } else { return None }
+    },
+    None => None
+  }
+}
+
+fn handle(line: Str) -> Str {
+  let toks = words(line)
+  if len(toks) == 0 { return "" }
+  let cmd = toks[0]
+  if cmd == "toroman" {
+    if len(toks) != 2 { return "ERR" }
+    match parse_positive(toks[1]) {
+      Some(v) => toroman(v),
+      None => "ERR"
+    }
+  } else if cmd == "fromroman" {
+    if len(toks) != 2 { return "ERR" }
+    match fromroman(toks[1]) {
+      Some(v) => str(v),
+      None => "ERR"
+    }
+  } else if cmd == "add" {
+    if len(toks) != 3 { return "ERR" }
+    match fromroman(toks[1]) {
+      Some(a) => match fromroman(toks[2]) {
+        Some(b) => {
+          let s = a + b
+          if s >= 1 and s <= 3999 { toroman(s) } else { "ERR" }
+        },
+        None => "ERR"
+      },
+      None => "ERR"
+    }
+  } else {
+    "ERR"
+  }
+}
+
+example handle("toroman 1994") == "MCMXCIV"
+example handle("fromroman XIV") == "14"
+example handle("fromroman IIII") == "ERR"
+example handle("add X V") == "XV"
+example handle("toroman 4") == "IV"
+example handle("toroman 9") == "IX"
+example handle("toroman 40") == "XL"
+example handle("toroman 90") == "XC"
+example handle("toroman 400") == "CD"
+example handle("toroman 900") == "CM"
+example handle("toroman 1") == "I"
+example handle("toroman 3999") == "MMMCMXCIX"
+example handle("fromroman MCMXCIV") == "1994"
+example handle("fromroman IC") == "ERR"
+example handle("fromroman VX") == "ERR"
+example handle("fromroman MMMM") == "ERR"
+example handle("fromroman xiv") == "ERR"
+example handle("add MMMM") == "ERR"
+example handle("add MMMM X") == "ERR"
+example handle("add MMM CMI") == "ERR"
+example handle("foo") == "ERR"
+example handle("toroman 0") == "ERR"
+example handle("toroman 007") == "ERR"
+example handle("toroman 4000") == "ERR"
+example handle("fromroman") == "ERR"
+example handle("toroman") == "ERR"
+
+law roundtrip(n: Int) requires n >= 1 and n <= 3999
+  => fromroman(toroman(n)) == Some(n)
+
+law toroman_valid(n: Int) requires n >= 1 and n <= 3999
+  => is_valid_roman(toroman(n))
+
+fn main() io {
+  let lines = read_lines()
+  var i = 0
+  while i < len(lines) {
+    let line = trim(lines[i])
+    if len(line) > 0 {
+      print(handle(line))
+    }
+    i = i + 1
+  }
+}

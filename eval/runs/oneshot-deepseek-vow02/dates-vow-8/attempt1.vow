@@ -1,0 +1,146 @@
+// Calendar arithmetic on the proleptic Gregorian calendar.
+
+fn is_leap(y: Int) -> Bool {
+  (rem(y, 4) == 0 and rem(y, 100) != 0) or rem(y, 400) == 0
+}
+
+fn days_in_month(y: Int, m: Int) -> Int {
+  if m == 1 { 31 }
+  else if m == 2 { if is_leap(y) { 29 } else { 28 } }
+  else if m == 3 { 31 }
+  else if m == 4 { 30 }
+  else if m == 5 { 31 }
+  else if m == 6 { 30 }
+  else if m == 7 { 31 }
+  else if m == 8 { 31 }
+  else if m == 9 { 30 }
+  else if m == 10 { 31 }
+  else if m == 11 { 30 }
+  else if m == 12 { 31 }
+  else { 0 }
+}
+
+fn valid_date(y: Int, m: Int, d: Int) -> Bool {
+  y >= 1 and y <= 9999 and m >= 1 and m <= 12 and d >= 1 and d <= days_in_month(y, m)
+}
+
+// Days from 0001-01-01 (which is day 0) to the given date.
+fn to_days(y: Int, m: Int, d: Int) -> Int {
+  let yy = y - 1
+  let days = yy * 365 + quot(yy, 4) - quot(yy, 100) + quot(yy, 400)
+  let mm = 1
+  while mm < m {
+    days = days + days_in_month(y, mm)
+    mm = mm + 1
+  }
+  days + d - 1
+}
+
+// Convert a day number (0 = 0001-01-01) back to (year, month, day).
+fn from_days(n: Int) -> (Int, Int, Int) {
+  // Estimate the year, then correct.
+  let y = fdiv(n * 400, 146097) + 1
+  if y < 1 { y = 1 }
+  while to_days(y + 1, 1, 1) <= n { y = y + 1 }
+  while to_days(y, 1, 1) > n { y = y - 1 }
+  let doy = n - to_days(y, 1, 1)
+  let m = 1
+  while m < 12 and doy >= days_in_month(y, m) {
+    doy = doy - days_in_month(y, m)
+    m = m + 1
+  }
+  (y, m, doy + 1)
+}
+
+fn pad2(n: Int) -> Str {
+  if n < 10 { "0" + str(n) } else { str(n) }
+}
+
+fn pad4(n: Int) -> Str {
+  let s = str(n)
+  if len(s) == 1 { "000" + s }
+  else if len(s) == 2 { "00" + s }
+  else if len(s) == 3 { "0" + s }
+  else { s }
+}
+
+fn format_date(y: Int, m: Int, d: Int) -> Str {
+  pad4(y) + "-" + pad2(m) + "-" + pad2(d)
+}
+
+// Parse exactly YYYY-MM-DD; returns None if malformed or invalid.
+fn parse_date(s: Str) -> Opt[(Int, Int, Int)] {
+  if len(s) != 10 { return None }
+  if slice(s, 4, 5) != "-" or slice(s, 7, 8) != "-" { return None }
+  let ys = slice(s, 0, 4)
+  let ms = slice(s, 5, 7)
+  let ds = slice(s, 8, 10)
+  let y = match parse_int(ys) { Some(v) => v, None => -1 }
+  let m = match parse_int(ms) { Some(v) => v, None => -1 }
+  let d = match parse_int(ds) { Some(v) => v, None => -1 }
+  if y < 0 or m < 0 or d < 0 { return None }
+  // Reject signs or non-digit characters that parse_int might accept.
+  if not all(chars(ys), fn(c) => is_digit(c)) { return None }
+  if not all(chars(ms), fn(c) => is_digit(c)) { return None }
+  if not all(chars(ds), fn(c) => is_digit(c)) { return None }
+  if not valid_date(y, m, d) { return None }
+  Some((y, m, d))
+}
+
+fn weekday_name(days: Int) -> Str {
+  // 0001-01-01 is a Monday.
+  let names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+  names[fmod(days, 7)]
+}
+
+fn handle_line(line: Str) -> Str {
+  let toks = words(line)
+  if len(toks) == 3 and toks[1] == "+" {
+    let d = parse_date(toks[0])
+    let n = parse_int(toks[2])
+    match d {
+      None => "ERR",
+      Some(dt) => {
+        match n {
+          None => "ERR",
+          Some(k) => {
+            let total = to_days(dt.0, dt.1, dt.2) + k
+            if total < 0 or total > to_days(9999, 12, 31) { "ERR" }
+            else {
+              let (y, m, dd) = from_days(total)
+              format_date(y, m, dd)
+            }
+          }
+        }
+      }
+    }
+  } else if len(toks) == 3 and toks[1] == "-" {
+    let d1 = parse_date(toks[0])
+    let d2 = parse_date(toks[2])
+    match d1 {
+      None => "ERR",
+      Some(a) => {
+        match d2 {
+          None => "ERR",
+          Some(b) => str(to_days(a.0, a.1, a.2) - to_days(b.0, b.1, b.2))
+        }
+      }
+    }
+  } else if len(toks) == 2 and toks[0] == "weekday" {
+    match parse_date(toks[1]) {
+      None => "ERR",
+      Some(dt) => weekday_name(to_days(dt.0, dt.1, dt.2))
+    }
+  } else {
+    "ERR"
+  }
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    if trim(line) != "" {
+      print(handle_line(line))
+    }
+  }
+}

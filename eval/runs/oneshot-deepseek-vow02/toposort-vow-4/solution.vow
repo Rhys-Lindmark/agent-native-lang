@@ -1,0 +1,55 @@
+fn main() io {
+  let lines = read_lines()
+  let deps: Map[Str, List[Str]] = {}
+  let all: Map[Str, Bool] = {}
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 { continue }
+    let colon = find(t, ":")
+    let name = trim(slice(t, 0, colon))
+    let rest = trim(slice(t, colon + 1, len(t)))
+    all[name] = true
+    if !has(deps, name) { deps[name] = [] }
+    let ds = words(rest)
+    for d in ds {
+      all[d] = true
+      push(deps[name], d)
+    }
+  }
+  let names = keys(all)
+  let indeg: Map[Str, Int] = {}
+  let adj: Map[Str, List[Str]] = {}
+  for n in names {
+    indeg[n] = 0
+    adj[n] = []
+  }
+  for n in names {
+    let ds = if has(deps, n) { deps[n] } else { [] }
+    for d in ds {
+      push(adj[d], n)
+      indeg[n] = indeg[n] + 1
+    }
+  }
+  let ready: List[Str] = []
+  for n in names {
+    if indeg[n] == 0 { push(ready, n) }
+  }
+  let out: List[Str] = []
+  while len(ready) > 0 {
+    let s = sort(ready)
+    let cur = s[0]
+    let nr: List[Str] = []
+    for i in range(1, len(s)) { push(nr, s[i]) }
+    ready = nr
+    push(out, cur)
+    for m in adj[cur] {
+      indeg[m] = indeg[m] - 1
+      if indeg[m] == 0 { push(ready, m) }
+    }
+  }
+  if len(out) != len(names) {
+    print("CYCLE")
+  } else {
+    for n in out { print(n) }
+  }
+}

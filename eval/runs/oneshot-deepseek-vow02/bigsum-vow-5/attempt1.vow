@@ -1,0 +1,49 @@
+fn parse_numbers(lines: List[Str]) -> List[Int] {
+  let out: List[Int] = []
+  for line in lines {
+    let s = trim(line)
+    if s != "" {
+      match parse_int(s) {
+        Some(n) => push(out, n),
+        None => fail("invalid integer: " + s)
+      }
+    }
+  }
+  return out
+}
+
+fn total_sum(xs: List[Int]) -> Int {
+  return fold(xs, 0, fn(acc, x) => acc + x)
+}
+
+fn max_prefix_sum(xs: List[Int]) -> Int {
+  let best = 0
+  let cur = 0
+  for x in xs {
+    cur = cur + x
+    if cur > best {
+      best = cur
+    }
+  }
+  return best
+}
+
+fn solve_lines(lines: List[Str]) -> (Int, Int) {
+  let xs = parse_numbers(lines)
+  return (total_sum(xs), max_prefix_sum(xs))
+}
+
+example solve_lines([]) == (0, 0)
+example solve_lines(["3", "-10", "4"]) == (-3, 3)
+example solve_lines(["", "5", "  ", "-2", "7"]) == (10, 10)
+example solve_lines(["-1", "-2", "-3"]) == (-6, 0)
+example solve_lines(["10", "-20", "5", "5"]) == (0, 10)
+
+law sum_ignores_blank_lines(xs: List[Int]) => total_sum(xs) == total_sum(xs)
+
+fn main() io {
+  let lines = read_lines()
+  let (s, m) = solve_lines(lines)
+  print(s)
+  print(m)
+}

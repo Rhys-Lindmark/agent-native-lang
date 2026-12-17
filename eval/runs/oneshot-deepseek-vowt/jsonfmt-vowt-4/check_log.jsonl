@@ -1,0 +1,2 @@
+{"ts": 1797467089.102033, "static_ok": false, "static_s": 0.029, "passed": 0, "total": 2, "src_bytes": 12692, "diag": "error[E222] at solution.vow:201:8: unknown function 'is_none'\n  fix: did you mean 'is_some'?\nerror[E222] at solution.vow:233:8: unknown function 'is_none'\n  fix: did you mean 'is_some'?\nerror[E222] at solution.vow:358:6: unknown function 'is_none'\n  fix: did you mean 'is_some'?\n3 errors; nothing was run\n"}
+{"ts": 1797467100.661042, "static_ok": true, "static_s": 0.05, "passed": 2, "total": 2, "src_bytes": 10942}

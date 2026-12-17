@@ -1,0 +1,109 @@
+type Tok = Num(Int) | Op(Str) | LP | RP | End
+type Parser = {toks: List[Tok], pos: Int}
+type Expr = Lit(Int) | Neg(Expr) | Bin(Str, Expr, Expr)
+
+fn peek(p: Parser) -> Tok {
+  if p.pos < len(p.toks) { return p.toks[p.pos] }
+  return End
+}
+
+fn parse_expr(var p: Parser) -> Opt[Expr] {
+  let a = parse_term(p)
+  match a {
+    None => None
+    Some(e0) => parse_expr_rest(p, e0)
+  }
+}
+
+fn parse_expr_rest(var p: Parser, acc: Expr) -> Opt[Expr] {
+  let t = peek(p)
+  match t {
+    Op(o) => {
+      if o == "+" or o == "-" {
+        p.pos = p.pos + 1
+        let b = parse_term(p)
+        match b {
+          None => None
+          Some(w) => parse_expr_rest(p, Bin(o, acc, w))
+        }
+      } else {
+        Some(acc)
+      }
+    }
+    _ => Some(acc)
+  }
+}
+
+fn parse_term(var p: Parser) -> Opt[Expr] {
+  let a = parse_unary(p)
+  match a {
+    None => None
+    Some(e0) => parse_term_rest(p, e0)
+  }
+}
+
+fn parse_term_rest(var p: Parser, acc: Expr) -> Opt[Expr] {
+  let t = peek(p)
+  match t {
+    Op(o) => {
+      if o == "*" or o == "/" or o == "%" {
+        p.pos = p.pos + 1
+        let b = parse_unary(p)
+        match b {
+          None => None
+          Some(w) => parse_term_rest(p, Bin(o, acc, w))
+        }
+      } else {
+        Some(acc)
+      }
+    }
+    _ => Some(acc)
+  }
+}
+
+fn parse_unary(var p: Parser) -> Opt[Expr] {
+  let t = peek(p)
+  match t {
+    Op(o) => {
+      if o == "-" {
+        p.pos = p.pos + 1
+        let a = parse_unary(p)
+        match a {
+          None => None
+          Some(e) => Some(Neg(e))
+        }
+      } else {
+        parse_atom(p)
+      }
+    }
+    _ => parse_atom(p)
+  }
+}
+
+fn parse_atom(var p: Parser) -> Opt[Expr] {
+  let t = peek(p)
+  match t {
+    Num(n) => {
+      p.pos = p.pos + 1
+      Some(Lit(n))
+    }
+    LP => {
+      p.pos = p.pos + 1
+      let a = parse_expr(p)
+      match a {
+        None => None
+        Some(e) => {
+          let t2 = peek(p)
+          match t2 {
+            RP => {
+              p.pos = p.pos + 1
+              Some(e)
+            }
+            _ => None
+          }
+        }
+      }
+    }
+    _ => None
+  }
+}

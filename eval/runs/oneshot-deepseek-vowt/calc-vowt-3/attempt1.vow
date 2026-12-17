@@ -1,0 +1,366 @@
+// ---- AST ----
+type Expr =
+  Num(Int)
+  | Neg(Expr)
+  | Add(Expr, Expr)
+  | Sub(Expr, Expr)
+  | Mul(Expr, Expr)
+  | Div(Expr, Expr)
+  | Mod(Expr, Expr)
+
+// ---- Parser state ----
+type PState = {toks: List[Str], pos: Int}
+
+fn peek(p: PState) -> Opt[Str] {
+  if p.pos < len(p.toks) { Some(p.toks[p.pos]) } else { None }
+}
+
+fn advance(p: PState) {
+  p.pos = p.pos + 1
+}
+
+fn parse_expr(p: PState) -> Opt[Expr] {
+  match parse_term(p) {
+    None => None,
+    Some(t) => parse_expr_rest(p, t)
+  }
+}
+
+fn parse_expr_rest(p: PState, acc: Expr) -> Opt[Expr] {
+  match peek(p) {
+    Some(op) => {
+      if op == "+" {
+        advance(p)
+        match parse_term(p) {
+          None => None,
+          Some(t) => parse_expr_rest(p, Add(acc, t))
+        }
+      } else if op == "-" {
+        advance(p)
+        match parse_term(p) {
+          None => None,
+          Some(t) => parse_expr_rest(p, Sub(acc, t))
+        }
+      } else {
+        Some(acc)
+      }
+    }
+    None => Some(acc)
+  }
+}
+
+fn parse_term(p: PState) -> Opt[Expr] {
+  match parse_unary(p) {
+    None => None,
+    Some(t) => parse_term_rest(p, t)
+  }
+}
+
+fn parse_term_rest(p: PState, acc: Expr) -> Opt[Expr] {
+  match peek(p) {
+    Some(op) => {
+      if op == "*" {
+        advance(p)
+        match parse_unary(p) {
+          None => None,
+          Some(t) => parse_term_rest(p, Mul(acc, t))
+        }
+      } else if op == "/" {
+        advance(p)
+        match parse_unary(p) {
+          None => None,
+          Some(t) => parse_term_rest(p, Div(acc, t))
+        }
+      } else if op == "%" {
+        advance(p)
+        match parse_unary(p) {
+          None => None,
+          Some(t) => parse_term_rest(p, Mod(acc, t))
+        }
+      } else {
+        Some(acc)
+      }
+    }
+    None => Some(acc)
+  }
+}
+
+fn parse_unary(p: PState) -> Opt[Expr] {
+  match peek(p) {
+    Some(op) => {
+      if op == "-" {
+        advance(p)
+        match parse_unary(p) {
+          None => None,
+          Some(e) => Some(Neg(e))
+        }
+      } else {
+        parse_atom(p)
+      }
+    }
+    None => None
+  }
+}
+
+fn is_digits(s: Str) -> Bool {
+  if len(s) == 0 { false }
+  else { all(chars(s), fn(c) => is_digit(c)) }
+}
+
+fn parse_atom(p: PState) -> Opt[Expr] {
+  match peek(p) {
+    None => None,
+    Some(tok) => {
+      if tok == "(" {
+        advance(p)
+        match parse_expr(p) {
+          None => None,
+          Some(e) => {
+            match peek(p) {
+              Some(cl) => {
+                if cl == ")" {
+                  advance(p)
+                  Some(e)
+                } else {
+                  None
+                }
+              }
+              None => None
+            }
+          }
+        }
+      } else if is_digits(tok) {
+        advance(p)
+        match parse_int(tok) {
+          Some(n) => Some(Num(n)),
+          None => None
+        }
+      } else {
+        None
+      }
+    }
+  }
+}
+
+// ---- Tokenizer ----
+fn tokenize(s: Str) -> Opt[List[Str]] {
+  tokenize_go(chars(s), 0, [])
+}
+
+fn tokenize_go(cs: List[Str], i: Int, acc: List[Str]) -> Opt[List[Str]] {
+  if i >= len(cs) {
+    Some(acc)
+  } else {
+    let c = cs[i]
+    if c == " " {
+      tokenize_go(cs, i + 1, acc)
+    } else if c == "+" or c == "-" or c == "*" or c == "/" or c == "%" or c == "(" or c == ")" {
+      push(acc, c)
+      tokenize_go(cs, i + 1, acc)
+    } else if is_digit(c) {
+      let j = scan_digits(cs, i)
+      let tok = join(slice(cs, i, j), "")
+      push(acc, tok)
+      tokenize_go(cs, j, acc)
+    } else {
+      None
+    }
+  }
+}
+
+fn scan_digits(cs: List[Str], i: Int) -> Int {
+  if i < len(cs) and is_digit(cs[i]) {
+    scan_digits(cs, i + 1)
+  } else {
+    i
+  }
+}
+
+// ---- Evaluator ----
+type EvalResult = Ok(Int) | DivZero
+
+fn eval(e: Expr) -> EvalResult {
+  match e {
+    Num(n) => Ok(n),
+    Neg(x) => {
+      match eval(x) {
+        Ok(v) => Ok(0 - v),
+        DivZero => DivZero
+      }
+    },
+    Add(a, b) => {
+      match eval(a) {
+        DivZero => DivZero,
+        Ok(va) => {
+          match eval(b) {
+            DivZero => DivZero,
+            Ok(vb) => Ok(va + vb)
+          }
+        }
+      }
+    },
+    Sub(a, b) => {
+      match eval(a) {
+        DivZero => DivZero,
+        Ok(va) => {
+          match eval(b) {
+            DivZero => DivZero,
+            Ok(vb) => Ok(va - vb)
+          }
+        }
+      }
+    },
+    Mul(a, b) => {
+      match eval(a) {
+        DivZero => DivZero,
+        Ok(va) => {
+          match eval(b) {
+            DivZero => DivZero,
+            Ok(vb) => Ok(va * vb)
+          }
+        }
+      }
+    },
+    Div(a, b) => {
+      match eval(a) {
+        DivZero => DivZero,
+        Ok(va) => {
+          match eval(b) {
+            DivZero => DivZero,
+            Ok(vb) => {
+              if vb == 0 { DivZero } else { Ok(quot(va, vb)) }
+            }
+          }
+        }
+      }
+    },
+    Mod(a, b) => {
+      match eval(a) {
+        DivZero => DivZero,
+        Ok(va) => {
+          match eval(b) {
+            DivZero => DivZero,
+            Ok(vb) => {
+              if vb == 0 { DivZero } else { Ok(rem(va, vb)) }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+// ---- Whole-line processing ----
+type LineResult = RInt(Int) | RParse | RDiv0
+
+fn process_line(line: Str) -> LineResult {
+  match tokenize(line) {
+    None => RParse,
+    Some(toks) => {
+      let p: PState = {toks: toks, pos: 0}
+      match parse_expr(p) {
+        None => RParse,
+        Some(e) => {
+          if p.pos != len(p.toks) {
+            RParse
+          } else {
+            match eval(e) {
+              DivZero => RDiv0,
+              Ok(v) => RInt(v)
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+fn render(r: LineResult) -> Str {
+  match r {
+    RInt(v) => str(v),
+    RParse => "ERR parse",
+    RDiv0 => "ERR div0"
+  }
+}
+
+// Convenience: parse a string and return the rendered result.
+fn run_line(s: Str) -> Str {
+  render(process_line(s))
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    if trim(line) != "" {
+      print(run_line(line))
+    }
+  }
+}
+
+// ---- Examples (rules and edge cases) ----
+example run_line("1+2*3") == "7"
+example run_line("(1+2)*3") == "9"
+example run_line("-7/2") == "-3"
+example run_line("7/-2") == "-3"
+example run_line("-7%3") == "-1"
+example run_line("7%-3") == "1"
+example run_line("1/0") == "ERR div0"
+example run_line("2*(3") == "ERR parse"
+example run_line("1/0+") == "ERR parse"
+example run_line("1 + 2") == "3"
+example run_line("  -5  ") == "-5"
+example run_line("2-3-4") == "-5"
+example run_line("2*3*4") == "24"
+example run_line("100/7") == "14"
+example run_line("100%7") == "2"
+example run_line("--5") == "5"
+example run_line("-(-5)") == "5"
+example run_line("1+") == "ERR parse"
+example run_line("") == "ERR parse"
+example run_line("abc") == "ERR parse"
+example run_line("1 2") == "ERR parse"
+example run_line("((1))") == "1"
+example run_line("5%0") == "ERR div0"
+example run_line("(1/0)+") == "ERR parse"
+example run_line("1+2)") == "ERR parse"
+example run_line("(-7)/2") == "-3"
+
+// ---- Laws ----
+// Truncating division / remainder identity: (a/b)*b + a%b == a
+law div_mod_identity(a: Int, b: Int) requires b != 0
+  => quot(a, b) * b + rem(a, b) == a
+
+// Remainder sign matches left operand.
+law rem_sign_left(a: Int, b: Int) requires b != 0 and a != 0
+  => (rem(a, b) == 0) or ((rem(a, b) > 0) == (a > 0))
+
+// Division truncates toward zero.
+law quot_trunc(a: Int, b: Int) requires b != 0
+  => abs(quot(a, b) * b) <= abs(a)
+
+// Parsing a plain non-negative integer literal yields that value.
+law parse_literal(n: Int) requires n >= 0
+  => run_line(str(n)) == str(n)
+
+// Unary minus round-trips through parentheses.
+law neg_paren(n: Int) => run_line("(-" + str(n) + ")") == str(0 - n)
+
+// Addition and subtraction associativity in the grammar (left-assoc).
+law add_sub_left_assoc(a: Int, b: Int, c: Int)
+  => run_line(str(a) + "-" + str(b) + "-" + str(c)) == str(a - b - c)
+
+// Multiplication is left-assoc and matches arithmetic.
+law mul_left_assoc(a: Int, b: Int, c: Int)
+  => run_line(str(a) + "*" + str(b) + "*" + str(c)) == str(a * b * c)
+
+// Division by zero anywhere yields ERR div0 (when the rest parses).
+law div0_reported(a: Int)
+  => run_line(str(a) + "/0") == "ERR div0"
+
+// A trailing operator makes the whole line a parse error, even with div0 inside.
+law trailing_op_is_parse(a: Int)
+  => run_line(str(a) + "/0+") == "ERR parse"
+
+// Precedence: a + b*c parses as a + (b*c).
+law precedence_mul(a: Int, b: Int, c: Int)
+  => run_line(str(a) + "+" + str(b) + "*" + str(c)) == str(a + b * c)

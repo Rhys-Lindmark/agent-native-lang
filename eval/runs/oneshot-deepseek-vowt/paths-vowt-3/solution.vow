@@ -1,0 +1,213 @@
+// Shortest paths with path counts in a weighted directed graph.
+
+type Edge = {u: Int, v: Int, w: Int}
+
+fn mod_val() -> Int { return 1000000007 }
+
+// Dijkstra returning (dist, count) for source s.
+// dist uses -1 for unreachable.
+fn dijkstra(n: Int, es: List[Edge], s: Int) -> (List[Int], List[Int])
+  requires n >= 1
+  requires all(es, fn(e) => 1 <= e.u and e.u <= n and 1 <= e.v and e.v <= n and e.w >= 1)
+  ensures len(result.0) == n
+  ensures len(result.1) == n
+  ensures result.0[s - 1] == 0
+  ensures result.1[s - 1] == 1
+{
+  let dist: List[Int] = []
+  let cnt: List[Int] = []
+  let done: List[Bool] = []
+  for i in range(0, n) {
+    push(dist, -1)
+    push(cnt, 0)
+    push(done, false)
+  }
+  dist[s - 1] = 0
+  cnt[s - 1] = 1
+
+  // adjacency: for each node, list of (v, w) pairs
+  let adj: List[List[(Int, Int)]] = []
+  for i in range(0, n) {
+    let empty: List[(Int, Int)] = []
+    push(adj, empty)
+  }
+  for e in es {
+    push(adj[e.u - 1], (e.v, e.w))
+  }
+
+  loop {
+    // find unvisited node with smallest finite dist
+    let best = -1
+    let bestd = 0
+    for i in range(0, n) {
+      if not done[i] and dist[i] >= 0 {
+        if best == -1 or dist[i] < bestd {
+          best = i
+          bestd = dist[i]
+        }
+      }
+    }
+    if best == -1 { break }
+    done[best] = true
+    for (v, w) in adj[best] {
+      let nd = dist[best] + w
+      let vi = v - 1
+      if dist[vi] == -1 or nd < dist[vi] {
+        dist[vi] = nd
+        cnt[vi] = cnt[best]
+      } else if nd == dist[vi] {
+        cnt[vi] = (cnt[vi] + cnt[best]) % mod_val()
+      }
+    }
+  }
+  return (dist, cnt)
+}
+
+fn solve(n: Int, es: List[Edge], s: Int, t: Int) -> Str
+  requires n >= 1
+  requires 1 <= s and s <= n
+  requires 1 <= t and t <= n
+  requires all(es, fn(e) => 1 <= e.u and e.u <= n and 1 <= e.v and e.v <= n and e.w >= 1)
+{
+  let (dist, cnt) = dijkstra(n, es, s)
+  let d = dist[t - 1]
+  if d == -1 {
+    return "-1 0"
+  }
+  return str(d) + " " + str(cnt[t - 1])
+}
+
+fn is_int_token(t: Str) -> Bool {
+  if t == "" { return false }
+  let cs = chars(t)
+  let start = if cs[0] == "-" { 1 } else { 0 }
+  if start >= len(cs) { return false }
+  return all(slice(cs, start, len(cs)), fn(c) => is_digit(c))
+}
+
+fn parse_ints(toks: List[Str]) -> List[Int]
+  requires all(toks, fn(t) => is_int_token(t))
+{
+  let r: List[Int] = []
+  for t in toks {
+    push(r, unwrap_or(parse_int(t), 0))
+  }
+  return r
+}
+
+fn main() io {
+  let toks = words(read_all())
+  let nums = parse_ints(toks)
+  let n = nums[0]
+  let m = nums[1]
+  let es: List[Edge] = []
+  for i in range(0, m) {
+    let u = nums[2 + 3 * i]
+    let v = nums[3 + 3 * i]
+    let w = nums[4 + 3 * i]
+    push(es, {u: u, v: v, w: w})
+  }
+  let qpos = 2 + 3 * m
+  let q = nums[qpos]
+  for k in range(0, q) {
+    let s = nums[qpos + 1 + 2 * k]
+    let t = nums[qpos + 2 + 2 * k]
+    print(solve(n, es, s, t))
+  }
+}
+
+// ----- examples -----
+
+example solve(4,
+  [{u: 1, v: 2, w: 1}, {u: 1, v: 3, w: 1}, {u: 2, v: 4, w: 1},
+   {u: 3, v: 4, w: 1}, {u: 1, v: 4, w: 3}], 1, 4) == "2 2"
+
+example solve(4,
+  [{u: 1, v: 2, w: 1}, {u: 1, v: 3, w: 1}, {u: 2, v: 4, w: 1},
+   {u: 3, v: 4, w: 1}, {u: 1, v: 4, w: 3}], 4, 1) == "-1 0"
+
+example solve(1, [], 1, 1) == "0 1"
+
+example solve(2, [{u: 1, v: 2, w: 5}], 1, 2) == "5 1"
+
+example solve(2, [{u: 1, v: 2, w: 5}], 2, 1) == "-1 0"
+
+// parallel edges give distinct paths
+example solve(2, [{u: 1, v: 2, w: 3}, {u: 1, v: 2, w: 3}], 1, 2) == "3 2"
+
+// parallel edges of different weights: only shortest counted
+example solve(2, [{u: 1, v: 2, w: 3}, {u: 1, v: 2, w: 4}], 1, 2) == "3 1"
+
+// self-loop does not create shorter path to itself
+example solve(1, [{u: 1, v: 1, w: 5}], 1, 1) == "0 1"
+
+// two distinct shortest paths via different intermediate node
+example solve(3,
+  [{u: 1, v: 2, w: 1}, {u: 2, v: 3, w: 1},
+   {u: 1, v: 3, w: 2}], 1, 3) == "2 2"
+
+// diamond: 1->2->4, 1->3->4 both length 2, plus direct length 2
+example solve(4,
+  [{u: 1, v: 2, w: 1}, {u: 1, v: 3, w: 1},
+   {u: 2, v: 4, w: 1}, {u: 3, v: 4, w: 1},
+   {u: 1, v: 4, w: 2}], 1, 4) == "2 3"
+
+// ----- laws -----
+
+law dijkstra_self_dist(n: Int, es: List[Edge], s: Int)
+  requires n >= 1
+  requires 1 <= s and s <= n
+  requires all(es, fn(e) => 1 <= e.u and e.u <= n and 1 <= e.v and e.v <= n and e.w >= 1)
+  => dijkstra(n, es, s).0[s - 1] == 0
+
+law dijkstra_self_count(n: Int, es: List[Edge], s: Int)
+  requires n >= 1
+  requires 1 <= s and s <= n
+  requires all(es, fn(e) => 1 <= e.u and e.u <= n and 1 <= e.v and e.v <= n and e.w >= 1)
+  => dijkstra(n, es, s).1[s - 1] == 1
+
+law dijkstra_lengths(n: Int, es: List[Edge], s: Int)
+  requires n >= 1
+  requires 1 <= s and s <= n
+  requires all(es, fn(e) => 1 <= e.u and e.u <= n and 1 <= e.v and e.v <= n and e.w >= 1)
+  => len(dijkstra(n, es, s).0) == n and len(dijkstra(n, es, s).1) == n
+
+law dijkstra_nonneg(n: Int, es: List[Edge], s: Int)
+  requires n >= 1
+  requires 1 <= s and s <= n
+  requires all(es, fn(e) => 1 <= e.u and e.u <= n and 1 <= e.v and e.v <= n and e.w >= 1)
+  => all(dijkstra(n, es, s).0, fn(d) => d == -1 or d >= 0)
+
+law solve_unreachable(n: Int, es: List[Edge], s: Int, t: Int)
+  requires n >= 1
+  requires 1 <= s and s <= n
+  requires 1 <= t and t <= n
+  requires all(es, fn(e) => 1 <= e.u and e.u <= n and 1 <= e.v and e.v <= n and e.w >= 1)
+  requires dijkstra(n, es, s).0[t - 1] == -1
+  => solve(n, es, s, t) == "-1 0"
+
+law solve_self(n: Int, es: List[Edge], s: Int)
+  requires n >= 1
+  requires 1 <= s and s <= n
+  requires all(es, fn(e) => 1 <= e.u and e.u <= n and 1 <= e.v and e.v <= n and e.w >= 1)
+  => solve(n, es, s, s) == "0 1"
+
+law solve_count_positive(n: Int, es: List[Edge], s: Int, t: Int)
+  requires n >= 1
+  requires 1 <= s and s <= n
+  requires 1 <= t and t <= n
+  requires all(es, fn(e) => 1 <= e.u and e.u <= n and 1 <= e.v and e.v <= n and e.w >= 1)
+  requires dijkstra(n, es, s).0[t - 1] >= 0
+  => dijkstra(n, es, s).1[t - 1] >= 1 and dijkstra(n, es, s).1[t - 1] < mod_val()
+
+law solve_matches_dijkstra(n: Int, es: List[Edge], s: Int, t: Int)
+  requires n >= 1
+  requires 1 <= s and s <= n
+  requires 1 <= t and t <= n
+  requires all(es, fn(e) => 1 <= e.u and e.u <= n and 1 <= e.v and e.v <= n and e.w >= 1)
+  requires dijkstra(n, es, s).0[t - 1] >= 0
+  => solve(n, es, s, t) == str(dijkstra(n, es, s).0[t - 1]) + " " + str(dijkstra(n, es, s).1[t - 1])
+
+law parse_ints_roundtrip(xs: List[Int])
+  requires all(xs, fn(x) => x >= 0)
+  => parse_ints(map(xs, fn(x) => str(x))) == xs

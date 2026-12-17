@@ -1,0 +1,71 @@
+fn main() io {
+  let lines = read_lines()
+  let total = 0
+  let best = 0
+  let running = 0
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 {
+      continue
+    }
+    match parse_int(t) {
+      Some(x) => {
+        total = total + x
+        running = running + x
+        if running > best {
+          best = running
+        }
+      }
+      None => {
+        fail("bad integer: " + t)
+      }
+    }
+  }
+  print(total)
+  print(best)
+}
+
+example run("") == (0, 0)
+example run("3\n-10\n4\n") == (-3, 3)
+example run("5\n\n3\n") == (8, 8)
+example run("-1\n-2\n-3\n") == (-6, 0)
+example run("1\n2\n3\n") == (6, 6)
+
+fn run(s: Str) -> (Int, Int) {
+  let lines = split(s, "\n")
+  let total = 0
+  let best = 0
+  let running = 0
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 {
+      continue
+    }
+    match parse_int(t) {
+      Some(x) => {
+        total = total + x
+        running = running + x
+        if running > best {
+          best = running
+        }
+      }
+      None => {
+        fail("bad integer: " + t)
+      }
+    }
+  }
+  return (total, best)
+}
+
+law sum_matches_fold(xs: List[Int]) => {
+  let total = fold(xs, 0, fn(a, b) => a + b)
+  let s = join(map(xs, fn(x) => str(x)), "\n")
+  run(s).0 == total
+}
+
+law best_is_max_prefix(xs: List[Int]) => {
+  let s = join(map(xs, fn(x) => str(x)), "\n")
+  let (_, b) = run(s)
+  let prefixes = map(range(0, len(xs) + 1), fn(k) => fold(slice(xs, 0, k), 0, fn(a, c) => a + c))
+  b == fold(prefixes, 0, fn(a, c) => max(a, c))
+}

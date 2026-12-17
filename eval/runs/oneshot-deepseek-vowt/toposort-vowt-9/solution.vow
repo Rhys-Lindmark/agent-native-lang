@@ -1,0 +1,153 @@
+// Topological sort with lexicographic tie-breaking.
+
+type Graph = {names: List[Str], deps: Map[Str, List[Str]]}
+
+fn parse_line(line: Str) -> Opt[(Str, List[Str])]
+  ensures is_some(result) ==> len(result.0) >= 1
+{
+  let t = trim(line)
+  if len(t) == 0 { return None }
+  let colon = find(t, ":")
+  if colon < 0 { return None }
+  let name = trim(slice(t, 0, colon))
+  if len(name) == 0 { return None }
+  let rest = trim(slice(t, colon + 1, len(t)))
+  let ds = if len(rest) == 0 { [] } else { words(rest) }
+  return Some((name, ds))
+}
+
+fn add_dep(m: Map[Str, List[Str]], k: Str, v: Str)
+  ensures has(m, k)
+{
+  if !has(m, k) { m[k] = [] }
+  let cur = m[k]
+  if !contains(cur, v) { push(cur, v) }
+}
+
+fn build_graph(lines: List[Str]) -> Graph
+{
+  let names: List[Str] = []
+  let deps: Map[Str, List[Str]] = {}
+  for line in lines {
+    let p = parse_line(line)
+    match p {
+      Some(pair) => {
+        let (name, ds) = pair
+        if !has(deps, name) { deps[name] = []; push(names, name) }
+        for d in ds {
+          if !has(deps, d) { deps[d] = []; push(names, d) }
+          add_dep(deps, name, d)
+        }
+      }
+      None => {}
+    }
+  }
+  return {names: names, deps: deps}
+}
+
+fn has_cycle(g: Graph) -> Bool
+{
+  let indeg: Map[Str, Int] = {}
+  let adj: Map[Str, List[Str]] = {}
+  for n in g.names { indeg[n] = 0; adj[n] = [] }
+  for n in g.names {
+    for d in g.deps[n] {
+      push(adj[d], n)
+      indeg[n] = indeg[n] + 1
+    }
+  }
+  let ready: List[Str] = []
+  for n in g.names {
+    if indeg[n] == 0 { push(ready, n) }
+  }
+  let processed = 0
+  let total = len(g.names)
+  while len(ready) > 0 {
+    let cur = pop(ready)
+    processed = processed + 1
+    for nxt in adj[cur] {
+      indeg[nxt] = indeg[nxt] - 1
+      if indeg[nxt] == 0 { push(ready, nxt) }
+    }
+  }
+  return processed < total
+}
+
+fn topo_sort(g: Graph) -> List[Str]
+  requires !has_cycle(g)
+{
+  let indeg: Map[Str, Int] = {}
+  let adj: Map[Str, List[Str]] = {}
+  for n in g.names { indeg[n] = 0; adj[n] = [] }
+  for n in g.names {
+    for d in g.deps[n] {
+      push(adj[d], n)
+      indeg[n] = indeg[n] + 1
+    }
+  }
+  let ready: List[Str] = []
+  for n in g.names {
+    if indeg[n] == 0 { push(ready, n) }
+  }
+  let out: List[Str] = []
+  while len(ready) > 0 {
+    let sorted_ready = sort(ready)
+    let cur = sorted_ready[0]
+    let idx = index_of(ready, cur)
+    let _ = remove_at(ready, idx)
+    push(out, cur)
+    for nxt in adj[cur] {
+      indeg[nxt] = indeg[nxt] - 1
+      if indeg[nxt] == 0 { push(ready, nxt) }
+    }
+  }
+  return out
+}
+
+fn solve(lines: List[Str]) -> List[Str]
+{
+  let g = build_graph(lines)
+  if has_cycle(g) { return ["CYCLE"] }
+  return topo_sort(g)
+}
+
+fn main() io {
+  let lines = read_lines()
+  let out = solve(lines)
+  for x in out { print(x) }
+}
+
+// ---------- examples ----------
+
+example parse_line("build: compile test") == Some(("build", ["compile", "test"]))
+example parse_line("compile:") == Some(("compile", []))
+example parse_line("") == None
+example parse_line("   ") == None
+
+example solve(["build: compile test", "test: compile", "compile:"]) == ["compile", "test", "build"]
+example solve(["a: b", "b: a"]) == ["CYCLE"]
+example solve([]) == []
+example solve(["a: a"]) == ["CYCLE"]
+example solve(["x: y z", "y: z"]) == ["z", "y", "x"]
+example solve(["b:", "a:"]) == ["a", "b"]
+example solve(["a: c", "b: c", "c:"]) == ["c", "a", "b"]
+example solve(["m: n", "n: o", "o:"]) == ["o", "n", "m"]
+example solve(["a: b", "a: c", "b:", "c:"]) == ["b", "c", "a"]
+example solve(["", "a: b", "", "b:"]) == ["b", "a"]
+
+// ---------- laws ----------
+
+law topo_contains_all(g: Graph) => len(topo_sort(g)) == len(g.names)
+
+law topo_no_dupes(g: Graph) =>
+  all(g.names, fn(n) => contains(topo_sort(g), n))
+
+law topo_respects_deps(g: Graph) =>
+  all(g.names, fn(n) =>
+    all(g.deps[n], fn(d) => index_of(topo_sort(g), d) < index_of(topo_sort(g), n)))
+
+law cycle_iff_no_order(g: Graph) =>
+  has_cycle(g) == (len(topo_sort(g)) < len(g.names))
+
+law parse_roundtrip_name(s: Str) =>
+  is_some(parse_line(s + ":")) ==> parse_line(s + ":").0 == trim(s)

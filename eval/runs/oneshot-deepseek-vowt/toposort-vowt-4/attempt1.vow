@@ -1,0 +1,192 @@
+// Topological sort with lexicographically-smallest-first tie-breaking.
+
+type Graph = {edges: Map[Str, List[Str]], nodes: List[Str]}
+
+fn parse_line(line: Str) -> Opt[(Str, List[Str])] {
+  let t = trim(line)
+  if len(t) == 0 { return None }
+  let idx = find(t, ":")
+  if idx < 0 { return None }
+  let name = trim(slice(t, 0, idx))
+  let rest = trim(slice(t, idx + 1, len(t)))
+  let deps = if len(rest) == 0 { [] } else { words(rest) }
+  return Some((name, deps))
+}
+
+fn build_graph(lines: List[Str]) -> Graph {
+  let mut edges: Map[Str, List[Str]] = {}
+  let mut nodes: Map[Str, Bool] = {}
+  for line in lines {
+    match parse_line(line) {
+      Some(pair) => {
+        let (name, deps) = pair
+        if !has(nodes, name) { nodes[name] = true }
+        if !has(edges, name) { edges[name] = [] }
+        for d in deps {
+          if !has(nodes, d) { nodes[d] = true }
+          if !has(edges, d) { edges[d] = [] }
+          if !contains(edges[name], d) { push(edges[name], d) }
+        }
+      }
+      None => {}
+    }
+  }
+  return {edges: edges, nodes: keys(nodes)}
+}
+
+fn topo(g: Graph) -> List[Str] {
+  // Compute indegree: for each node, count of deps not yet emitted.
+  // We do Kahn's algorithm. deps of n are g.edges[n]; edge n -> d means d must come before n.
+  // So indegree[n] = number of d in edges[n] that have not been emitted.
+  // Reverse adjacency: dependents[d] = list of n such that d in edges[n].
+  let mut indeg: Map[Str, Int] = {}
+  let mut dependents: Map[Str, List[Str]] = {}
+  for n in g.nodes {
+    indeg[n] = 0
+    dependents[n] = []
+  }
+  for n in g.nodes {
+    for d in g.edges[n] {
+      indeg[n] = indeg[n] + 1
+      push(dependents[d], n)
+    }
+  }
+  // Ready set: nodes with indeg 0. Use a sorted list maintained manually.
+  let mut ready: List[Str] = []
+  for n in g.nodes {
+    if indeg[n] == 0 { push(ready, n) }
+  }
+  ready = sort(ready)
+  let mut result: List[Str] = []
+  while len(ready) > 0 {
+    let n = ready[0]
+    remove_at(ready, 0)
+    push(result, n)
+    let ds = dependents[n]
+    let ds_sorted = sort(ds)
+    for d in ds_sorted {
+      indeg[d] = indeg[d] - 1
+      if indeg[d] == 0 {
+        // insert d into ready keeping sorted order
+        let mut i = 0
+        while i < len(ready) and ready[i] < d { i = i + 1 }
+        insert(ready, i, d)
+      }
+    }
+  }
+  if len(result) < len(g.nodes) { return ["CYCLE"] }
+  return result
+}
+
+fn solve(lines: List[Str]) -> List[Str] {
+  return topo(build_graph(lines))
+}
+
+fn main() io {
+  let lines = read_lines()
+  let out = solve(lines)
+  for x in out { print(x) }
+}
+
+// --- Examples ---
+
+example solve(["build: compile test", "test: compile", "compile:"]) == ["compile", "test", "build"]
+example solve(["a: b", "b: a"]) == ["CYCLE"]
+example solve([]) == []
+example solve([""]) == []
+example solve(["  ", ""]) == []
+example solve(["x:"]) == ["x"]
+example solve(["a: a"]) == ["CYCLE"]
+example solve(["b: a", "a:"]) == ["a", "b"]
+example solve(["c:", "a:", "b:"]) == ["a", "b", "c"]
+example solve(["b: a", "c: a", "a:"]) == ["a", "b", "c"]
+example solve(["a: b c", "b:", "c:"]) == ["b", "c", "a"]
+example solve(["a: c", "b: c", "c:"]) == ["c", "a", "b"]
+example solve(["z: y", "y: x", "x:"]) == ["x", "y", "z"]
+example solve(["m: a b", "a:", "b:", "n: a"]) == ["a", "b", "m", "n"]
+example solve(["a: b", "a: c", "b:", "c:"]) == ["b", "c", "a"]
+example solve(["a: b", "b: c", "c: a"]) == ["CYCLE"]
+example solve(["a:", "b: a", "c: b", "d: c"]) == ["a", "b", "c", "d"]
+example solve(["foo: bar baz", "bar:", "baz: bar"]) == ["bar", "baz", "foo"]
+example solve(["x: y z", "y:", "z:", "w: x"]) == ["y", "z", "x", "w"]
+example solve(["a: b", "b:", "c: d", "d: c"]) == ["CYCLE"]
+example solve(["a: b", "b:", "c: d", "d:"]) == ["b", "d", "a", "c"]
+
+// --- Laws ---
+
+law topo_contains_all(g: Graph) => {
+  let r = topo(g)
+  if r == ["CYCLE"] { return true }
+  let sorted_r = sort(r)
+  let sorted_n = sort(g.nodes)
+  return sorted_r == sorted_n
+}
+
+law topo_respects_deps(g: Graph) => {
+  let r = topo(g)
+  if r == ["CYCLE"] { return true }
+  let mut pos: Map[Str, Int] = {}
+  let mut i = 0
+  for n in r { pos[n] = i; i = i + 1 }
+  for n in r {
+    for d in g.edges[n] {
+      if pos[d] >= pos[n] { return false }
+    }
+  }
+  return true
+}
+
+law topo_detects_cycle(g: Graph) => {
+  // If any node depends on itself, must be CYCLE.
+  let mut has_self = false
+  for n in g.nodes {
+    if contains(g.edges[n], n) { has_self = true }
+  }
+  if has_self { return topo(g) == ["CYCLE"] }
+  return true
+}
+
+law topo_no_cycle_when_acyclic(g: Graph) => {
+  // If topo returns non-CYCLE, every dep must appear earlier (already covered by topo_respects_deps).
+  // Conversely if topo returns CYCLE, there must be a genuine cycle.
+  let r = topo(g)
+  if r != ["CYCLE"] { return true }
+  // find a cycle: node whose deps form a cycle among themselves
+  // just check: there exists a node n reachable from itself via edges
+  let mut cyc = false
+  for start in g.nodes {
+    let mut seen: Map[Str, Bool] = {}
+    let mut stack: List[Str] = []
+    for d in g.edges[start] { push(stack, d) }
+    while len(stack) > 0 {
+      let cur = stack[len(stack) - 1]
+      remove_at(stack, len(stack) - 1)
+      if cur == start { cyc = true; break }
+      if has(seen, cur) { continue }
+      seen[cur] = true
+      for d in g.edges[cur] { push(stack, d) }
+    }
+    if cyc { break }
+  }
+  return cyc
+}
+
+law topo_greedy_lex(g: Graph) => {
+  // At each step, the emitted node is the smallest among currently-ready nodes.
+  let r = topo(g)
+  if r == ["CYCLE"] { return true }
+  let mut emitted: Map[Str, Bool] = {}
+  for n in r {
+    // n must be the smallest node with all deps emitted
+    for m in g.nodes {
+      if has(emitted, m) { continue }
+      let mut ready = true
+      for d in g.edges[m] {
+        if !has(emitted, d) { ready = false; break }
+      }
+      if ready and m < n { return false }
+    }
+    emitted[n] = true
+  }
+  return true
+}

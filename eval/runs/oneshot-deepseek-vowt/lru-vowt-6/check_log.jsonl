@@ -1,0 +1,2 @@
+{"ts": 1797467143.193849, "static_ok": false, "static_s": 0.026, "passed": 0, "total": 1, "src_bytes": 4124, "diag": "error[E260] at solution.vow:19:17: 'remove_at' changes 'cache', which is a parameter not declared var\n  fix: declare the parameter as var to let this function change the caller's value: fn lru_get(var cache: ...)\n1 error; nothing was run\n"}
+{"ts": 1797467146.821538, "static_ok": true, "static_s": 0.054, "passed": 1, "total": 1, "src_bytes": 4089}

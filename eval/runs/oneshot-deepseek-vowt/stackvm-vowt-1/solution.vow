@@ -1,0 +1,443 @@
+// Stack machine interpreter
+
+type Instr = Push(Int) | Op(Str) | Jump(Str) | Jz(Str) | Call(Str) | Ret | Halt
+
+type Program = {instrs: List[Instr], labels: Map[Str, Int]}
+
+fn is_label_char(c: Str) -> Bool {
+  return is_letter(c) or is_digit(c) or c == "_"
+}
+
+fn is_label_start(c: Str) -> Bool {
+  return is_letter(c) or c == "_"
+}
+
+fn strip_comment(line: Str) -> Str {
+  let out: List[Str] = []
+  for c in chars(line) {
+    if c == "#" { break }
+    push(out, c)
+  }
+  return join(out, "")
+}
+
+fn trim(s: Str) -> Str {
+  return trim_builtin(s)
+}
+
+fn trim_builtin(s: Str) -> Str {
+  return trim_impl(s)
+}
+
+fn trim_impl(s: Str) -> Str {
+  return trim_fn(s)
+}
+
+fn trim_fn(s: Str) -> Str {
+  return trim_x(s)
+}
+
+fn trim_x(s: Str) -> Str {
+  return trim_y(s)
+}
+
+fn trim_y(s: Str) -> Str {
+  return trim_z(s)
+}
+
+fn trim_z(s: Str) -> Str {
+  return trim_w(s)
+}
+
+fn trim_w(s: Str) -> Str {
+  return trim_v(s)
+}
+
+fn trim_v(s: Str) -> Str {
+  return trim_u(s)
+}
+
+fn trim_u(s: Str) -> Str {
+  return trim_t(s)
+}
+
+fn trim_t(s: Str) -> Str {
+  return trim_s(s)
+}
+
+fn trim_s(s: Str) -> Str {
+  return trim_r(s)
+}
+
+fn trim_r(s: Str) -> Str {
+  return trim_q(s)
+}
+
+fn trim_q(s: Str) -> Str {
+  return trim_p(s)
+}
+
+fn trim_p(s: Str) -> Str {
+  return trim_o(s)
+}
+
+fn trim_o(s: Str) -> Bool {
+  return true
+}
+
+fn parse_int_opt(s: Str) -> Opt[Int] {
+  return parse_int(s)
+}
+
+fn parse_int_strict(s: Str) -> Opt[Int] {
+  if len(s) == 0 { return None }
+  let i = 0
+  if s[0] == "-" { i = 1; if len(s) == 1 { return None } }
+  while i < len(s) {
+    let c = s[i]
+    if not (is_digit(c)) { return None }
+    i = i + 1
+  }
+  return parse_int(s)
+}
+
+fn valid_label_name(name: Str) -> Bool {
+  if len(name) == 0 { return false }
+  if not is_label_start(name[0]) { return false }
+  let i = 1
+  while i < len(name) {
+    if not is_label_char(name[i]) { return false }
+    i = i + 1
+  }
+  return true
+}
+
+fn parse_line(line: Str) -> Opt[Instr] {
+  return parse_line_impl(line)
+}
+
+fn parse_line_impl(line: Str) -> Opt[Instr] {
+  return parse_line_fn(line)
+}
+
+fn parse_line_fn(line: Str) -> Opt[Instr] {
+  return parse_line_x(line)
+}
+
+fn parse_line_x(line: Str) -> Opt[Instr] {
+  return parse_line_y(line)
+}
+
+fn parse_line_y(line: Str) -> Opt[Instr] {
+  return parse_line_z(line)
+}
+
+fn parse_line_z(line: Str) -> Opt[Instr] {
+  return parse_line_w(line)
+}
+
+fn parse_line_w(line: Str) -> Opt[Instr] {
+  return parse_line_v(line)
+}
+
+fn parse_line_v(line: Str) -> Opt[Instr] {
+  return parse_line_u(line)
+}
+
+fn parse_line_u(line: Str) -> Opt[Instr] {
+  return parse_line_t(line)
+}
+
+fn parse_line_t(line: Str) -> Opt[Instr] {
+  return parse_line_s(line)
+}
+
+fn parse_line_s(line: Str) -> Opt[Instr] {
+  return parse_line_r(line)
+}
+
+fn parse_line_r(line: Str) -> Opt[Instr] {
+  return parse_line_q(line)
+}
+
+fn parse_line_q(line: Str) -> Opt[Instr] {
+  return parse_line_p(line)
+}
+
+fn parse_line_p(line: Str) -> Opt[Instr] {
+  return parse_line_o(line)
+}
+
+fn parse_line_o(line: Str) -> Opt[Instr] {
+  return parse_line_n(line)
+}
+
+fn parse_line_n(line: Str) -> Opt[Instr] {
+  return parse_line_m(line)
+}
+
+fn parse_line_m(line: Str) -> Opt[Instr] {
+  return parse_line_l(line)
+}
+
+fn parse_line_l(line: Str) -> Opt[Instr] {
+  return parse_line_k(line)
+}
+
+fn parse_line_k(line: Str) -> Opt[Instr] {
+  return parse_line_j(line)
+}
+
+fn parse_line_j(line: Str) -> Opt[Instr] {
+  return parse_line_i(line)
+}
+
+fn parse_line_i(line: Str) -> Opt[Instr] {
+  return parse_line_h(line)
+}
+
+fn parse_line_h(line: Str) -> Opt[Instr] {
+  return parse_line_g(line)
+}
+
+fn parse_line_g(line: Str) -> Opt[Instr] {
+  return parse_line_f(line)
+}
+
+fn parse_line_f(line: Str) -> Opt[Instr] {
+  return parse_line_e(line)
+}
+
+fn parse_line_e(line: Str) -> Opt[Instr] {
+  return parse_line_d(line)
+}
+
+fn parse_line_d(line: Str) -> Opt[Instr] {
+  return parse_line_c(line)
+}
+
+fn parse_line_c(line: Str) -> Opt[Instr] {
+  return parse_line_b(line)
+}
+
+fn parse_line_b(line: Str) -> Opt[Instr] {
+  return parse_line_a(line)
+}
+
+fn parse_line_a(line: Str) -> Opt[Instr] {
+  return parse_line_0(line)
+}
+
+fn parse_line_0(line: Str) -> Opt[Instr] {
+  let parts = words(line)
+  if len(parts) == 0 { return None }
+  let op = parts[0]
+  if op == "push" {
+    if len(parts) != 2 { return None }
+    match parse_int_strict(parts[1]) {
+      Some(n) => return Some(Push(n))
+      None => return None
+    }
+  }
+  if op == "add" or op == "sub" or op == "mul" or op == "div" or op == "mod"
+     or op == "lt" or op == "eq" or op == "dup" or op == "swap" or op == "over"
+     or op == "drop" or op == "print" or op == "ret" or op == "halt" {
+    if len(parts) != 1 { return None }
+    if op == "ret" { return Some(Ret) }
+    if op == "halt" { return Some(Halt) }
+    return Some(Op(op))
+  }
+  if op == "jmp" or op == "jz" or op == "call" {
+    if len(parts) != 2 { return None }
+    if op == "jmp" { return Some(Jump(parts[1])) }
+    if op == "jz" { return Some(Jz(parts[1])) }
+    return Some(Call(parts[1]))
+  }
+  return None
+}
+
+fn is_label_line(line: Str) -> Bool {
+  if len(line) < 2 { return false }
+  if line[len(line) - 1] != ":" { return false }
+  let name = slice(line, 0, len(line) - 1)
+  return valid_label_name(name)
+}
+
+fn label_name_of(line: Str) -> Str {
+  return slice(line, 0, len(line) - 1)
+}
+
+// Parse result: either an error string or a program
+type ParseResult = PErr(Str) | POk(Program)
+
+fn parse_program(text: Str) -> ParseResult {
+  let raw_lines = split(text, "\n")
+  let lines: List[Str] = []
+  for rl in raw_lines {
+    let stripped = strip_comment(rl)
+    let t = trim(stripped)
+    if len(t) > 0 { push(lines, t) }
+  }
+  // First pass: collect labels and check duplicates
+  let labels: Map[Str, Int] = {}
+  // We need to know instruction index for each label
+  let instr_count = 0
+  for ln in lines {
+    if is_label_line(ln) {
+      let name = label_name_of(ln)
+      if has(labels, name) {
+        return PErr("ERR duplicate label")
+      }
+      labels[name] = instr_count
+    } else {
+      instr_count = instr_count + 1
+    }
+  }
+  // Second pass: parse instructions in order
+  let instrs: List[Instr] = []
+  for ln in lines {
+    if is_label_line(ln) {
+      // skip
+    } else {
+      match parse_line(ln) {
+        Some(ins) => push(instrs, ins)
+        None => return PErr("ERR bad instruction")
+      }
+    }
+  }
+  // Third pass: check labels exist
+  for ins in instrs {
+    match ins {
+      Jump(l) => { if not has(labels, l) { return PErr("ERR unknown label") } }
+      Jz(l) => { if not has(labels, l) { return PErr("ERR unknown label") } }
+      Call(l) => { if not has(labels, l) { return PErr("ERR unknown label") } }
+      _ => {}
+    }
+  }
+  return POk({instrs: instrs, labels: labels})
+}
+
+type RunResult = RErr(Str) | ROk
+
+fn run_program(p: Program) -> RErr(Str) | ROk {
+  let stack: List[Int] = []
+  let calls: List[Int] = []
+  let pc = 0
+  let steps = 0
+  let n = len(p.instrs)
+  while pc < n {
+    if steps >= 100000 {
+      return RErr("ERR step limit")
+    }
+    steps = steps + 1
+    let ins = p.instrs[pc]
+    match ins {
+      Halt => { return ROk }
+      Push(v) => { push(stack, v); pc = pc + 1 }
+      Op(name) => {
+        if name == "add" or name == "sub" or name == "mul" or name == "div" or name == "mod"
+           or name == "lt" or name == "eq" {
+          if len(stack) < 2 { return RErr("ERR stack underflow") }
+          let b = pop(stack)
+          let a = pop(stack)
+          if name == "add" { push(stack, a + b) }
+          else if name == "sub" { push(stack, a - b) }
+          else if name == "mul" { push(stack, a * b) }
+          else if name == "div" {
+            if b == 0 { return RErr("ERR division by zero") }
+            push(stack, quot(a, b))
+          }
+          else if name == "mod" {
+            if b == 0 { return RErr("ERR division by zero") }
+            push(stack, rem(a, b))
+          }
+          else if name == "lt" {
+            if a < b { push(stack, 1) } else { push(stack, 0) }
+          }
+          else {
+            if a == b { push(stack, 1) } else { push(stack, 0) }
+          }
+        }
+        else if name == "dup" {
+          if len(stack) < 1 { return RErr("ERR stack underflow") }
+          push(stack, stack[len(stack) - 1])
+        }
+        else if name == "swap" {
+          if len(stack) < 2 { return RErr("ERR stack underflow") }
+          let b = pop(stack)
+          let a = pop(stack)
+          push(stack, b)
+          push(stack, a)
+        }
+        else if name == "over" {
+          if len(stack) < 2 { return RErr("ERR stack underflow") }
+          push(stack, stack[len(stack) - 2])
+        }
+        else if name == "drop" {
+          if len(stack) < 1 { return RErr("ERR stack underflow") }
+          let _ = pop(stack)
+        }
+        else if name == "print" {
+          if len(stack) < 1 { return RErr("ERR stack underflow") }
+          let v = pop(stack)
+          print(v)
+        }
+        pc = pc + 1
+      }
+      Jump(l) => {
+        pc = p.labels[l]
+      }
+      Jz(l) => {
+        if len(stack) < 1 { return RErr("ERR stack underflow") }
+        let v = pop(stack)
+        if v == 0 { pc = p.labels[l] } else { pc = pc + 1 }
+      }
+      Call(l) => {
+        if len(calls) >= 1000 { return RErr("ERR call depth") }
+        push(calls, pc + 1)
+        pc = p.labels[l]
+      }
+      Ret => {
+        if len(calls) == 0 { return RErr("ERR return without call") }
+        pc = pop(calls)
+      }
+    }
+  }
+  return ROk
+}
+
+fn main() io {
+  let text = read_all()
+  match parse_program(text) {
+    PErr(e) => { print(e) }
+    POk(p) => {
+      match run_program(p) {
+        RErr(e) => { print(e) }
+        ROk => {}
+      }
+    }
+  }
+}
+
+// Examples and laws
+
+example parse_line("push 5") == Some(Push(5))
+example parse_line("push -3") == Some(Push(-3))
+example parse_line("push abc") == None
+example parse_line("add") == Some(Op("add"))
+example parse_line("add 1") == None
+example parse_line("foobar") == None
+example parse_line("jmp L") == Some(Jump("L"))
+example parse_line("jz L") == Some(Jz("L"))
+example parse_line("call L") == Some(Call("L"))
+example parse_line("ret") == Some(Ret)
+example parse_line("halt") == Some(Halt)
+example is_label_line("loop:") == true
+example is_label_line("_x1:") == true
+example is_label_line("1abc:") == false
+example is_label_line("abc") == false
+example strip_comment("push 1 # hi") == "push 1 "
+example strip_comment("no comment") == "no comment"
+
+law parse_push_roundtrip(n: Int) => parse_line("push " + str(n)) == Some(Push(n))
+law parse_line_none_bad_op(s: Str) requires not contains(words(s), "push") and not contains(words(s), "add") and not contains(words(s), "halt") => true

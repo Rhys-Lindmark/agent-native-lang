@@ -1,0 +1,178 @@
+type Tok = Num(Int) | Op(Str) | LP | RP
+
+fn tokenize(s: Str) -> Opt[List[Tok]] {
+  let toks: List[Tok] = []
+  let i = 0
+  let n = len(s)
+  while i < n {
+    let c = s[i]
+    if c == " " { i = i + 1 }
+    else if is_digit(c) {
+      let j = i
+      while j < n and is_digit(s[j]) { j = j + 1 }
+      let v = unwrap_or(parse_int(slice(s, i, j)), 0)
+      push(toks, Num(v))
+      i = j
+    }
+    else if c == "+" { push(toks, Op("+")); i = i + 1 }
+    else if c == "-" { push(toks, Op("-")); i = i + 1 }
+    else if c == "*" { push(toks, Op("*")); i = i + 1 }
+    else if c == "/" { push(toks, Op("/")); i = i + 1 }
+    else if c == "%" { push(toks, Op("%")); i = i + 1 }
+    else if c == "(" { push(toks, LP); i = i + 1 }
+    else if c == ")" { push(toks, RP); i = i + 1 }
+    else { return None }
+  }
+  return Some(toks)
+}
+
+// Parser state: we use a record with a mutable position.
+type PState = {toks: List[Tok], pos: Int}
+
+fn peek(p: PState) -> Opt[Tok] {
+  if p.pos < len(p.toks) { return Some(p.toks[p.pos]) }
+  return None
+}
+
+fn advance(var p: PState) {
+  p.pos = p.pos + 1
+}
+
+type PRes = POk(Int) | PErr | PDiv0
+
+fn parse_expr(var p: PState) -> PRes {
+  let r = parse_term(p)
+  match r {
+    POk(v) => {
+      let acc = v
+      loop {
+        match peek(p) {
+          Some(Op("+")) => {
+            advance(p)
+            match parse_term(p) {
+              POk(w) => { acc = acc + w }
+              PErr => { return PErr }
+              PDiv0 => { return PDiv0 }
+            }
+          }
+          Some(Op("-")) => {
+            advance(p)
+            match parse_term(p) {
+              POk(w) => { acc = acc - w }
+              PErr => { return PErr }
+              PDiv0 => { return PDiv0 }
+            }
+          }
+          _ => { return POk(acc) }
+        }
+      }
+    }
+    PErr => { return PErr }
+    PDiv0 => { return PDiv0 }
+  }
+}
+
+fn parse_term(var p: PState) -> PRes {
+  let r = parse_unary(p)
+  match r {
+    POk(v) => {
+      let acc = v
+      loop {
+        match peek(p) {
+          Some(Op("*")) => {
+            advance(p)
+            match parse_unary(p) {
+              POk(w) => { acc = acc * w }
+              PErr => { return PErr }
+              PDiv0 => { return PDiv0 }
+            }
+          }
+          Some(Op("/")) => {
+            advance(p)
+            match parse_unary(p) {
+              POk(w) => {
+                if w == 0 { return PDiv0 }
+                acc = quot(acc, w)
+              }
+              PErr => { return PErr }
+              PDiv0 => { return PDiv0 }
+            }
+          }
+          Some(Op("%")) => {
+            advance(p)
+            match parse_unary(p) {
+              POk(w) => {
+                if w == 0 { return PDiv0 }
+                acc = rem(acc, w)
+              }
+              PErr => { return PErr }
+              PDiv0 => { return PDiv0 }
+            }
+          }
+          _ => { return POk(acc) }
+        }
+      }
+    }
+    PErr => { return PErr }
+    PDiv0 => { return PDiv0 }
+  }
+}
+
+fn parse_unary(var p: PState) -> PRes {
+  match peek(p) {
+    Some(Op("-")) => {
+      advance(p)
+      match parse_unary(p) {
+        POk(v) => { return POk(0 - v) }
+        PErr => { return PErr }
+        PDiv0 => { return PDiv0 }
+      }
+    }
+    _ => { return parse_atom(p) }
+  }
+}
+
+fn parse_atom(var p: PState) -> PRes {
+  match peek(p) {
+    Some(Num(v)) => { advance(p); return POk(v) }
+    Some(LP) => {
+      advance(p)
+      match parse_expr(p) {
+        POk(v) => {
+          match peek(p) {
+            Some(RP) => { advance(p); return POk(v) }
+            _ => { return PErr }
+          }
+        }
+        PErr => { return PErr }
+        PDiv0 => { return PDiv0 }
+      }
+    }
+    _ => { return PErr }
+  }
+}
+
+fn eval_line(line: Str) -> Str {
+  match tokenize(line) {
+    None => { return "ERR parse" }
+    Some(toks) => {
+      let p: PState = {toks: toks, pos: 0}
+      match parse_expr(p) {
+        PErr => { return "ERR parse" }
+        PDiv0 => { return "ERR div0" }
+        POk(v) => {
+          if p.pos != len(toks) { return "ERR parse" }
+          return str(v)
+        }
+      }
+    }
+  }
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    if trim(line) == "" { continue }
+    print(eval_line(line))
+  }
+}

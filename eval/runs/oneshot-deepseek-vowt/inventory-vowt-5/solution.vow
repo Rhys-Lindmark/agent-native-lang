@@ -1,0 +1,12 @@
+law add_increases_stock(sku: Str, q1: Int, q2: Int)
+  requires q1 > 0 and q2 > 0 and len(sku) > 0 and not contains(chars(sku), " ")
+  => {
+    let st = new_state()
+    let _ = process_line(st, "ADD " + sku + " " + str(q1))
+    let _ = process_line(st, "ADD " + sku + " " + str(q2))
+    let ok = match get(st.skus, sku) {
+      Some(sk) => sk.stock == q1 + q2 and sk.reserved == 0
+      None => false
+    }
+    ok
+  }

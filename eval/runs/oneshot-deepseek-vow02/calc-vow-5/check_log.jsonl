@@ -1,0 +1,2 @@
+{"ts": 1797466829.6831229, "static_ok": false, "static_s": 0.033, "passed": 0, "total": 1, "src_bytes": 4342, "diag": "error[E111] at solution.vow:30:16: expected a field name but found 'var'\n  fix: 'var' is a keyword; pick another name\n1 error; nothing was run\n"}
+{"ts": 1797466832.9376771, "static_ok": false, "static_s": 0.025, "passed": 0, "total": 1, "src_bytes": 4229, "diag": "error[E110] at solution.vow:50:18: expected ',' but found '('\n  fix: insert ','\n1 error; nothing was run\n"}

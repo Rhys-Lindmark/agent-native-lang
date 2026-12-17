@@ -1,0 +1,104 @@
+type Interval = {lo: Int, hi: Int}
+
+fn parse_interval(line: Str) -> Interval
+  requires len(words(line)) == 2
+{
+  let ws = words(line)
+  let a = unwrap_or(parse_int(ws[0]), 0)
+  let b = unwrap_or(parse_int(ws[1]), 0)
+  return {lo: a, hi: b}
+}
+
+fn merge_sorted(xs: List[Interval]) -> List[Interval]
+  requires all(xs, fn(i) => i.lo <= i.hi)
+  ensures all(result, fn(i) => i.lo <= i.hi)
+{
+  if len(xs) == 0 { return [] }
+  let sorted = sort_by(xs, fn(i) => (i.lo, i.hi))
+  let mut out: List[Interval] = []
+  push(out, sorted[0])
+  let mut k = 1
+  while k < len(sorted) {
+    let cur = sorted[k]
+    let last = out[len(out) - 1]
+    if cur.lo <= last.hi + 1 {
+      out[len(out) - 1] = {lo: last.lo, hi: max(last.hi, cur.hi)}
+    } else {
+      push(out, cur)
+    }
+    k = k + 1
+  }
+  return out
+}
+
+fn merge(xs: List[Interval]) -> List[Interval]
+  requires all(xs, fn(i) => i.lo <= i.hi)
+  ensures all(result, fn(i) => i.lo <= i.hi)
+  ensures len(result) <= len(xs)
+{
+  return merge_sorted(xs)
+}
+
+fn overlaps_or_adjacent(a: Interval, b: Interval) -> Bool {
+  return a.lo <= b.hi + 1 and b.lo <= a.hi + 1
+}
+
+example merge([]) == []
+example merge([{lo: 1, hi: 3}, {lo: 2, hi: 6}, {lo: 8, hi: 10}]) == [{lo: 1, hi: 6}, {lo: 8, hi: 10}]
+example merge([{lo: 1, hi: 2}, {lo: 3, hi: 4}]) == [{lo: 1, hi: 4}]
+example merge([{lo: 1, hi: 2}, {lo: 4, hi: 5}]) == [{lo: 1, hi: 2}, {lo: 4, hi: 5}]
+example merge([{lo: 5, hi: 5}]) == [{lo: 5, hi: 5}]
+example merge([{lo: 1, hi: 10}, {lo: 2, hi: 3}]) == [{lo: 1, hi: 10}]
+example merge([{lo: 3, hi: 4}, {lo: 1, hi: 2}]) == [{lo: 1, hi: 4}]
+example merge([{lo: -5, hi: -3}, {lo: -2, hi: 0}]) == [{lo: -5, hi: 0}]
+example merge([{lo: 0, hi: 0}, {lo: 2, hi: 2}]) == [{lo: 0, hi: 0}, {lo: 2, hi: 2}]
+example merge([{lo: 0, hi: 0}, {lo: 1, hi: 1}]) == [{lo: 0, hi: 1}]
+example merge([{lo: 0, hi: 5}, {lo: 1, hi: 2}, {lo: 3, hi: 4}]) == [{lo: 0, hi: 5}]
+
+law merge_preserves_union(xs: List[Interval]) requires all(xs, fn(i) => i.lo <= i.hi)
+  => all(xs, fn(i) => any(merge(xs), fn(j) => j.lo <= i.lo and i.hi <= j.hi))
+
+law merge_sorted_by_start(xs: List[Interval]) requires all(xs, fn(i) => i.lo <= i.hi)
+  => sorted_starts(merge(xs))
+
+law merge_disjoint(xs: List[Interval]) requires all(xs, fn(i) => i.lo <= i.hi)
+  => disjoint(merge(xs))
+
+law merge_idempotent(xs: List[Interval]) requires all(xs, fn(i) => i.lo <= i.hi)
+  => merge(merge(xs)) == merge(xs)
+
+fn sorted_starts(xs: List[Interval]) -> Bool {
+  let mut ok = true
+  let mut k = 1
+  while k < len(xs) {
+    if xs[k].lo <= xs[k-1].lo { ok = false }
+    k = k + 1
+  }
+  return ok
+}
+
+fn disjoint(xs: List[Interval]) -> Bool {
+  let mut ok = true
+  let mut k = 1
+  while k < len(xs) {
+    if xs[k].lo <= xs[k-1].hi + 1 { ok = false }
+    k = k + 1
+  }
+  return ok
+}
+
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 { return }
+  let n = unwrap_or(parse_int(trim(lines[0])), 0)
+  let mut xs: List[Interval] = []
+  let mut k = 1
+  while k <= n and k < len(lines) {
+    push(xs, parse_interval(lines[k]))
+    k = k + 1
+  }
+  let merged = merge(xs)
+  for iv in merged {
+    print(str(iv.lo) + " " + str(iv.hi))
+  }
+}

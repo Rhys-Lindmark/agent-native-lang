@@ -1,0 +1,206 @@
+// LRU cache simulation.
+
+type Entry = {key: Str, val: Str}
+
+type Cache = {cap: Int, items: List[Entry]}
+
+fn new_cache(cap: Int) -> Cache
+  requires cap >= 0
+  ensures len(result.items) == 0
+  ensures result.cap == cap
+{
+  return {cap: cap, items: []}
+}
+
+fn find_idx(items: List[Entry], k: Str) -> Int
+  ensures result >= -1
+  ensures result < len(items)
+{
+  let i = 0
+  while i < len(items) {
+    if items[i].key == k { return i }
+    i = i + 1
+  }
+  return -1
+}
+
+fn touch(var items: List[Entry], i: Int)
+  requires i >= 0
+  requires i < len(items)
+{
+  let e = items[i]
+  remove_at(items, i)
+  push(items, e)
+}
+
+fn get_value(var c: Cache, k: Str) -> Opt[Str]
+  requires c.cap >= 0
+  requires len(c.items) <= c.cap
+  ensures len(c.items) <= c.cap
+{
+  let i = find_idx(c.items, k)
+  if i == -1 { return None }
+  let v = c.items[i].val
+  touch(c.items, i)
+  return Some(v)
+}
+
+fn put_value(var c: Cache, k: Str, v: Str)
+  requires c.cap >= 0
+  requires len(c.items) <= c.cap
+  ensures len(c.items) <= c.cap
+{
+  if c.cap == 0 { return }
+  let i = find_idx(c.items, k)
+  if i != -1 {
+    remove_at(c.items, i)
+    push(c.items, {key: k, val: v})
+  } else {
+    push(c.items, {key: k, val: v})
+    if len(c.items) > c.cap {
+      remove_at(c.items, 0)
+    }
+  }
+}
+
+fn step(var c: Cache, line: Str) -> Opt[Str]
+  requires c.cap >= 0
+  requires len(c.items) <= c.cap
+  ensures len(c.items) <= c.cap
+{
+  let parts = words(line)
+  if len(parts) == 0 { return None }
+  if parts[0] == "GET" {
+    if len(parts) < 2 { return None }
+    return get_value(c, parts[1])
+  }
+  if parts[0] == "PUT" {
+    if len(parts) < 3 { return None }
+    put_value(c, parts[1], parts[2])
+    return None
+  }
+  return None
+}
+
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 { return }
+  let cap_opt = parse_int(lines[0])
+  let cap = unwrap_or(cap_opt, 0)
+  let c = new_cache(cap)
+  let i = 1
+  while i < len(lines) {
+    let out = step(c, lines[i])
+    match out {
+      Some(v) => print(v),
+      None => {}
+    }
+    i = i + 1
+  }
+}
+
+// ---- Examples ----
+
+example new_cache(0).cap == 0
+example len(new_cache(3).items) == 0
+
+example find_idx([], "a") == -1
+example find_idx([{key: "a", val: "1"}, {key: "b", val: "2"}], "a") == 0
+example find_idx([{key: "a", val: "1"}, {key: "b", val: "2"}], "b") == 1
+example find_idx([{key: "a", val: "1"}], "z") == -1
+
+example get_value(new_cache(2), "a") == None
+
+example {
+  let c = new_cache(2)
+  put_value(c, "a", "1")
+  get_value(c, "a")
+} == Some("1")
+
+example {
+  let c = new_cache(2)
+  put_value(c, "a", "1")
+  put_value(c, "b", "2")
+  get_value(c, "a")
+  put_value(c, "c", "3")
+  get_value(c, "b")
+} == None
+
+example {
+  let c = new_cache(0)
+  put_value(c, "a", "1")
+  get_value(c, "a")
+} == None
+
+example {
+  let c = new_cache(2)
+  put_value(c, "a", "1")
+  put_value(c, "a", "9")
+  get_value(c, "a")
+} == Some("9")
+
+example {
+  let c = new_cache(2)
+  put_value(c, "a", "1")
+  put_value(c, "b", "2")
+  get_value(c, "a")
+  put_value(c, "c", "3")
+  get_value(c, "c")
+} == Some("3")
+
+// ---- Laws ----
+
+law cache_never_exceeds_capacity(cap: Int, keys: List[Str]) requires cap >= 0
+  => {
+    let c = new_cache(cap)
+    for k in keys { put_value(c, k, "x") }
+    len(c.items) <= cap
+  }
+
+law get_after_put_hits(cap: Int, k: Str) requires cap >= 1
+  => {
+    let c = new_cache(cap)
+    put_value(c, k, "v")
+    get_value(c, k) == Some("v")
+  }
+
+law get_missing_returns_none(cap: Int, k: Str) requires cap >= 0
+  => {
+    let c = new_cache(cap)
+    get_value(c, k) == None
+  }
+
+law put_overwrites(cap: Int, k: Str) requires cap >= 1
+  => {
+    let c = new_cache(cap)
+    put_value(c, k, "a")
+    put_value(c, k, "b")
+    get_value(c, k) == Some("b")
+  }
+
+law zero_capacity_stores_nothing(k: Str)
+  => {
+    let c = new_cache(0)
+    put_value(c, k, "v")
+    get_value(c, k) == None and len(c.items) == 0
+  }
+
+law lru_evicts_least_recent(a: Str, b: Str)
+  requires a != b
+  => {
+    let cache = new_cache(1)
+    put_value(cache, a, "1")
+    put_value(cache, b, "2")
+    get_value(cache, a) == None and get_value(cache, b) == Some("2")
+  }
+
+law hit_refreshes_recency(a: Str, b: Str, c: Str)
+  requires a != b and b != c and a != c
+  => {
+    let cache = new_cache(2)
+    put_value(cache, a, "1")
+    put_value(cache, b, "2")
+    let _ = get_value(cache, a)
+    put_value(cache, c, "3")
+    get_value(cache, b) == None and get_value(cache, a) == Some("1")
+  }

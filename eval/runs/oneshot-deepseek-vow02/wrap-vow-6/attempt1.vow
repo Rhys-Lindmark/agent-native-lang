@@ -1,0 +1,99 @@
+fn parse_width(s: Str) -> Opt[Int] {
+  if len(s) == 0 { return None }
+  if s == "0" { return None }
+  if s[0] == "0" { return None }
+  let r = parse_int(s)
+  match r {
+    None => None,
+    Some(w) => {
+      if w < 1 { None }
+      else if w > 200 { None }
+      else { Some(w) }
+    }
+  }
+}
+
+fn wrap_paragraph(words: List[Str], w: Int) -> List[Str] {
+  let out: List[Str] = []
+  let cur = ""
+  let i = 0
+  while i < len(words) {
+    let word = words[i]
+    if len(word) > w {
+      // flush current line if non-empty
+      if len(cur) > 0 {
+        push(out, cur)
+        cur = ""
+      }
+      // cut word into pieces of exactly w
+      let pos = 0
+      while pos + w < len(word) {
+        push(out, slice(word, pos, pos + w))
+        pos = pos + w
+      }
+      // remainder begins next line
+      cur = slice(word, pos, len(word))
+    } else {
+      if len(cur) == 0 {
+        cur = word
+      } else if len(cur) + 1 + len(word) <= w {
+        cur = cur + " " + word
+      } else {
+        push(out, cur)
+        cur = word
+      }
+    }
+    i = i + 1
+  }
+  if len(cur) > 0 {
+    push(out, cur)
+  }
+  out
+}
+
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 {
+    print("ERR")
+    return
+  }
+  let first = lines[0]
+  let wopt = parse_width(first)
+  match wopt {
+    None => print("ERR"),
+    Some(w) => {
+      // group remaining lines into paragraphs
+      let paragraphs: List[List[Str]] = []
+      let curwords: List[Str] = []
+      let i = 1
+      while i < len(lines) {
+        let ws = words(lines[i])
+        if len(ws) == 0 {
+          if len(curwords) > 0 {
+            push(paragraphs, curwords)
+            curwords = []
+          }
+        } else {
+          for x in ws {
+            push(curwords, x)
+          }
+        }
+        i = i + 1
+      }
+      if len(curwords) > 0 {
+        push(paragraphs, curwords)
+      }
+      let p = 0
+      while p < len(paragraphs) {
+        if p > 0 {
+          print("")
+        }
+        let wrapped = wrap_paragraph(paragraphs[p], w)
+        for ln in wrapped {
+          print(ln)
+        }
+        p = p + 1
+      }
+    }
+  }
+}

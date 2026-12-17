@@ -1,0 +1,2 @@
+{"ts": 1797466830.3736398, "static_ok": false, "static_s": 0.029, "passed": 0, "total": 1, "src_bytes": 4102, "diag": "error[E260] at solution.vow:39:3: assignment changes 'p', which is a parameter not declared var\n  fix: declare the parameter as var to let this function change the caller's value: fn advance(var p: ...)\n1 error; nothing was run\n"}
+{"ts": 1797466834.254348, "static_ok": true, "static_s": 0.053, "passed": 0, "total": 1, "src_bytes": 4122}

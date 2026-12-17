@@ -1,0 +1,194 @@
+type SemVer = {
+  raw: Str,
+  major: Int,
+  minor: Int,
+  patch: Int,
+  pre: List[Str],
+  preNumeric: List[Bool],
+  hasPre: Bool
+}
+
+fn is_digit_char(c: Str) -> Bool {
+  return is_digit(c)
+}
+
+fn is_ident_char(c: Str) -> Bool {
+  return is_letter(c) or is_digit(c) or c == "-"
+}
+
+fn parse_numeric_part(s: Str) -> Opt[Int] {
+  if len(s) == 0 { return None }
+  if len(s) > 1 and s[0] == "0" { return None }
+  for c in chars(s) {
+    if not is_digit(c) { return None }
+  }
+  return parse_int(s)
+}
+
+fn parse_ident_list(s: Str, allow_leading_zero: Bool) -> Opt[List[Str]] {
+  if len(s) == 0 { return None }
+  let parts = split(s, ".")
+  var out: List[Str] = []
+  for p in parts {
+    if len(p) == 0 { return None }
+    for c in chars(p) {
+      if not is_ident_char(c) { return None }
+    }
+    var all_digits = true
+    for c in chars(p) {
+      if not is_digit(c) { all_digits = false }
+    }
+    if all_digits and not allow_leading_zero and len(p) > 1 and p[0] == "0" {
+      return None
+    }
+    push(out, p)
+  }
+  return Some(out)
+}
+
+fn parse_version(line: Str) -> Opt[SemVer] {
+  if len(line) == 0 { return None }
+  // find '+' for build
+  let plus_idx = find(line, "+")
+  var core = line
+  if plus_idx >= 0 {
+    let build_str = slice(line, plus_idx + 1, len(line))
+    match parse_ident_list(build_str, true) {
+      Some(_) => {}
+      None => { return None }
+    }
+    core = slice(line, 0, plus_idx)
+  }
+  // find '-' for prerelease
+  let dash_idx = find(core, "-")
+  var main = core
+  var pre: List[Str] = []
+  var has_pre = false
+  if dash_idx >= 0 {
+    let pre_str = slice(core, dash_idx + 1, len(core))
+    match parse_ident_list(pre_str, false) {
+      Some(ps) => { pre = ps; has_pre = true }
+      None => { return None }
+    }
+    main = slice(core, 0, dash_idx)
+  }
+  // main must be MAJOR.MINOR.PATCH
+  let nums = split(main, ".")
+  if len(nums) != 3 { return None }
+  let mj = parse_numeric_part(nums[0])
+  let mn = parse_numeric_part(nums[1])
+  let pt = parse_numeric_part(nums[2])
+  match mj {
+    Some(a) => {
+      match mn {
+        Some(b) => {
+          match pt {
+            Some(c) => {
+              var pre_num: List[Bool] = []
+              for p in pre {
+                var all_d = true
+                for ch in chars(p) {
+                  if not is_digit(ch) { all_d = false }
+                }
+                push(pre_num, all_d)
+              }
+              return Some({raw: line, major: a, minor: b, patch: c, pre: pre, preNumeric: pre_num, hasPre: has_pre})
+            }
+            None => { return None }
+          }
+        }
+        None => { return None }
+      }
+    }
+    None => { return None }
+  }
+}
+
+fn cmp_int(a: Int, b: Int) -> Int {
+  if a < b { return -1 }
+  if a > b { return 1 }
+  return 0
+}
+
+fn cmp_str_ascii(a: Str, b: Str) -> Int {
+  // compare by Unicode code point; ASCII subset
+  let ca = chars(a)
+  let cb = chars(b)
+  let n = min(len(ca), len(cb))
+  for i in range(0, n) {
+    let oa = ord(ca[i])
+    let ob = ord(cb[i])
+    if oa < ob { return -1 }
+    if oa > ob { return 1 }
+  }
+  return cmp_int(len(ca), len(cb))
+}
+
+fn cmp_ident(a: Str, a_num: Bool, b: Str, b_num: Bool) -> Int {
+  if a_num and b_num {
+    let ai = unwrap_or(parse_int(a), 0)
+    let bi = unwrap_or(parse_int(b), 0)
+    return cmp_int(ai, bi)
+  }
+  if a_num and not b_num { return -1 }
+  if not a_num and b_num { return 1 }
+  return cmp_str_ascii(a, b)
+}
+
+fn cmp_semver(a: SemVer, b: SemVer) -> Int {
+  let c1 = cmp_int(a.major, b.major)
+  if c1 != 0 { return c1 }
+  let c2 = cmp_int(a.minor, b.minor)
+  if c2 != 0 { return c2 }
+  let c3 = cmp_int(a.patch, b.patch)
+  if c3 != 0 { return c3 }
+  if a.hasPre and not b.hasPre { return -1 }
+  if not a.hasPre and b.hasPre { return 1 }
+  if not a.hasPre and not b.hasPre { return 0 }
+  let n = min(len(a.pre), len(b.pre))
+  for i in range(0, n) {
+    let c = cmp_ident(a.pre[i], a.preNumeric[i], b.pre[i], b.preNumeric[i])
+    if c != 0 { return c }
+  }
+  return cmp_int(len(a.pre), len(b.pre))
+}
+
+fn main() io {
+  let lines = read_lines()
+  var valid: List[SemVer] = []
+  var invalid = 0
+  var idx = 0
+  for line in lines {
+    if len(line) == 0 { continue }
+    match parse_version(line) {
+      Some(v) => {
+        // store index? we need original order for ties; stable sort keeps it
+        push(valid, v)
+      }
+      None => { invalid = invalid + 1 }
+    }
+    idx = idx + 1
+  }
+  // stable sort by precedence
+  let sorted = sort_by(valid, fn(v) => [v.major, v.minor, v.patch])
+  // sort_by only supports Int/Str/List of those, not our comparator.
+  // Do insertion sort manually for stability and full comparison.
+  var result: List[SemVer] = []
+  for v in valid {
+    var pos = len(result)
+    var i = len(result) - 1
+    while i >= 0 {
+      if cmp_semver(result[i], v) > 0 {
+        pos = i
+        i = i - 1
+      } else {
+        break
+      }
+    }
+    insert(result, pos, v)
+  }
+  for v in result {
+    print(v.raw)
+  }
+  print("invalid " + str(invalid))
+}

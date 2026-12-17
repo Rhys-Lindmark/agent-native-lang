@@ -1,0 +1,147 @@
+// Shortest paths with path counts in a weighted directed graph.
+
+type Edge = {to: Int, w: Int}
+
+fn build_graph(n: Int, edges: List[(Int, Int, Int)]) -> List[List[Edge]] {
+  let g: List[List[Edge]] = []
+  let i = 0
+  while i < n {
+    push(g, [])
+    i = i + 1
+  }
+  for e in edges {
+    let (u, v, w) = e
+    push(g[u - 1], {to: v - 1, w: w})
+  }
+  return g
+}
+
+// Dijkstra returning (dist, count) arrays. Unreachable: dist = -1, count = 0.
+fn dijkstra(g: List[List[Edge]], src: Int) -> (List[Int], List[Int])
+  requires src >= 0 and src < len(g)
+{
+  let n = len(g)
+  let dist: List[Int] = []
+  let cnt: List[Int] = []
+  let done: List[Bool] = []
+  let i = 0
+  while i < n {
+    push(dist, -1)
+    push(cnt, 0)
+    push(done, false)
+    i = i + 1
+  }
+  dist[src] = 0
+  cnt[src] = 1
+  // Simple O(n^2) Dijkstra.
+  let iter = 0
+  while iter < n {
+    // pick min unvisited
+    let best = -1
+    let j = 0
+    while j < n {
+      if not done[j] and dist[j] >= 0 {
+        if best == -1 or dist[j] < dist[best] {
+          best = j
+        }
+      }
+      j = j + 1
+    }
+    if best == -1 {
+      break
+    }
+    done[best] = true
+    for e in g[best] {
+      let nd = dist[best] + e.w
+      if dist[e.to] == -1 or nd < dist[e.to] {
+        dist[e.to] = nd
+        cnt[e.to] = cnt[best]
+      } else if nd == dist[e.to] {
+        cnt[e.to] = fmod(cnt[e.to] + cnt[best], 1000000007)
+      }
+    }
+    iter = iter + 1
+  }
+  return (dist, cnt)
+}
+
+fn solve_query(g: List[List[Edge]], s: Int, t: Int) -> (Int, Int) {
+  let (dist, cnt) = dijkstra(g, s)
+  if dist[t] == -1 {
+    return (-1, 0)
+  }
+  return (dist[t], cnt[t])
+}
+
+fn main() io {
+  let data = read_all()
+  let tokens = words(data)
+  let pos = 0
+  let n = unwrap_or(parse_int(tokens[pos]), 0)
+  pos = pos + 1
+  let m = unwrap_or(parse_int(tokens[pos]), 0)
+  pos = pos + 1
+  let edges: List[(Int, Int, Int)] = []
+  let i = 0
+  while i < m {
+    let u = unwrap_or(parse_int(tokens[pos]), 0)
+    pos = pos + 1
+    let v = unwrap_or(parse_int(tokens[pos]), 0)
+    pos = pos + 1
+    let w = unwrap_or(parse_int(tokens[pos]), 0)
+    pos = pos + 1
+    push(edges, (u, v, w))
+    i = i + 1
+  }
+  let g = build_graph(n, edges)
+  let q = unwrap_or(parse_int(tokens[pos]), 0)
+  pos = pos + 1
+  let k = 0
+  while k < q {
+    let s = unwrap_or(parse_int(tokens[pos]), 0)
+    pos = pos + 1
+    let t = unwrap_or(parse_int(tokens[pos]), 0)
+    pos = pos + 1
+    let (d, c) = solve_query(g, s - 1, t - 1)
+    print(str(d) + " " + str(c))
+    k = k + 1
+  }
+}
+
+// ---------- rules as examples ----------
+
+example solve_query(build_graph(4, [(1,2,1),(1,3,1),(2,4,1),(3,4,1),(1,4,3)]), 0, 3) == (2, 2)
+example solve_query(build_graph(4, [(1,2,1),(1,3,1),(2,4,1),(3,4,1),(1,4,3)]), 3, 0) == (-1, 0)
+example solve_query(build_graph(1, []), 0, 0) == (0, 1)
+example solve_query(build_graph(2, [(1,2,5)]), 0, 1) == (5, 1)
+example solve_query(build_graph(2, [(1,2,5)]), 1, 0) == (-1, 0)
+// parallel edges: two distinct paths
+example solve_query(build_graph(2, [(1,2,3),(1,2,3)]), 0, 1) == (3, 2)
+// self loop does not improve
+example solve_query(build_graph(1, [(1,1,7)]), 0, 0) == (0, 1)
+// longer but unique shortest
+example solve_query(build_graph(3, [(1,2,1),(2,3,1),(1,3,5)]), 0, 2) == (2, 1)
+// two equal-length routes
+example solve_query(build_graph(3, [(1,2,1),(1,3,1),(2,3,1)]), 0, 2) == (2, 2)
+// self-loop plus parallel edges on shortest path
+example solve_query(build_graph(2, [(1,1,1),(1,2,4),(1,2,4)]), 0, 1) == (4, 2)
+
+// ---------- laws ----------
+
+law self_distance_zero(n: Int) requires n >= 1 and n <= 5
+  => solve_query(build_graph(n, []), n - 1, n - 1) == (0, 1)
+
+law unreachable_isolated(n: Int) requires n >= 2 and n <= 5
+  => solve_query(build_graph(n, []), 0, n - 1) == (-1, 0)
+
+law single_edge(u: Int, v: Int, w: Int)
+  requires u >= 1 and u <= 5 and v >= 1 and v <= 5 and u != v and w >= 1 and w <= 100
+  => solve_query(build_graph(5, [(u, v, w)]), u - 1, v - 1) == (w, 1)
+
+law parallel_edges_double(u: Int, v: Int, w: Int)
+  requires u >= 1 and u <= 5 and v >= 1 and v <= 5 and u != v and w >= 1 and w <= 100
+  => solve_query(build_graph(5, [(u, v, w), (u, v, w)]), u - 1, v - 1) == (w, 2)
+
+law count_positive_when_reachable(u: Int, v: Int, w: Int)
+  requires u >= 1 and u <= 5 and v >= 1 and v <= 5 and u != v and w >= 1 and w <= 100
+  => let (d, c) = solve_query(build_graph(5, [(u, v, w)]), u - 1, v - 1) in d >= 0 and c >= 1

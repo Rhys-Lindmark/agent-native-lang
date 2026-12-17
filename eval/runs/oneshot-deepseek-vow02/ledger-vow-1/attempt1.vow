@@ -1,0 +1,129 @@
+type Result = Ok | Err(Str)
+
+fn parse_amt(s: Str) -> Opt[Int] {
+  return parse_int(s)
+}
+
+fn do_command(line: Str, var accts: Map[Str, Int]) -> Str {
+  let parts = words(line)
+  if len(parts) == 0 {
+    return ""
+  }
+  let cmd = parts[0]
+  if cmd == "OPEN" {
+    if len(parts) < 2 {
+      return "ERR unknown"
+    }
+    let name = parts[1]
+    if has(accts, name) {
+      return "ERR exists"
+    }
+    accts[name] = 0
+    return "OK"
+  }
+  if cmd == "BALANCE" {
+    if len(parts) < 2 {
+      return "ERR unknown"
+    }
+    let name = parts[1]
+    if not has(accts, name) {
+      return "ERR unknown"
+    }
+    return str(accts[name])
+  }
+  if cmd == "DEPOSIT" {
+    if len(parts) < 3 {
+      return "ERR unknown"
+    }
+    let name = parts[1]
+    let amt_opt = parse_amt(parts[2])
+    if not has(accts, name) {
+      return "ERR unknown"
+    }
+    match amt_opt {
+      None => { return "ERR amount" }
+      Some(a) => {
+        if a <= 0 {
+          return "ERR amount"
+        }
+        accts[name] = accts[name] + a
+        return "OK"
+      }
+    }
+  }
+  if cmd == "WITHDRAW" {
+    if len(parts) < 3 {
+      return "ERR unknown"
+    }
+    let name = parts[1]
+    let amt_opt = parse_amt(parts[2])
+    if not has(accts, name) {
+      return "ERR unknown"
+    }
+    match amt_opt {
+      None => { return "ERR amount" }
+      Some(a) => {
+        if a <= 0 {
+          return "ERR amount"
+        }
+        if accts[name] < a {
+          return "ERR insufficient"
+        }
+        accts[name] = accts[name] - a
+        return "OK"
+      }
+    }
+  }
+  if cmd == "TRANSFER" {
+    if len(parts) < 4 {
+      return "ERR unknown"
+    }
+    let from = parts[1]
+    let to = parts[2]
+    let amt_opt = parse_amt(parts[3])
+    if not has(accts, from) {
+      return "ERR unknown"
+    }
+    if not has(accts, to) {
+      return "ERR unknown"
+    }
+    if from == to {
+      return "ERR self"
+    }
+    match amt_opt {
+      None => { return "ERR amount" }
+      Some(a) => {
+        if a <= 0 {
+          return "ERR amount"
+        }
+        if accts[from] < a {
+          return "ERR insufficient"
+        }
+        accts[from] = accts[from] - a
+        accts[to] = accts[to] + a
+        return "OK"
+      }
+    }
+  }
+  return "ERR unknown"
+}
+
+fn main() io {
+  let lines = read_lines()
+  let mut accts: Map[Str, Int] = {}
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 {
+      continue
+    }
+    let r = do_command(t, accts)
+    if len(r) > 0 {
+      print(r)
+    }
+  }
+  let mut total = 0
+  for k in keys(accts) {
+    total = total + accts[k]
+  }
+  print("TOTAL " + str(total))
+}

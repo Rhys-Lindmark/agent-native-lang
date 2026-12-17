@@ -1,0 +1,228 @@
+type Op = Open(Str) | Deposit(Str, Int) | Withdraw(Str, Int) | Transfer(Str, Str, Int) | Balance(Str) | Bad
+
+fn parse_amt(s: Str) -> Opt[Int] {
+  let p = parse_int(s)
+  match p {
+    Some(n) => Some(n),
+    None => None
+  }
+}
+
+fn parse_cmd(line: Str) -> Op {
+  let w = words(line)
+  if len(w) == 0 { return Bad }
+  let c = w[0]
+  if c == "OPEN" && len(w) == 2 { return Open(w[1]) }
+  if c == "DEPOSIT" && len(w) == 3 {
+    match parse_amt(w[2]) {
+      Some(n) => return Deposit(w[1], n),
+      None => return Bad
+    }
+  }
+  if c == "WITHDRAW" && len(w) == 3 {
+    match parse_amt(w[2]) {
+      Some(n) => return Withdraw(w[1], n),
+      None => return Bad
+    }
+  }
+  if c == "TRANSFER" && len(w) == 4 {
+    match parse_amt(w[3]) {
+      Some(n) => return Transfer(w[1], w[2], n),
+      None => return Bad
+    }
+  }
+  if c == "BALANCE" && len(w) == 2 { return Balance(w[1]) }
+  return Bad
+}
+
+// Pure simulation of one command on a ledger, returning (output line, new ledger).
+// The ledger is a Map[Str, Int]. Failed commands return the original ledger.
+fn apply_cmd(ledger: Map[Str, Int], cmd: Op) -> (Str, Map[Str, Int]) {
+  let out = match cmd {
+    Open(name) => {
+      if has(ledger, name) { "ERR exists" }
+      else {
+        let l2 = ledger
+        l2[name] = 0
+        "OK"
+      }
+    },
+    Deposit(name, amt) => {
+      if !has(ledger, name) { "ERR unknown" }
+      else if amt <= 0 { "ERR amount" }
+      else {
+        ledger[name] = ledger[name] + amt
+        "OK"
+      }
+    },
+    Withdraw(name, amt) => {
+      if !has(ledger, name) { "ERR unknown" }
+      else if amt <= 0 { "ERR amount" }
+      else if ledger[name] < amt { "ERR insufficient" }
+      else {
+        ledger[name] = ledger[name] - amt
+        "OK"
+      }
+    },
+    Transfer(from, to, amt) => {
+      if !has(ledger, from) || !has(ledger, to) { "ERR unknown" }
+      else if from == to { "ERR self" }
+      else if amt <= 0 { "ERR amount" }
+      else if ledger[from] < amt { "ERR insufficient" }
+      else {
+        ledger[from] = ledger[from] - amt
+        ledger[to] = ledger[to] + amt
+        "OK"
+      }
+    },
+    Balance(name) => {
+      if !has(ledger, name) { "ERR unknown" }
+      else { str(ledger[name]) }
+    },
+    Bad => "ERR unknown"
+  }
+  (out, ledger)
+}
+
+fn total_of(ledger: Map[Str, Int]) -> Int {
+  fold(values(ledger), 0, fn(a, b) => a + b)
+}
+
+// Pure command runner for testing: takes list of lines, returns list of output lines.
+fn simulate(lines: List[Str]) -> List[Str] {
+  var ledger: Map[Str, Int] = {}
+  var outs: List[Str] = []
+  for line in lines {
+    let t = trim(line)
+    if t == "" { continue }
+    let cmd = parse_cmd(t)
+    let r = apply_cmd(ledger, cmd)
+    push(outs, r.0)
+  }
+  push(outs, "TOTAL " + str(total_of(ledger)))
+  outs
+}
+
+fn main() io {
+  let lines = read_lines()
+  var ledger: Map[Str, Int] = {}
+  for line in lines {
+    let t = trim(line)
+    if t == "" { continue }
+    let cmd = parse_cmd(t)
+    let r = apply_cmd(ledger, cmd)
+    ledger = r.1
+    print(r.0)
+  }
+  print("TOTAL " + str(total_of(ledger)))
+}
+
+// ---- Rules as examples ----
+
+example simulate(["OPEN a", "OPEN b", "DEPOSIT a 100", "TRANSFER a b 30", "BALANCE b", "WITHDRAW b 50"])
+  == ["OK", "OK", "OK", "OK", "30", "ERR insufficient", "TOTAL 100"]
+
+example simulate(["OPEN a", "OPEN a"]) == ["OK", "ERR exists", "TOTAL 0"]
+
+example simulate(["DEPOSIT x 5"]) == ["ERR unknown", "TOTAL 0"]
+
+example simulate(["OPEN a", "OPEN b", "DEPOSIT a 10", "TRANSFER a a 5"])
+  == ["OK", "OK", "OK", "ERR self", "TOTAL 10"]
+
+example simulate(["OPEN a", "DEPOSIT a 0"]) == ["OK", "ERR amount", "TOTAL 0"]
+
+example simulate(["OPEN a", "DEPOSIT a -3"]) == ["OK", "ERR amount", "TOTAL 0"]
+
+example simulate(["OPEN a", "WITHDRAW a 1"]) == ["OK", "ERR insufficient", "TOTAL 0"]
+
+example simulate(["OPEN a", "OPEN b", "DEPOSIT a 5", "TRANSFER a b 6"])
+  == ["OK", "OK", "OK", "ERR insufficient", "TOTAL 5"]
+
+example simulate(["OPEN a", "OPEN b", "TRANSFER a b 1"])
+  == ["OK", "OK", "ERR insufficient", "TOTAL 0"]
+
+example simulate(["OPEN a", "OPEN b", "DEPOSIT a 10", "TRANSFER a c 1"])
+  == ["OK", "OK", "OK", "ERR unknown", "TOTAL 10"]
+
+example simulate(["BALANCE z"]) == ["ERR unknown", "TOTAL 0"]
+
+example simulate(["", "OPEN a", "   ", "BALANCE a"]) == ["OK", "0", "TOTAL 0"]
+
+example simulate(["OPEN a", "DEPOSIT a 10", "WITHDRAW a 10", "BALANCE a"])
+  == ["OK", "OK", "OK", "0", "TOTAL 0"]
+
+example simulate(["OPEN a", "DEPOSIT a 5", "WITHDRAW a 6", "BALANCE a"])
+  == ["OK", "OK", "ERR insufficient", "5", "TOTAL 5"]
+
+// Error precedence: unknown before amount
+example simulate(["DEPOSIT nope 0"]) == ["ERR unknown", "TOTAL 0"]
+example simulate(["WITHDRAW nope -5"]) == ["ERR unknown", "TOTAL 0"]
+
+// Error precedence: self before amount
+example simulate(["OPEN a", "TRANSFER a a 0"]) == ["OK", "ERR self", "TOTAL 0"]
+
+// Error precedence: amount before insufficient
+example simulate(["OPEN a", "OPEN b", "WITHDRAW a -1"])
+  == ["OK", "OK", "ERR amount", "TOTAL 0"]
+
+// ---- Laws ----
+
+law total_never_negative(lines: List[Str])
+  => {
+    let outs = simulate(lines)
+    // parse last line "TOTAL t"
+    let last = outs[len(outs) - 1]
+    let parts = words(last)
+    len(parts) == 2 && parts[0] == "TOTAL" && parse_int(parts[1]) != None
+      && unwrap_or(parse_int(parts[1]), -1) >= 0
+  }
+
+law one_line_per_nonblank(lines: List[Str])
+  => {
+    let outs = simulate(lines)
+    let nonblank = len(filter(lines, fn(l) => trim(l) != ""))
+    len(outs) == nonblank + 1
+  }
+
+law failed_commands_do_not_change_total(lines: List[Str])
+  => {
+    let outs = simulate(lines)
+    // every output line except the last is either OK, ERR ..., or an integer (BALANCE)
+    all(slice(outs, 0, len(outs) - 1), fn(o) =>
+      o == "OK" || starts_with(o, "ERR ") || parse_int(o) != None)
+  }
+
+law open_then_balance_is_zero(name: Str) requires len(words(name)) == 1 && name != ""
+  => simulate(["OPEN " + name, "BALANCE " + name]) == ["OK", "0", "TOTAL 0"]
+
+law open_twice_fails(name: Str) requires len(words(name)) == 1 && name != ""
+  => simulate(["OPEN " + name, "OPEN " + name]) == ["OK", "ERR exists", "TOTAL 0"]
+
+law deposit_then_withdraw_same(name: Str, amt: Int)
+  requires len(words(name)) == 1 && name != "" && amt > 0
+  => simulate(["OPEN " + name, "DEPOSIT " + name + " " + str(amt),
+               "WITHDRAW " + name + " " + str(amt), "BALANCE " + name])
+     == ["OK", "OK", "OK", "0", "TOTAL 0"]
+
+law transfer_conserves_total(a: Str, b: Str, amt: Int)
+  requires len(words(a)) == 1 && len(words(b)) == 1 && a != "" && b != "" && a != b && amt > 0
+  => {
+    let outs = simulate(["OPEN " + a, "OPEN " + b, "DEPOSIT " + a + " " + str(amt),
+                         "TRANSFER " + a + " " + b + " " + str(amt)])
+    outs[len(outs) - 1] == "TOTAL " + str(amt)
+  }
+
+law self_transfer_is_error(a: Str, amt: Int)
+  requires len(words(a)) == 1 && a != "" && amt > 0
+  => {
+    let outs = simulate(["OPEN " + a, "DEPOSIT " + a + " " + str(amt),
+                         "TRANSFER " + a + " " + a + " 1", "BALANCE " + a])
+    outs[2] == "ERR self" && outs[3] == str(amt)
+  }
+
+law nonpositive_deposit_is_error(a: Str, amt: Int)
+  requires len(words(a)) == 1 && a != "" && amt <= 0
+  => {
+    let outs = simulate(["OPEN " + a, "DEPOSIT " + a + " " + str(amt), "BALANCE " + a])
+    outs[1] == "ERR amount" && outs[2] == "0"
+  }

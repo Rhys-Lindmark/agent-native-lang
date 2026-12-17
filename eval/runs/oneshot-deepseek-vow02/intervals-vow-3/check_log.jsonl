@@ -1,0 +1,2 @@
+{"ts": 1797466864.907349, "static_ok": false, "static_s": 0.06, "passed": 0, "total": 2, "src_bytes": 1645, "diag": "error[E504] at solution.vow:3: parse_pair breaks its contract\n  counterexample: s = \"\"\n  runtime error[E603] at line 7: index 0 out of range for list of length 0\n  fix: make parse_pair handle this input, or add a requires clause that excludes it\n1 error(s)\n"}
+{"ts": 1797466867.59693, "static_ok": true, "static_s": 0.045, "passed": 2, "total": 2, "src_bytes": 1824}

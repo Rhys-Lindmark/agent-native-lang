@@ -1,0 +1,2 @@
+{"ts": 1797466915.945577, "static_ok": false, "static_s": 0.019, "passed": 0, "total": 1, "src_bytes": 2086, "diag": "error[E120] at solution.vow:5:11: methods are not supported: '.unwrap_or(...)'\n  fix: call it as a function: unwrap_or(x, ...)\n1 error; nothing was run\n"}
+{"ts": 1797466919.220025, "static_ok": false, "static_s": 0.025, "passed": 0, "total": 1, "src_bytes": 2094, "diag": "error[E230] at solution.vow:87:43: '%' is not defined on Int\n  fix: use rem(a, b) (sign of a) or fmod(a, b) (sign of b)\n1 error; nothing was run\n"}

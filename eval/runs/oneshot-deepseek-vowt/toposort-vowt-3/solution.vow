@@ -1,0 +1,81 @@
+type Graph = {nodes: List[Str], deps: Map[Str, List[Str]]}
+
+fn parse_line(line: Str) -> Opt[(Str, List[Str])] {
+  let t = trim(line)
+  if len(t) == 0 { return None }
+  let colon = find(t, ":")
+  if colon < 0 { return None }
+  let name = trim(slice(t, 0, colon))
+  let rest = trim(slice(t, colon + 1, len(t)))
+  let deps = words(rest)
+  return Some((name, deps))
+}
+
+fn build_graph(lines: List[Str]) -> Graph {
+  let nodes: List[Str] = []
+  let deps: Map[Str, List[Str]] = {}
+  for line in lines {
+    match parse_line(line) {
+      None => {}
+      Some(p) => {
+        let (name, ds) = p
+        if !contains(nodes, name) { push(nodes, name) }
+        if !has(deps, name) { deps[name] = [] }
+        for d in ds {
+          if !contains(nodes, d) { push(nodes, d) }
+          if !has(deps, d) { deps[d] = [] }
+          if !contains(deps[name], d) { push(deps[name], d) }
+        }
+      }
+    }
+  }
+  return {nodes: nodes, deps: deps}
+}
+
+fn topo_order(g: Graph) -> Opt[List[Str]] {
+  let deg: Map[Str, Int] = {}
+  for n in g.nodes { deg[n] = len(g.deps[n]) }
+  let ready: List[Str] = []
+  for n in g.nodes {
+    if deg[n] == 0 { push(ready, n) }
+  }
+  let result: List[Str] = []
+  while len(ready) > 0 {
+    let sorted = sort(ready)
+    let pick = sorted[0]
+    let new_ready: List[Str] = []
+    for r in ready {
+      if r != pick { push(new_ready, r) }
+    }
+    ready = new_ready
+    push(result, pick)
+    for m in g.nodes {
+      if contains(g.deps[m], pick) {
+        deg[m] = deg[m] - 1
+        if deg[m] == 0 { push(ready, m) }
+      }
+    }
+  }
+  if len(result) != len(g.nodes) { return None }
+  return Some(result)
+}
+
+fn solve(input: Str) -> Str {
+  let lines = split(input, "\n")
+  let g = build_graph(lines)
+  match topo_order(g) {
+    None => { return "CYCLE" }
+    Some(order) => {
+      if len(order) == 0 { return "" }
+      return join(order, "\n")
+    }
+  }
+}
+
+fn main() io {
+  let input = read_all()
+  let out = solve(input)
+  if len(out) > 0 {
+    print(out)
+  }
+}

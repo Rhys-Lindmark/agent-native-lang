@@ -1,0 +1,2 @@
+{"ts": 1797467451.3222752, "static_ok": false, "static_s": 0.075, "passed": 0, "total": 1, "src_bytes": 4349, "diag": "error[E501] at solution.vow:132: law count_keys_are_tokens failed\n  counterexample: xs = [\"\"]\n  fix: fix the code (or the law, if the law is wrong)\n1 error(s)\n"}
+{"ts": 1797467455.5682151, "static_ok": false, "static_s": 0.059, "passed": 0, "total": 1, "src_bytes": 4442, "diag": "error[E501] at solution.vow:133: law count_keys_are_tokens failed\n  counterexample: xs = [\"\"]\n  fix: fix the code (or the law, if the law is wrong)\n1 error(s)\n"}

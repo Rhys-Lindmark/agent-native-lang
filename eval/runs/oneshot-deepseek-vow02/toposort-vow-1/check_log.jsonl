@@ -1,0 +1,2 @@
+{"ts": 1797466960.793377, "static_ok": false, "static_s": 0.023, "passed": 0, "total": 2, "src_bytes": 1633, "diag": "error[E260] at solution.vow:14:5: assignment changes 'tasks', which is a parameter not declared var\n  fix: declare the parameter as var to let this function change the caller's value: fn add_task(var tasks: ...)\n1 error; nothing was run\n"}
+{"ts": 1797466962.975669, "static_ok": true, "static_s": 0.027, "passed": 1, "total": 2, "src_bytes": 1637}

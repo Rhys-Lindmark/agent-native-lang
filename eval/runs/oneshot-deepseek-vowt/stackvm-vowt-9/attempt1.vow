@@ -1,0 +1,428 @@
+// ============================================================
+// Stack machine interpreter
+// ============================================================
+
+type Instr = Push(Int) | Add | Sub | Mul | Div | Mod | Lt | Eq
+           | Dup | Swap | Over | Drop | Print
+           | Jmp(Str) | Jz(Str) | Call(Str) | Ret | Halt
+
+type Prog = {labels: Map[Str, Int], instrs: List[Instr], n: Int}
+
+type ParseResult = POk(Prog) | PErr(Str)
+
+// ---- string helpers ----
+
+fn is_ident_start(c: Str) -> Bool {
+  return is_letter(c) || c == "_"
+}
+
+fn is_ident_char(c: Str) -> Bool {
+  return is_letter(c) || is_digit(c) || c == "_"
+}
+
+fn is_ident(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  let cs = chars(s)
+  if !is_ident_start(cs[0]) { return false }
+  var i = 1
+  while i < len(cs) {
+    if !is_ident_char(cs[i]) { return false }
+    i = i + 1
+  }
+  return true
+}
+
+fn parse_lit(s: Str) -> Opt[Int] {
+  if len(s) == 0 { return None }
+  let cs = chars(s)
+  let neg = cs[0] == "-"
+  let start = if neg { 1 } else { 0 }
+  if start >= len(cs) { return None }
+  var acc = 0
+  var i = start
+  while i < len(cs) {
+    let c = cs[i]
+    if !is_digit(c) { return None }
+    acc = acc * 10 + (ord(c) - ord("0"))
+    i = i + 1
+  }
+  return Some(if neg { 0 - acc } else { acc })
+}
+
+fn clean_line(raw: Str) -> Str {
+  let cs = chars(raw)
+  var out = ""
+  var i = 0
+  while i < len(cs) {
+    if cs[i] == "#" { break }
+    out = out + cs[i]
+    i = i + 1
+  }
+  return trim(out)
+}
+
+// ---- line classification ----
+
+type LineKind = LabelDef(Str) | Inst(Instr) | BadInst
+
+fn parse_line(s: Str) -> LineKind {
+  let cs = chars(s)
+  if len(cs) > 0 && cs[len(cs) - 1] == ":" {
+    let name = slice(s, 0, len(s) - 1)
+    if is_ident(name) {
+      return LabelDef(name)
+    }
+    return BadInst
+  }
+  let parts = words(s)
+  if len(parts) == 0 { return BadInst }
+  let op = parts[0]
+  if op == "push" {
+    if len(parts) != 2 { return BadInst }
+    match parse_lit(parts[1]) {
+      Some(v) => return Inst(Push(v)),
+      None => return BadInst
+    }
+  }
+  if op == "add"  { if len(parts) != 1 { return BadInst } return Inst(Add) }
+  if op == "sub"  { if len(parts) != 1 { return BadInst } return Inst(Sub) }
+  if op == "mul"  { if len(parts) != 1 { return BadInst } return Inst(Mul) }
+  if op == "div"  { if len(parts) != 1 { return BadInst } return Inst(Div) }
+  if op == "mod"  { if len(parts) != 1 { return BadInst } return Inst(Mod) }
+  if op == "lt"   { if len(parts) != 1 { return BadInst } return Inst(Lt) }
+  if op == "eq"   { if len(parts) != 1 { return BadInst } return Inst(Eq) }
+  if op == "dup"  { if len(parts) != 1 { return BadInst } return Inst(Dup) }
+  if op == "swap" { if len(parts) != 1 { return BadInst } return Inst(Swap) }
+  if op == "over" { if len(parts) != 1 { return BadInst } return Inst(Over) }
+  if op == "drop" { if len(parts) != 1 { return BadInst } return Inst(Drop) }
+  if op == "print"{ if len(parts) != 1 { return BadInst } return Inst(Print) }
+  if op == "ret"  { if len(parts) != 1 { return BadInst } return Inst(Ret) }
+  if op == "halt" { if len(parts) != 1 { return BadInst } return Inst(Halt) }
+  if op == "jmp" {
+    if len(parts) != 2 || !is_ident(parts[1]) { return BadInst }
+    return Inst(Jmp(parts[1]))
+  }
+  if op == "jz" {
+    if len(parts) != 2 || !is_ident(parts[1]) { return BadInst }
+    return Inst(Jz(parts[1]))
+  }
+  if op == "call" {
+    if len(parts) != 2 || !is_ident(parts[1]) { return BadInst }
+    return Inst(Call(parts[1]))
+  }
+  return BadInst
+}
+
+// ---- parse program ----
+// Spec: check duplicate labels for whole program first, THEN scan instructions
+// in order for bad instruction / unknown label. But a bad instruction is not
+// a label, so we can collect labels while noting any bad instruction. If any
+// duplicate label exists anywhere, report that. Else if any bad instruction
+// exists, report bad instruction. Else check unknown labels in order.
+
+fn parse_program(text: Str) -> ParseResult {
+  let raw_lines = split(text, "\n")
+  var lines: List[Str] = []
+  for rl in raw_lines {
+    let c = clean_line(rl)
+    if len(c) > 0 { push(lines, c) }
+  }
+  var labels: Map[Str, Int] = {}
+  var instrs: List[Instr] = []
+  var bad = false
+  for ln in lines {
+    match parse_line(ln) {
+      LabelDef(name) => {
+        if has(labels, name) {
+          return PErr("ERR duplicate label")
+        }
+        labels[name] = len(instrs)
+      },
+      Inst(ins) => {
+        push(instrs, ins)
+      },
+      BadInst => {
+        bad = true
+      }
+    }
+  }
+  if bad {
+    return PErr("ERR bad instruction")
+  }
+  for ins in instrs {
+    match ins {
+      Jmp(l)  => { if !has(labels, l) { return PErr("ERR unknown label") } },
+      Jz(l)   => { if !has(labels, l) { return PErr("ERR unknown label") } },
+      Call(l) => { if !has(labels, l) { return PErr("ERR unknown label") } },
+      _ => {}
+    }
+  }
+  return POk({labels: labels, instrs: instrs, n: len(instrs)})
+}
+
+// ---- run ----
+
+type RunState = {
+  stack: List[Int],
+  calls: List[Int],
+  pc: Int,
+  steps: Int,
+  out: List[Str]
+}
+
+type RunResult = ROk | RErr(Str)
+
+fn run_loop(p: Prog, st: RunState) -> RunResult {
+  while true {
+    if st.pc < 0 || st.pc >= p.n {
+      return ROk
+    }
+    if st.steps >= 100000 {
+      return RErr("ERR step limit")
+    }
+    st.steps = st.steps + 1
+    let ins = p.instrs[st.pc]
+    match ins {
+      Push(v) => {
+        push(st.stack, v)
+        st.pc = st.pc + 1
+      },
+      Add => {
+        if len(st.stack) < 2 { return RErr("ERR stack underflow") }
+        let b = pop(st.stack)
+        let a = pop(st.stack)
+        push(st.stack, a + b)
+        st.pc = st.pc + 1
+      },
+      Sub => {
+        if len(st.stack) < 2 { return RErr("ERR stack underflow") }
+        let b = pop(st.stack)
+        let a = pop(st.stack)
+        push(st.stack, a - b)
+        st.pc = st.pc + 1
+      },
+      Mul => {
+        if len(st.stack) < 2 { return RErr("ERR stack underflow") }
+        let b = pop(st.stack)
+        let a = pop(st.stack)
+        push(st.stack, a * b)
+        st.pc = st.pc + 1
+      },
+      Div => {
+        if len(st.stack) < 2 { return RErr("ERR stack underflow") }
+        let b = pop(st.stack)
+        let a = pop(st.stack)
+        if b == 0 { return RErr("ERR division by zero") }
+        push(st.stack, quot(a, b))
+        st.pc = st.pc + 1
+      },
+      Mod => {
+        if len(st.stack) < 2 { return RErr("ERR stack underflow") }
+        let b = pop(st.stack)
+        let a = pop(st.stack)
+        if b == 0 { return RErr("ERR division by zero") }
+        push(st.stack, rem(a, b))
+        st.pc = st.pc + 1
+      },
+      Lt => {
+        if len(st.stack) < 2 { return RErr("ERR stack underflow") }
+        let b = pop(st.stack)
+        let a = pop(st.stack)
+        push(st.stack, if a < b { 1 } else { 0 })
+        st.pc = st.pc + 1
+      },
+      Eq => {
+        if len(st.stack) < 2 { return RErr("ERR stack underflow") }
+        let b = pop(st.stack)
+        let a = pop(st.stack)
+        push(st.stack, if a == b { 1 } else { 0 })
+        st.pc = st.pc + 1
+      },
+      Dup => {
+        if len(st.stack) < 1 { return RErr("ERR stack underflow") }
+        let a = st.stack[len(st.stack) - 1]
+        push(st.stack, a)
+        st.pc = st.pc + 1
+      },
+      Swap => {
+        if len(st.stack) < 2 { return RErr("ERR stack underflow") }
+        let b = pop(st.stack)
+        let a = pop(st.stack)
+        push(st.stack, b)
+        push(st.stack, a)
+        st.pc = st.pc + 1
+      },
+      Over => {
+        if len(st.stack) < 2 { return RErr("ERR stack underflow") }
+        let a = st.stack[len(st.stack) - 2]
+        push(st.stack, a)
+        st.pc = st.pc + 1
+      },
+      Drop => {
+        if len(st.stack) < 1 { return RErr("ERR stack underflow") }
+        let _ = pop(st.stack)
+        st.pc = st.pc + 1
+      },
+      Print => {
+        if len(st.stack) < 1 { return RErr("ERR stack underflow") }
+        let v = pop(st.stack)
+        push(st.out, str(v))
+        st.pc = st.pc + 1
+      },
+      Jmp(l) => {
+        st.pc = p.labels[l]
+      },
+      Jz(l) => {
+        if len(st.stack) < 1 { return RErr("ERR stack underflow") }
+        let v = pop(st.stack)
+        if v == 0 { st.pc = p.labels[l] } else { st.pc = st.pc + 1 }
+      },
+      Call(l) => {
+        if len(st.calls) >= 1000 { return RErr("ERR call depth") }
+        push(st.calls, st.pc + 1)
+        st.pc = p.labels[l]
+      },
+      Ret => {
+        if len(st.calls) == 0 { return RErr("ERR return without call") }
+        let retpos = pop(st.calls)
+        st.pc = retpos
+      },
+      Halt => {
+        return ROk
+      }
+    }
+  }
+  return ROk
+}
+
+fn interpret(text: Str) -> List[Str] {
+  match parse_program(text) {
+    PErr(msg) => return [msg],
+    POk(p) => {
+      let st: RunState = {stack: [], calls: [], pc: 0, steps: 0, out: []}
+      let res = run_loop(p, st)
+      match res {
+        ROk => return st.out,
+        RErr(msg) => {
+          let o = st.out
+          push(o, msg)
+          return o
+        }
+      }
+    }
+  }
+}
+
+// ---- rules as examples ----
+
+example interpret("push 2\npush 3\nadd\nprint") == ["5"]
+example interpret("push 2\npush 3\nsub\nprint") == ["-1"]
+example interpret("push 2\npush 3\nmul\nprint") == ["6"]
+example interpret("push 7\npush 2\ndiv\nprint") == ["3"]
+example interpret("push -7\npush 2\ndiv\nprint") == ["-3"]
+example interpret("push 7\npush 2\nmod\nprint") == ["1"]
+example interpret("push -7\npush 2\nmod\nprint") == ["-1"]
+example interpret("push 2\npush 3\nlt\nprint") == ["1"]
+example interpret("push 3\npush 2\nlt\nprint") == ["0"]
+example interpret("push 2\npush 2\neq\nprint") == ["1"]
+example interpret("push 5\ndup\nadd\nprint") == ["10"]
+example interpret("push 1\npush 2\nswap\nprint\nprint") == ["1", "2"]
+example interpret("push 1\npush 2\nover\nprint\nprint\nprint") == ["1", "2", "1"]
+example interpret("push 1\npush 2\ndrop\nprint") == ["1"]
+example interpret("push 1\nhalt\nprint") == []
+example interpret("push 1\npush 0\ndiv") == ["ERR division by zero"]
+example interpret("push 1\npush 0\nmod") == ["ERR division by zero"]
+example interpret("add") == ["ERR stack underflow"]
+example interpret("push 1\nadd") == ["ERR stack underflow"]
+example interpret("dup") == ["ERR stack underflow"]
+example interpret("swap") == ["ERR stack underflow"]
+example interpret("push 1\nswap") == ["ERR stack underflow"]
+example interpret("over") == ["ERR stack underflow"]
+example interpret("push 1\nover") == ["ERR stack underflow"]
+example interpret("drop") == ["ERR stack underflow"]
+example interpret("print") == ["ERR stack underflow"]
+example interpret("ret") == ["ERR return without call"]
+example interpret("push 1\nprint\nret") == ["1", "ERR return without call"]
+example interpret("jmp nowhere") == ["ERR unknown label"]
+example interpret("jz nowhere") == ["ERR unknown label"]
+example interpret("call nowhere") == ["ERR unknown label"]
+example interpret("bogus") == ["ERR bad instruction"]
+example interpret("push") == ["ERR bad instruction"]
+example interpret("push x") == ["ERR bad instruction"]
+example interpret("push 1 2") == ["ERR bad instruction"]
+example interpret("add 1") == ["ERR bad instruction"]
+example interpret("a:\na:") == ["ERR duplicate label"]
+example interpret("a:\npush 1\nprint") == ["1"]
+example interpret("push 1\njmp skip\npush 2\nprint\nskip:\npush 3\nprint") == ["3"]
+example interpret("push 0\njz skip\npush 2\nprint\nskip:\npush 3\nprint") == ["3"]
+example interpret("push 1\njz skip\npush 2\nprint\nskip:\npush 3\nprint") == ["2", "3"]
+example interpret("# comment\npush 1 # inline\nprint") == ["1"]
+example interpret("  push 1  \n\n  print  ") == ["1"]
+example interpret("push 1\nprint\npush 0\ndiv") == ["1", "ERR division by zero"]
+
+// call/ret
+example interpret("call f\npush 9\nprint\nhalt\nf:\npush 5\nprint\nret") == ["5", "9"]
+
+// step limit: a self-jump loop
+example interpret("loop:\njmp loop") == ["ERR step limit"]
+
+// call depth: recursion without return
+example interpret("f:\ncall f") == ["ERR call depth"]
+
+// ---- laws ----
+
+// div/mod identity: (a div b)*b + (a mod b) == a for b != 0
+law divmod_identity(a: Int, b: Int) requires b != 0
+  => quot(a, b) * b + rem(a, b) == a
+
+// a program that just pushes and prints round-trips the integer
+law push_print_roundtrip(n: Int)
+  => interpret("push " + str(n) + "\nprint") == [str(n)]
+
+// add then print matches integer addition
+law add_matches(a: Int, b: Int)
+  => interpret("push " + str(a) + "\npush " + str(b) + "\nadd\nprint") == [str(a + b)]
+
+// sub matches subtraction
+law sub_matches(a: Int, b: Int)
+  => interpret("push " + str(a) + "\npush " + str(b) + "\nsub\nprint") == [str(a - b)]
+
+// mul matches multiplication
+law mul_matches(a: Int, b: Int)
+  => interpret("push " + str(a) + "\npush " + str(b) + "\nmul\nprint") == [str(a * b)]
+
+// lt matches comparison
+law lt_matches(a: Int, b: Int)
+  => interpret("push " + str(a) + "\npush " + str(b) + "\nlt\nprint")
+     == [if a < b { "1" } else { "0" }]
+
+// eq matches equality
+law eq_matches(a: Int, b: Int)
+  => interpret("push " + str(a) + "\npush " + str(b) + "\neq\nprint")
+     == [if a == b { "1" } else { "0" }]
+
+// div by zero always errors (after any prior output)
+law div_zero_errors(a: Int)
+  => interpret("push " + str(a) + "\npush 0\ndiv") == ["ERR division by zero"]
+
+// dup doubles
+law dup_doubles(a: Int)
+  => interpret("push " + str(a) + "\ndup\nadd\nprint") == [str(a + a)]
+
+// swap reverses print order
+law swap_reverses(a: Int, b: Int)
+  => interpret("push " + str(a) + "\npush " + str(b) + "\nswap\nprint\nprint")
+     == [str(a), str(b)]
+
+// over duplicates second
+law over_second(a: Int, b: Int)
+  => interpret("push " + str(a) + "\npush " + str(b) + "\nover\nprint\nprint\nprint")
+     == [str(a), str(b), str(a)]
+
+fn main() io {
+  let text = read_all()
+  let lines = interpret(text)
+  for l in lines {
+    print(l)
+  }
+}

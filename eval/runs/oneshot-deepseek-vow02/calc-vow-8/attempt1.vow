@@ -1,0 +1,398 @@
+type Tok = Num(Int) | Op(Str) | LP | RP
+
+fn tokenize(s: Str) -> Opt[List[Tok]] {
+  let toks: List[Tok] = []
+  let i = 0
+  let n = len(s)
+  while i < n {
+    let c = slice(s, i, i + 1)
+    if c == " " {
+      i = i + 1
+    } else if is_digit(c) {
+      let j = i
+      while j < n and is_digit(slice(s, j, j + 1)) {
+        j = j + 1
+      }
+      let v = parse_int(slice(s, i, j))
+      match v {
+        Some(x) => { push(toks, Num(x)) }
+        None => { return None }
+      }
+      i = j
+    } else if c == "+" or c == "-" or c == "*" or c == "/" or c == "%" {
+      push(toks, Op(c))
+      i = i + 1
+    } else if c == "(" {
+      push(toks, LP)
+      i = i + 1
+    } else if c == ")" {
+      push(toks, RP)
+      i = i + 1
+    } else {
+      return None
+    }
+  }
+  return Some(toks)
+}
+
+type Parser = {toks: List[Tok], pos: Int}
+
+fn peek(p: Parser) -> Opt[Tok] {
+  if p.pos < len(p.toks) { return Some(p.toks[p.pos]) }
+  return None
+}
+
+fn parse_expr(p: Parser) -> Opt[Int] {
+  let a = parse_term(p)
+  match a {
+    None => { return None }
+    Some(v0) => {
+      let acc = v0
+      loop {
+        let t = peek(p)
+        match t {
+          Some(Op(o)) => {
+            if o == "+" or o == "-" {
+              p.pos = p.pos + 1
+              let b = parse_term(p)
+              match b {
+                None => { return None }
+                Some(w) => {
+                  if o == "+" { acc = acc + w } else { acc = acc - w }
+                }
+              }
+            } else {
+              return Some(acc)
+            }
+          }
+          _ => { return Some(acc) }
+        }
+      }
+      return Some(acc)
+    }
+  }
+}
+
+fn parse_term(p: Parser) -> Opt[Int] {
+  let a = parse_unary(p)
+  match a {
+    None => { return None }
+    Some(v0) => {
+      let acc = v0
+      loop {
+        let t = peek(p)
+        match t {
+          Some(Op(o)) => {
+            if o == "*" or o == "/" or o == "%" {
+              p.pos = p.pos + 1
+              let b = parse_unary(p)
+              match b {
+                None => { return None }
+                Some(w) => {
+                  if o == "*" {
+                    acc = acc * w
+                  } else if w == 0 {
+                    return None
+                  } else if o == "/" {
+                    acc = quot(acc, w)
+                  } else {
+                    acc = rem(acc, w)
+                  }
+                }
+              }
+            } else {
+              return Some(acc)
+            }
+          }
+          _ => { return Some(acc) }
+        }
+      }
+      return Some(acc)
+    }
+  }
+}
+
+fn parse_unary(p: Parser) -> Opt[Int] {
+  let t = peek(p)
+  match t {
+    Some(Op("-")) => {
+      p.pos = p.pos + 1
+      let a = parse_unary(p)
+      match a {
+        None => { return None }
+        Some(v) => { return Some(0 - v) }
+      }
+    }
+    _ => { return parse_atom(p) }
+  }
+}
+
+fn parse_atom(p: Parser) -> Opt[Int] {
+  let t = peek(p)
+  match t {
+    Some(Num(n)) => {
+      p.pos = p.pos + 1
+      return Some(n)
+    }
+    Some(LP) => {
+      p.pos = p.pos + 1
+      let a = parse_expr(p)
+      match a {
+        None => { return None }
+        Some(v) => {
+          let t2 = peek(p)
+          match t2 {
+            Some(RP) => {
+              p.pos = p.pos + 1
+              return Some(v)
+            }
+            _ => { return None }
+          }
+        }
+      }
+    }
+    _ => { return None }
+  }
+}
+
+// Parse the whole line. Returns Some(v) on success, None on parse error.
+// Division by zero is signalled by a separate flag.
+type Result = {ok: Bool, val: Int, div0: Bool}
+
+fn eval_line(s: Str) -> Result {
+  let tt = tokenize(s)
+  match tt {
+    None => { return {ok: false, val: 0, div0: false} }
+    Some(toks) => {
+      let p: Parser = {toks: toks, pos: 0}
+      // First, check syntax fully by parsing. We need to distinguish parse error
+      // from div0. So we do a syntax-only pass that doesn't divide.
+      let syn_ok = syntax_ok(toks)
+      if not syn_ok {
+        return {ok: false, val: 0, div0: false}
+      }
+      // Now evaluate. Division by zero -> div0.
+      let r = eval_toks(toks)
+      match r {
+        None => { return {ok: false, val: 0, div0: true} }
+        Some(v) => { return {ok: true, val: v, div0: false} }
+      }
+    }
+  }
+}
+
+// Syntax check: does the token list match the grammar? Ignore division.
+fn syntax_ok(toks: List[Tok]) -> Bool {
+  let p: Parser = {toks: toks, pos: 0}
+  let ok = syn_expr(p)
+  return ok and p.pos == len(toks)
+}
+
+fn syn_expr(p: Parser) -> Bool {
+  if not syn_term(p) { return false }
+  loop {
+    let t = peek(p)
+    match t {
+      Some(Op(o)) => {
+        if o == "+" or o == "-" {
+          p.pos = p.pos + 1
+          if not syn_term(p) { return false }
+        } else {
+          return true
+        }
+      }
+      _ => { return true }
+    }
+  }
+  return true
+}
+
+fn syn_term(p: Parser) -> Bool {
+  if not syn_unary(p) { return false }
+  loop {
+    let t = peek(p)
+    match t {
+      Some(Op(o)) => {
+        if o == "*" or o == "/" or o == "%" {
+          p.pos = p.pos + 1
+          if not syn_unary(p) { return false }
+        } else {
+          return true
+        }
+      }
+      _ => { return true }
+    }
+  }
+  return true
+}
+
+fn syn_unary(p: Parser) -> Bool {
+  let t = peek(p)
+  match t {
+    Some(Op("-")) => {
+      p.pos = p.pos + 1
+      return syn_unary(p)
+    }
+    _ => { return syn_atom(p) }
+  }
+}
+
+fn syn_atom(p: Parser) -> Bool {
+  let t = peek(p)
+  match t {
+    Some(Num(n)) => {
+      p.pos = p.pos + 1
+      return true
+    }
+    Some(LP) => {
+      p.pos = p.pos + 1
+      if not syn_expr(p) { return false }
+      let t2 = peek(p)
+      match t2 {
+        Some(RP) => {
+          p.pos = p.pos + 1
+          return true
+        }
+        _ => { return false }
+      }
+    }
+    _ => { return false }
+  }
+}
+
+// Evaluate assuming syntax is valid. Returns None on division by zero.
+fn eval_toks(toks: List[Tok]) -> Opt[Int] {
+  let p: Parser = {toks: toks, pos: 0}
+  return ev_expr(p)
+}
+
+fn ev_expr(p: Parser) -> Opt[Int] {
+  let a = ev_term(p)
+  match a {
+    None => { return None }
+    Some(v0) => {
+      let acc = v0
+      loop {
+        let t = peek(p)
+        match t {
+          Some(Op(o)) => {
+            if o == "+" or o == "-" {
+              p.pos = p.pos + 1
+              let b = ev_term(p)
+              match b {
+                None => { return None }
+                Some(w) => {
+                  if o == "+" { acc = acc + w } else { acc = acc - w }
+                }
+              }
+            } else {
+              return Some(acc)
+            }
+          }
+          _ => { return Some(acc) }
+        }
+      }
+      return Some(acc)
+    }
+  }
+}
+
+fn ev_term(p: Parser) -> Opt[Int] {
+  let a = ev_unary(p)
+  match a {
+    None => { return None }
+    Some(v0) => {
+      let acc = v0
+      loop {
+        let t = peek(p)
+        match t {
+          Some(Op(o)) => {
+            if o == "*" or o == "/" or o == "%" {
+              p.pos = p.pos + 1
+              let b = ev_unary(p)
+              match b {
+                None => { return None }
+                Some(w) => {
+                  if o == "*" {
+                    acc = acc * w
+                  } else if w == 0 {
+                    return None
+                  } else if o == "/" {
+                    acc = quot(acc, w)
+                  } else {
+                    acc = rem(acc, w)
+                  }
+                }
+              }
+            } else {
+              return Some(acc)
+            }
+          }
+          _ => { return Some(acc) }
+        }
+      }
+      return Some(acc)
+    }
+  }
+}
+
+fn ev_unary(p: Parser) -> Opt[Int] {
+  let t = peek(p)
+  match t {
+    Some(Op("-")) => {
+      p.pos = p.pos + 1
+      let a = ev_unary(p)
+      match a {
+        None => { return None }
+        Some(v) => { return Some(0 - v) }
+      }
+    }
+    _ => { return ev_atom(p) }
+  }
+}
+
+fn ev_atom(p: Parser) -> Opt[Int] {
+  let t = peek(p)
+  match t {
+    Some(Num(n)) => {
+      p.pos = p.pos + 1
+      return Some(n)
+    }
+    Some(LP) => {
+      p.pos = p.pos + 1
+      let a = ev_expr(p)
+      match a {
+        None => { return None }
+        Some(v) => {
+          let t2 = peek(p)
+          match t2 {
+            Some(RP) => {
+              p.pos = p.pos + 1
+              return Some(v)
+            }
+            _ => { return None }
+          }
+        }
+      }
+    }
+    _ => { return None }
+  }
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 {
+      continue
+    }
+    let r = eval_line(t)
+    if not r.ok {
+      print("ERR parse")
+    } else if r.div0 {
+      print("ERR div0")
+    } else {
+      print(r.val)
+    }
+  }
+}

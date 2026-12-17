@@ -1,0 +1,193 @@
+// LRU cache simulation.
+
+type Entry = {key: Str, val: Str}
+
+// State: the cache as a list of entries ordered least-recently-used first
+// (index 0 is the LRU, last element is the MRU).
+type Cache = {cap: Int, items: List[Entry]}
+
+fn new_cache(cap: Int) -> Cache {
+  return {cap: cap, items: []}
+}
+
+fn find_index(items: List[Entry], k: Str) -> Int
+  ensures result >= -1
+  ensures result < len(items)
+{
+  let i = 0
+  while i < len(items) {
+    if items[i].key == k { return i }
+    i = i + 1
+  }
+  return -1
+}
+
+// Make key k the most recently used: move its entry to the end.
+fn touch(var c: Cache, k: Str)
+  requires find_index(c.items, k) >= 0
+  ensures find_index(c.items, k) == len(c.items) - 1
+  ensures len(c.items) == len(old(c.items))
+{
+  let i = find_index(c.items, k)
+  let e = c.items[i]
+  remove_at(c.items, i)
+  push(c.items, e)
+}
+
+fn cache_get(var c: Cache, k: Str) -> Opt[Str]
+  ensures len(c.items) <= c.cap
+{
+  let i = find_index(c.items, k)
+  if i < 0 { return None }
+  let v = c.items[i].val
+  touch(c, k)
+  return Some(v)
+}
+
+fn cache_put(var c: Cache, k: Str, v: Str)
+  ensures len(c.items) <= c.cap
+  ensures c.cap == 0 => len(c.items) == 0
+{
+  if c.cap == 0 { return }
+  let i = find_index(c.items, k)
+  if i >= 0 {
+    // overwrite value, then touch to make MRU
+    c.items[i].val = v
+    touch(c, k)
+    return
+  }
+  push(c.items, {key: k, val: v})
+  if len(c.items) > c.cap {
+    // evict LRU (index 0)
+    remove_at(c.items, 0)
+  }
+}
+
+// --- Rules as examples ---
+
+example find_index([], "a") == -1
+example find_index([{key: "a", val: "1"}], "a") == 0
+example find_index([{key: "a", val: "1"}, {key: "b", val: "2"}], "b") == 1
+example find_index([{key: "a", val: "1"}, {key: "b", val: "2"}], "z") == -1
+
+example {
+  let c = new_cache(2)
+  cache_put(c, "a", "1")
+  cache_put(c, "b", "2")
+  cache_get(c, "a") == Some("1")
+}
+example {
+  let c = new_cache(2)
+  cache_put(c, "a", "1")
+  cache_put(c, "b", "2")
+  cache_put(c, "c", "3")
+  // b was LRU, evicted
+  cache_get(c, "b") == None
+}
+example {
+  let c = new_cache(2)
+  cache_put(c, "a", "1")
+  cache_put(c, "b", "2")
+  cache_put(c, "c", "3")
+  cache_get(c, "c") == Some("3")
+}
+example {
+  let c = new_cache(0)
+  cache_put(c, "a", "1")
+  cache_get(c, "a") == None
+}
+example {
+  let c = new_cache(1)
+  cache_put(c, "a", "1")
+  cache_put(c, "a", "2")
+  cache_get(c, "a") == Some("2")
+}
+example {
+  let c = new_cache(2)
+  cache_put(c, "a", "1")
+  cache_put(c, "b", "2")
+  cache_get(c, "a") == Some("1")
+  cache_put(c, "c", "3")
+  // b was LRU because a was touched
+  cache_get(c, "b") == None
+}
+example {
+  let c = new_cache(2)
+  cache_put(c, "a", "1")
+  cache_put(c, "b", "2")
+  cache_get(c, "a") == Some("1")
+  cache_put(c, "c", "3")
+  cache_get(c, "a") == Some("1")
+}
+example {
+  let c = new_cache(2)
+  cache_put(c, "a", "1")
+  cache_get(c, "zzz") == None
+}
+
+// --- Laws ---
+
+law get_missing_is_none(cap: Int, k: Str) requires cap >= 0 => {
+  let c = new_cache(cap)
+  cache_get(c, k) == None
+}
+
+law put_then_get(cap: Int, k: Str, v: Str) requires cap >= 1 => {
+  let c = new_cache(cap)
+  cache_put(c, k, v)
+  cache_get(c, k) == Some(v)
+}
+
+law size_bounded(cap: Int, k: Str, v: Str) requires cap >= 0 => {
+  let c = new_cache(cap)
+  cache_put(c, k, v)
+  len(c.items) <= cap
+}
+
+law zero_cap_never_stores(k: Str, v: Str) => {
+  let c = new_cache(0)
+  cache_put(c, k, v)
+  cache_get(c, k) == None and len(c.items) == 0
+}
+
+law overwrite_value(cap: Int, k: Str, v1: Str, v2: Str) requires cap >= 1 => {
+  let c = new_cache(cap)
+  cache_put(c, k, v1)
+  cache_put(c, k, v2)
+  cache_get(c, k) == Some(v2)
+}
+
+law touch_moves_to_end(cap: Int, k: Str, v: Str) requires cap >= 1 => {
+  let c = new_cache(cap)
+  cache_put(c, k, v)
+  let _ = cache_get(c, k)
+  find_index(c.items, k) == len(c.items) - 1
+}
+
+// --- I/O ---
+
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 { return }
+  let cap = unwrap_or(parse_int(lines[0]), 0)
+  let c = new_cache(cap)
+  let i = 1
+  while i < len(lines) {
+    let parts = words(lines[i])
+    if len(parts) >= 2 {
+      let cmd = parts[0]
+      let k = parts[1]
+      if cmd == "GET" {
+        match cache_get(c, k) {
+          Some(v) => print(v),
+          None => print("-1")
+        }
+      } else if cmd == "PUT" {
+        if len(parts) >= 3 {
+          cache_put(c, k, parts[2])
+        }
+      }
+    }
+    i = i + 1
+  }
+}

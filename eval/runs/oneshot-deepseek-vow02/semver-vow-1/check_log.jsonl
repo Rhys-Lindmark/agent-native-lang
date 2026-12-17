@@ -1,0 +1,2 @@
+{"ts": 1797466943.858795, "static_ok": false, "static_s": 0.026, "passed": 0, "total": 1, "src_bytes": 5029, "diag": "error[E211] at solution.vow:184:5: Ver cannot be used here (return value)\n  fix: sort keys are Int, Str, a tuple or a List of them\n1 error; nothing was run\n"}
+{"ts": 1797466948.388743, "static_ok": true, "static_s": 0.031, "passed": 1, "total": 1, "src_bytes": 4507}

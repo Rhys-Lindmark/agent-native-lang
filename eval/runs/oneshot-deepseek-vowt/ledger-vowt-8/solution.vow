@@ -1,0 +1,200 @@
+// Bank ledger simulation
+
+type Acct = {bal: Int}
+
+fn parse_amt(s: Str) -> Opt[Int] {
+  let n = parse_int(s)
+  match n {
+    Some(v) => {
+      if v > 0 { return Some(v) }
+      return None
+    }
+    None => return None
+  }
+}
+
+fn is_positive_amt(s: Str) -> Bool {
+  match parse_amt(s) {
+    Some(_) => true
+    None => false
+  }
+}
+
+// Determine the result for a command, mutating accts.
+// Returns a status string: "OK", "ERR exists", etc., or "BAL:<n>".
+fn run_cmd(var accts: Map[Str, Int], cmd: Str) -> Str {
+  let toks = words(cmd)
+  if len(toks) == 0 { return "" }
+  let op = toks[0]
+  if op == "OPEN" {
+    if len(toks) < 2 { return "ERR unknown" }
+    let name = toks[1]
+    if has(accts, name) { return "ERR exists" }
+    accts[name] = 0
+    return "OK"
+  }
+  if op == "DEPOSIT" {
+    if len(toks) < 3 { return "ERR unknown" }
+    let name = toks[1]
+    let amt_s = toks[2]
+    if not has(accts, name) { return "ERR unknown" }
+    if not is_positive_amt(amt_s) { return "ERR amount" }
+    let amt = unwrap_or(parse_amt(amt_s), 0)
+    accts[name] = accts[name] + amt
+    return "OK"
+  }
+  if op == "WITHDRAW" {
+    if len(toks) < 3 { return "ERR unknown" }
+    let name = toks[1]
+    let amt_s = toks[2]
+    if not has(accts, name) { return "ERR unknown" }
+    if not is_positive_amt(amt_s) { return "ERR amount" }
+    let amt = unwrap_or(parse_amt(amt_s), 0)
+    if amt > accts[name] { return "ERR insufficient" }
+    accts[name] = accts[name] - amt
+    return "OK"
+  }
+  if op == "TRANSFER" {
+    if len(toks) < 4 { return "ERR unknown" }
+    let from = toks[1]
+    let to = toks[2]
+    let amt_s = toks[3]
+    if not has(accts, from) { return "ERR unknown" }
+    if not has(accts, to) { return "ERR unknown" }
+    if from == to { return "ERR self" }
+    if not is_positive_amt(amt_s) { return "ERR amount" }
+    let amt = unwrap_or(parse_amt(amt_s), 0)
+    if amt > accts[from] { return "ERR insufficient" }
+    accts[from] = accts[from] - amt
+    accts[to] = accts[to] + amt
+    return "OK"
+  }
+  if op == "BALANCE" {
+    if len(toks) < 2 { return "ERR unknown" }
+    let name = toks[1]
+    if not has(accts, name) { return "ERR unknown" }
+    return "BAL:" + str(accts[name])
+  }
+  return "ERR unknown"
+}
+
+// Run a full script (list of command lines) and return output lines.
+fn run_script(lines: List[Str]) -> List[Str] {
+  let accts: Map[Str, Int] = {}
+  let out: List[Str] = []
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 { continue }
+    let r = run_cmd(accts, t)
+    if starts_with(r, "BAL:") {
+      push(out, slice(r, 4, len(r)))
+    } else {
+      push(out, r)
+    }
+  }
+  let total = 0
+  for k in keys(accts) {
+    total = total + accts[k]
+  }
+  push(out, "TOTAL " + str(total))
+  return out
+}
+
+// Helper: does this command fail?
+fn cmd_fails(cmd: Str) -> Bool {
+  let accts: Map[Str, Int] = {}
+  let r = run_cmd(accts, cmd)
+  return starts_with(r, "ERR")
+}
+
+// --- Examples: one per rule / edge case ---
+
+example run_script(["OPEN a"]) == ["OK", "TOTAL 0"]
+example run_script(["OPEN a", "OPEN a"]) == ["OK", "ERR exists", "TOTAL 0"]
+example run_script(["DEPOSIT a 10"]) == ["ERR unknown", "TOTAL 0"]
+example run_script(["OPEN a", "DEPOSIT a 10", "BALANCE a"]) == ["OK", "OK", "10", "TOTAL 10"]
+example run_script(["OPEN a", "WITHDRAW a 5"]) == ["OK", "ERR insufficient", "TOTAL 0"]
+example run_script(["OPEN a", "DEPOSIT a 10", "WITHDRAW a 5", "BALANCE a"]) == ["OK", "OK", "OK", "5", "TOTAL 5"]
+example run_script(["OPEN a", "DEPOSIT a 10", "DEPOSIT a 0"]) == ["OK", "OK", "ERR amount", "TOTAL 10"]
+example run_script(["OPEN a", "DEPOSIT a -3"]) == ["OK", "ERR amount", "TOTAL 0"]
+example run_script(["OPEN a", "DEPOSIT a 10", "TRANSFER a a 5"]) == ["OK", "OK", "ERR self", "TOTAL 10"]
+example run_script(["OPEN a", "OPEN b", "DEPOSIT a 10", "TRANSFER a b 3", "BALANCE a", "BALANCE b"]) == ["OK", "OK", "OK", "OK", "7", "3", "TOTAL 10"]
+example run_script(["OPEN a", "OPEN b", "TRANSFER a b 5"]) == ["OK", "OK", "ERR insufficient", "TOTAL 0"]
+example run_script(["OPEN a", "TRANSFER a b 5"]) == ["OK", "ERR unknown", "TOTAL 0"]
+example run_script(["OPEN a", "OPEN b", "TRANSFER a b 0"]) == ["OK", "OK", "ERR amount", "TOTAL 0"]
+example run_script(["OPEN a", "BALANCE b"]) == ["OK", "ERR unknown", "TOTAL 0"]
+example run_script(["", "OPEN a", "  ", "BALANCE a"]) == ["OK", "0", "TOTAL 0"]
+example run_script(["OPEN a", "OPEN b", "DEPOSIT a 100", "TRANSFER a b 30", "BALANCE b", "WITHDRAW b 50"]) == ["OK", "OK", "OK", "OK", "30", "ERR insufficient", "TOTAL 100"]
+
+// --- Laws ---
+
+// Failed commands never change balances.
+law failed_cmd_no_change(cmds: List[Str]) => {
+  let accts: Map[Str, Int] = {}
+  let before: Map[Str, Int] = {}
+  for c in cmds {
+    let t = trim(c)
+    if len(t) == 0 { continue }
+    for k in keys(accts) { before[k] = accts[k] }
+    let r = run_cmd(accts, t)
+    if starts_with(r, "ERR") {
+      for k in keys(before) {
+        if accts[k] != before[k] { return false }
+      }
+      if len(keys(accts)) != len(keys(before)) { return false }
+    }
+  }
+  return true
+}
+
+// Balances never go negative after any command sequence.
+law balances_nonneg(cmds: List[Str]) => {
+  let accts: Map[Str, Int] = {}
+  for c in cmds {
+    let t = trim(c)
+    if len(t) == 0 { continue }
+    let _ = run_cmd(accts, t)
+    for k in keys(accts) {
+      if accts[k] < 0 { return false }
+    }
+  }
+  return true
+}
+
+// TOTAL equals the sum of balances.
+law total_is_sum(cmds: List[Str]) => {
+  let out = run_script(cmds)
+  if len(out) == 0 { return false }
+  let last = out[len(out) - 1]
+  if not starts_with(last, "TOTAL ") { return false }
+  let accts: Map[Str, Int] = {}
+  for c in cmds {
+    let t = trim(c)
+    if len(t) == 0 { continue }
+    let _ = run_cmd(accts, t)
+  }
+  let s = 0
+  for k in keys(accts) { s = s + accts[k] }
+  return last == "TOTAL " + str(s)
+}
+
+// A successful transfer conserves the total.
+law transfer_conserves(a: Str, b: Str, amt: Int) requires a != b and amt > 0 => {
+  let accts: Map[Str, Int] = {}
+  accts[a] = 100
+  accts[b] = 50
+  let before = accts[a] + accts[b]
+  let r = run_cmd(accts, "TRANSFER " + a + " " + b + " " + str(amt))
+  if r == "OK" {
+    return accts[a] + accts[b] == before
+  }
+  return accts[a] == 100 and accts[b] == 50
+}
+
+fn main() io {
+  let lines = read_lines()
+  let out = run_script(lines)
+  for line in out {
+    print(line)
+  }
+}

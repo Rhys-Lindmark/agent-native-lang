@@ -1,0 +1,6 @@
+[
+ {
+  "input": "E aaab\nD 3a1b\nD 0a\n",
+  "output": "3a1b\naaab\nERR\n"
+ }
+]

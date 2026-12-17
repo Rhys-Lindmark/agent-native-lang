@@ -1,0 +1,228 @@
+// Semantic version sorting.
+
+type Ver = {
+  major: Int,
+  minor: Int,
+  patch: Int,
+  pre: List[Str],      // empty list means no prerelease
+  has_pre: Bool,
+  raw: Str,
+  idx: Int
+}
+
+fn is_digit_char(c: Str) -> Bool {
+  if c == "" { return false }
+  let n = ord(c)
+  return n >= ord("0") and n <= ord("9")
+}
+
+fn is_ident_char(c: Str) -> Bool {
+  if c == "" { return false }
+  let n = ord(c)
+  if n >= ord("0") and n <= ord("9") { return true }
+  if n >= ord("a") and n <= ord("z") { return true }
+  if n >= ord("A") and n <= ord("Z") { return true }
+  return c == "-"
+}
+
+fn all_digits(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  for c in chars(s) {
+    if not is_digit_char(c) { return false }
+  }
+  return true
+}
+
+fn all_ident(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  for c in chars(s) {
+    if not is_ident_char(c) { return false }
+  }
+  return true
+}
+
+// numeric identifier without leading zero (unless it is "0")
+fn valid_numeric_ident(s: Str) -> Bool {
+  if not all_digits(s) { return false }
+  if len(s) > 1 and chars(s)[0] == "0" { return false }
+  return true
+}
+
+// build identifier: non-empty run of ident chars
+fn valid_build_ident(s: Str) -> Bool {
+  return all_ident(s)
+}
+
+// prerelease identifier: non-empty ident chars; if all digits, no leading zero
+fn valid_pre_ident(s: Str) -> Bool {
+  if not all_ident(s) { return false }
+  if all_digits(s) { return valid_numeric_ident(s) }
+  return true
+}
+
+fn valid_pre_list(parts: List[Str]) -> Bool {
+  if len(parts) == 0 { return false }
+  for p in parts {
+    if not valid_pre_ident(p) { return false }
+  }
+  return true
+}
+
+fn valid_build_list(parts: List[Str]) -> Bool {
+  if len(parts) == 0 { return false }
+  for p in parts {
+    if not valid_build_ident(p) { return false }
+  }
+  return true
+}
+
+// Parse a numeric core part; returns None if invalid.
+fn parse_core_num(s: Str) -> Opt[Int] {
+  if not all_digits(s) { return None }
+  if len(s) > 1 and chars(s)[0] == "0" { return None }
+  if len(s) > 30 { return None }
+  let n = parse_int(s)
+  return n
+}
+
+// Split on '.'
+fn split_dot(s: Str) -> List[Str] {
+  return split(s, ".")
+}
+
+// Parse a version line into Ver, or None if invalid.
+fn parse_version(line: Str, idx: Int) -> Opt[Ver] {
+  // Find '+' for build
+  let plus = find(line, "+")
+  let before_build = line
+  if plus >= 0 {
+    let build_part = slice(line, plus + 1, len(line))
+    if not valid_build_list(split_dot(build_part)) { return None }
+    before_build = slice(line, 0, plus)
+  }
+  // Find '-' for prerelease (first '-')
+  let dash = find(before_build, "-")
+  let core = before_build
+  let pre_parts: List[Str] = []
+  let has_pre = false
+  if dash >= 0 {
+    let pre_part = slice(before_build, dash + 1, len(before_build))
+    if not valid_pre_list(split_dot(pre_part)) { return None }
+    pre_parts = split_dot(pre_part)
+    has_pre = true
+    core = slice(before_build, 0, dash)
+  }
+  // core = MAJOR.MINOR.PATCH
+  let nums = split_dot(core)
+  if len(nums) != 3 { return None }
+  let mo = parse_core_num(nums[0])
+  let mi = parse_core_num(nums[1])
+  let pa = parse_core_num(nums[2])
+  if not is_some(mo) { return None }
+  if not is_some(mi) { return None }
+  if not is_some(pa) { return None }
+  return Some({
+    major: unwrap_or(mo, 0),
+    minor: unwrap_or(mi, 0),
+    patch: unwrap_or(pa, 0),
+    pre: pre_parts,
+    has_pre: has_pre,
+    raw: line,
+    idx: idx
+  })
+}
+
+// Compare two prerelease identifiers: -1, 0, 1
+fn cmp_ident(a: Str, b: Str) -> Int {
+  let a_num = all_digits(a)
+  let b_num = all_digits(b)
+  if a_num and b_num {
+    // numeric compare; strip leading zeros (validated already, but be safe)
+    let na = parse_int(a)
+    let nb = parse_int(b)
+    let va = unwrap_or(na, 0)
+    let vb = unwrap_or(nb, 0)
+    if va < vb { return 0 - 1 }
+    if va > vb { return 1 }
+    return 0
+  }
+  if a_num and not b_num { return 0 - 1 }
+  if not a_num and b_num { return 1 }
+  // both non-numeric: ASCII order
+  if a < b { return 0 - 1 }
+  if a > b { return 1 }
+  return 0
+}
+
+fn cmp_pre(a: List[Str], b: List[Str]) -> Int {
+  let i = 0
+  while i < len(a) and i < len(b) {
+    let c = cmp_ident(a[i], b[i])
+    if c != 0 { return c }
+    i = i + 1
+  }
+  if len(a) < len(b) { return 0 - 1 }
+  if len(a) > len(b) { return 1 }
+  return 0
+}
+
+// Compare two versions for precedence: -1, 0, 1
+fn cmp_ver(a: Ver, b: Ver) -> Int {
+  if a.major < b.major { return 0 - 1 }
+  if a.major > b.major { return 1 }
+  if a.minor < b.minor { return 0 - 1 }
+  if a.minor > b.minor { return 1 }
+  if a.patch < b.patch { return 0 - 1 }
+  if a.patch > b.patch { return 1 }
+  // same core
+  if not a.has_pre and not b.has_pre { return 0 }
+  if a.has_pre and not b.has_pre { return 0 - 1 }
+  if not a.has_pre and b.has_pre { return 1 }
+  return cmp_pre(a.pre, b.pre)
+}
+
+fn sort_key_ver(v: Ver) -> (Int, Int, Int, Int, List[Str]) {
+  // We'll use sort_by with a key that's a tuple; but tuple elements must be
+  // Int, Str, or tuples of them. List[Str] is not allowed as a key.
+  // So we'll do a manual stable sort instead.
+  return (0, 0, 0, 0, [])
+}
+
+fn main() io {
+  let lines = read_lines()
+  let valid: List[Ver] = []
+  let invalid = 0
+  let i = 0
+  while i < len(lines) {
+    let line = lines[i]
+    if len(line) > 0 {
+      let p = parse_version(line, i)
+      if is_some(p) {
+        push(valid, unwrap_or(p, {major: 0, minor: 0, patch: 0, pre: [], has_pre: false, raw: line, idx: i}))
+      } else {
+        invalid = invalid + 1
+      }
+    }
+    i = i + 1
+  }
+  // Stable insertion sort by precedence (valid list is in input order already)
+  let sorted: List[Ver] = []
+  for v in valid {
+    // find insertion point: first element that is strictly greater than v
+    let pos = len(sorted)
+    let j = 0
+    while j < len(sorted) {
+      if cmp_ver(sorted[j], v) > 0 {
+        pos = j
+        j = len(sorted)
+      } else {
+        j = j + 1
+      }
+    }
+    insert(sorted, pos, v)
+  }
+  for v in sorted {
+    print(v.raw)
+  }
+  print("invalid " + str(invalid))
+}

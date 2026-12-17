@@ -1,0 +1,195 @@
+type Date = {y: Int, m: Int, d: Int}
+
+fn is_leap(y: Int) -> Bool {
+  if rem(y, 4) != 0 { return false }
+  if rem(y, 100) != 0 { return true }
+  return rem(y, 400) == 0
+}
+
+fn days_in_month(y: Int, m: Int) -> Int {
+  if m == 2 {
+    if is_leap(y) { return 29 }
+    return 28
+  }
+  if m == 4 or m == 6 or m == 9 or m == 11 { return 30 }
+  return 31
+}
+
+fn valid_date(y: Int, m: Int, d: Int) -> Bool {
+  if y < 1 or y > 9999 { return false }
+  if m < 1 or m > 12 { return false }
+  if d < 1 { return false }
+  return d <= days_in_month(y, m)
+}
+
+// days since 0001-01-01 (which is day 0)
+fn to_days(y: Int, m: Int, d: Int) -> Int {
+  let total = 0
+  // count full years from 1 to y-1
+  let yy = y - 1
+  total = total + yy * 365
+  total = total + quot(yy, 4) - quot(yy, 100) + quot(yy, 400)
+  let mm = 1
+  while mm < m {
+    total = total + days_in_month(y, mm)
+    mm = mm + 1
+  }
+  total = total + (d - 1)
+  return total
+}
+
+fn from_days(n: Int) -> Date {
+  // find year
+  // estimate
+  let y = 1 + quot(n, 366)
+  // adjust upward: we want largest y such that to_days(y,1,1) <= n
+  while to_days(y, 1, 1) > n {
+    y = y - 1
+  }
+  while to_days(y + 1, 1, 1) <= n {
+    y = y + 1
+  }
+  let rem_days = n - to_days(y, 1, 1)
+  let m = 1
+  while true {
+    let dim = days_in_month(y, m)
+    if rem_days < dim { break }
+    rem_days = rem_days - dim
+    m = m + 1
+  }
+  return {y: y, m: m, d: rem_days + 1}
+}
+
+fn pad2(n: Int) -> Str {
+  if n < 10 { return "0" + str(n) }
+  return str(n)
+}
+
+fn pad4(n: Int) -> Str {
+  let s = str(n)
+  while len(s) < 4 {
+    s = "0" + s
+  }
+  return s
+}
+
+fn format_date(dt: Date) -> Str {
+  return pad4(dt.y) + "-" + pad2(dt.m) + "-" + pad2(dt.d)
+}
+
+fn is_digit_char(c: Str) -> Bool {
+  return is_digit(c)
+}
+
+fn parse_date(s: Str) -> Opt[Date] {
+  if len(s) != 10 { return None }
+  let cs = chars(s)
+  if cs[4] != "-" or cs[7] != "-" { return None }
+  let ychars = slice(cs, 0, 4)
+  let mchars = slice(cs, 5, 7)
+  let dchars = slice(cs, 8, 10)
+  if not all(ychars, fn(c) => is_digit(c)) { return None }
+  if not all(mchars, fn(c) => is_digit(c)) { return None }
+  if not all(dchars, fn(c) => is_digit(c)) { return None }
+  let y = unwrap_or(parse_int(join(ychars, "")), 0 - 1)
+  let m = unwrap_or(parse_int(join(mchars, "")), 0 - 1)
+  let d = unwrap_or(parse_int(join(dchars, "")), 0 - 1)
+  if not valid_date(y, m, d) { return None }
+  return Some({y: y, m: m, d: d})
+}
+
+fn weekday_name(dt: Date) -> Str {
+  let n = to_days(dt.y, dt.m, dt.d)
+  // 0001-01-01 is a Monday (proleptic Gregorian)
+  let wd = rem(n + 0, 7)  // 0 = Monday
+  if wd == 0 { return "Monday" }
+  if wd == 1 { return "Tuesday" }
+  if wd == 2 { return "Wednesday" }
+  if wd == 3 { return "Thursday" }
+  if wd == 4 { return "Friday" }
+  if wd == 5 { return "Saturday" }
+  return "Sunday"
+}
+
+fn is_int_str(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  let cs = chars(s)
+  let start = 0
+  if cs[0] == "-" {
+    if len(s) == 1 { return false }
+    start = 1
+  }
+  let i = start
+  while i < len(cs) {
+    if not is_digit(cs[i]) { return false }
+    i = i + 1
+  }
+  return true
+}
+
+fn parse_int_strict(s: Str) -> Opt[Int] {
+  if not is_int_str(s) { return None }
+  return parse_int(s)
+}
+
+fn process_line(line: Str) -> Str {
+  let toks = split(line, " ")
+  // check for empty tokens (double spaces) - split on single space
+  // first check no empty tokens
+  let i = 0
+  while i < len(toks) {
+    if len(toks[i]) == 0 { return "ERR" }
+    i = i + 1
+  }
+  if len(toks) == 0 { return "ERR" }
+  if toks[0] == "weekday" {
+    if len(toks) != 2 { return "ERR" }
+    let od = parse_date(toks[1])
+    if not is_some(od) { return "ERR" }
+    let dt = unwrap_or(od, {y: 1, m: 1, d: 1})
+    return weekday_name(dt)
+  }
+  // expect 3 tokens: D op X
+  if len(toks) != 3 { return "ERR" }
+  let od = parse_date(toks[0])
+  if not is_some(od) { return "ERR" }
+  let dt = unwrap_or(od, {y: 1, m: 1, d: 1})
+  let op = toks[1]
+  if op == "+" {
+    let on = parse_int_strict(toks[2])
+    if not is_some(on) { return "ERR" }
+    let n = unwrap_or(on, 0)
+    let base = to_days(dt.y, dt.m, dt.d)
+    let target = base + n
+    // range check: 0001-01-01 .. 9999-12-31
+    let min_days = 0
+    let max_days = to_days(9999, 12, 31)
+    if target < min_days or target > max_days { return "ERR" }
+    let res = from_days(target)
+    return format_date(res)
+  }
+  if op == "-" {
+    let od2 = parse_date(toks[2])
+    if not is_some(od2) { return "ERR" }
+    let dt2 = unwrap_or(od2, {y: 1, m: 1, d: 1})
+    let a = to_days(dt.y, dt.m, dt.d)
+    let b = to_days(dt2.y, dt2.m, dt2.d)
+    return str(a - b)
+  }
+  return "ERR"
+}
+
+fn main() io {
+  let lines = read_lines()
+  let out: List[Str] = []
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 { continue }
+    push(out, process_line(t))
+  }
+  let i = 0
+  while i < len(out) {
+    print(out[i])
+    i = i + 1
+  }
+}

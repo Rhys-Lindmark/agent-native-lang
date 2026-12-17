@@ -1,0 +1,137 @@
+fn digit_val(c: Str) -> Int {
+  if c == "I" { return 1 }
+  if c == "V" { return 5 }
+  if c == "X" { return 10 }
+  if c == "L" { return 50 }
+  if c == "C" { return 100 }
+  if c == "D" { return 500 }
+  if c == "M" { return 1000 }
+  return 0
+}
+
+fn to_roman(n: Int) -> Str {
+  let vals: List[Int] = [1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1]
+  let syms: List[Str] = ["M", "CM", "D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I"]
+  let mut result = ""
+  let mut rem = n
+  let mut i = 0
+  while i < len(vals) {
+    while rem >= vals[i] {
+      result = result + syms[i]
+      rem = rem - vals[i]
+    }
+    i = i + 1
+  }
+  return result
+}
+
+fn from_roman(s: Str) -> Int {
+  let cs = chars(s)
+  let mut total = 0
+  let mut i = 0
+  while i < len(cs) {
+    let v = digit_val(cs[i])
+    if i + 1 < len(cs) {
+      let v2 = digit_val(cs[i + 1])
+      if v < v2 {
+        total = total + (v2 - v)
+        i = i + 2
+        continue
+      }
+    }
+    total = total + v
+    i = i + 1
+  }
+  return total
+}
+
+fn is_canonical(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  let cs = chars(s)
+  let mut i = 0
+  while i < len(cs) {
+    let c = cs[i]
+    if not (c == "I" or c == "V" or c == "X" or c == "L" or c == "C" or c == "D" or c == "M") {
+      return false
+    }
+    i = i + 1
+  }
+  let v = from_roman(s)
+  if v < 1 or v > 3999 { return false }
+  return to_roman(v) == s
+}
+
+fn parse_positive(s: Str) -> Opt[Int] {
+  if len(s) == 0 { return None }
+  if s[0] == "0" { return None }
+  if s[0] == "-" { return None }
+  let cs = chars(s)
+  let mut i = 0
+  while i < len(cs) {
+    if not is_digit(cs[i]) { return None }
+    i = i + 1
+  }
+  return parse_int(s)
+}
+
+fn main() io {
+  let lines = read_lines()
+  let mut out: List[Str] = []
+  let mut li = 0
+  while li < len(lines) {
+    let line = lines[li]
+    li = li + 1
+    if len(line) == 0 { continue }
+    let parts = split(line, " ")
+    if len(parts) == 2 {
+      let cmd = parts[0]
+      let arg = parts[1]
+      if cmd == "toroman" {
+        let n_opt = parse_positive(arg)
+        if is_some(n_opt) {
+          let n = unwrap_or(n_opt, 0)
+          if n >= 1 and n <= 3999 {
+            out = push(out, to_roman(n))
+          } else {
+            out = push(out, "ERR")
+          }
+        } else {
+          out = push(out, "ERR")
+        }
+      } else if cmd == "fromroman" {
+        if is_canonical(arg) {
+          out = push(out, str(from_roman(arg)))
+        } else {
+          out = push(out, "ERR")
+        }
+      } else {
+        out = push(out, "ERR")
+      }
+    } else if len(parts) == 3 {
+      let cmd = parts[0]
+      let a = parts[1]
+      let b = parts[2]
+      if cmd == "add" {
+        if is_canonical(a) and is_canonical(b) {
+          let s = from_roman(a) + from_roman(b)
+          if s >= 1 and s <= 3999 {
+            out = push(out, to_roman(s))
+          } else {
+            out = push(out, "ERR")
+          }
+        } else {
+          out = push(out, "ERR")
+        }
+      } else {
+        out = push(out, "ERR")
+      }
+    } else {
+      out = push(out, "ERR")
+    }
+  }
+  let mut i = 0
+  while i < len(out) {
+    print(out[i])
+    i = i + 1
+  }
+}

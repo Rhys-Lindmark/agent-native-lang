@@ -1,0 +1,82 @@
+fn main() io {
+  let all = read_all()
+  let toks = words(all)
+  var pos = 0
+  let n = parse_int(toks[pos]).unwrap_or(0)
+  pos = pos + 1
+  let m = parse_int(toks[pos]).unwrap_or(0)
+  pos = pos + 1
+
+  let INF: Int = 1000000000000000000
+
+  let adj: Map[Int, List[{v: Int, w: Int}]] = {}
+  let i0: Int = 1
+  for i in range(0, n + 1) {
+    adj[i] = []
+  }
+  for i in range(0, m) {
+    let u = parse_int(toks[pos]).unwrap_or(0)
+    pos = pos + 1
+    let v = parse_int(toks[pos]).unwrap_or(0)
+    pos = pos + 1
+    let w = parse_int(toks[pos]).unwrap_or(0)
+    pos = pos + 1
+    push(adj[u], {v: v, w: w})
+  }
+
+  let q = parse_int(toks[pos]).unwrap_or(0)
+  pos = pos + 1
+
+  let MOD: Int = 1000000007
+
+  for qi in range(0, q) {
+    let s = parse_int(toks[pos]).unwrap_or(0)
+    pos = pos + 1
+    let t = parse_int(toks[pos]).unwrap_or(0)
+    pos = pos + 1
+
+    let dist: Map[Int, Int] = {}
+    let cnt: Map[Int, Int] = {}
+    let done: Map[Int, Bool] = {}
+    for i in range(0, n + 1) {
+      dist[i] = INF
+      cnt[i] = 0
+      done[i] = false
+    }
+    dist[s] = 0
+    cnt[s] = 1
+
+    var iter = 0
+    while iter < n {
+      iter = iter + 1
+      var best: Int = 0
+      var bestd: Int = INF
+      for i in range(1, n + 1) {
+        if not done[i] and dist[i] < bestd {
+          bestd = dist[i]
+          best = i
+        }
+      }
+      if bestd == INF {
+        break
+      }
+      done[best] = true
+      let edges = adj[best]
+      for e in edges {
+        let nd = dist[best] + e.w
+        if nd < dist[e.v] {
+          dist[e.v] = nd
+          cnt[e.v] = cnt[best]
+        } else if nd == dist[e.v] {
+          cnt[e.v] = rem(cnt[e.v] + cnt[best], MOD)
+        }
+      }
+    }
+
+    if dist[t] == INF {
+      print("-1 0")
+    } else {
+      print(str(dist[t]) + " " + str(cnt[t]))
+    }
+  }
+}

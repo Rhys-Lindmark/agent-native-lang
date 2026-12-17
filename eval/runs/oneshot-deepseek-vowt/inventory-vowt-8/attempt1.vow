@@ -1,0 +1,226 @@
+// Warehouse stock with order reservations.
+
+type SkuState = {stock: Int, reserved: Int}
+type OrderState = {sku: Str, qty: Int, status: Str}  // status: "reserved" | "shipped" | "cancelled"
+type World = {skus: Map[Str, SkuState], orders: Map[Str, OrderState]}
+
+// ---- helpers ----
+
+// Valid positive integer without leading zero or sign.
+fn valid_qty(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  let cs = chars(s)
+  if not all(cs, fn(c) => is_digit(c)) { return false }
+  if cs[0] == "0" { return false }
+  return true
+}
+
+fn available(w: World, sku: Str) -> Int {
+  let st = w.skus[sku]
+  return st.stock - st.reserved
+}
+
+fn parse_qty(s: Str) -> Int {
+  return unwrap_or(parse_int(s), 0)
+}
+
+// ---- command handlers (pure, operate on World) ----
+
+fn do_add(var w: World, sku: Str, q: Str) -> Str {
+  if not valid_qty(q) { return "ERR qty" }
+  let n = parse_qty(q)
+  if has(w.skus, sku) {
+    w.skus[sku].stock = w.skus[sku].stock + n
+  } else {
+    w.skus[sku] = {stock: n, reserved: 0}
+  }
+  return "OK"
+}
+
+fn do_reserve(var w: World, order: Str, sku: Str, q: Str) -> Str {
+  if has(w.orders, order) { return "ERR order exists" }
+  if not valid_qty(q) { return "ERR qty" }
+  if not has(w.skus, sku) { return "ERR unknown sku" }
+  let n = parse_qty(q)
+  if n > available(w, sku) { return "ERR insufficient" }
+  w.skus[sku].reserved = w.skus[sku].reserved + n
+  w.orders[order] = {sku: sku, qty: n, status: "reserved"}
+  return "OK"
+}
+
+fn do_ship(var w: World, order: Str) -> Str {
+  if not has(w.orders, order) { return "ERR unknown order" }
+  if w.orders[order].status != "reserved" { return "ERR not reserved" }
+  let o = w.orders[order]
+  w.skus[o.sku].stock = w.skus[o.sku].stock - o.qty
+  w.skus[o.sku].reserved = w.skus[o.sku].reserved - o.qty
+  w.orders[order].status = "shipped"
+  return "OK"
+}
+
+fn do_cancel(var w: World, order: Str) -> Str {
+  if not has(w.orders, order) { return "ERR unknown order" }
+  if w.orders[order].status != "reserved" { return "ERR not reserved" }
+  let o = w.orders[order]
+  w.skus[o.sku].reserved = w.skus[o.sku].reserved - o.qty
+  w.orders[order].status = "cancelled"
+  return "OK"
+}
+
+fn do_stock(w: World, sku: Str) -> Str {
+  if not has(w.skus, sku) { return "ERR unknown sku" }
+  let a = available(w, sku)
+  let r = w.skus[sku].reserved
+  return str(a) + " " + str(r)
+}
+
+fn run_command(var w: World, line: Str) -> Str {
+  let toks = words(line)
+  if len(toks) == 0 { return "" }
+  let cmd = toks[0]
+  if cmd == "ADD" {
+    if len(toks) != 3 { return "ERR bad command" }
+    return do_add(w, toks[1], toks[2])
+  }
+  if cmd == "RESERVE" {
+    if len(toks) != 4 { return "ERR bad command" }
+    return do_reserve(w, toks[1], toks[2], toks[3])
+  }
+  if cmd == "SHIP" {
+    if len(toks) != 2 { return "ERR bad command" }
+    return do_ship(w, toks[1])
+  }
+  if cmd == "CANCEL" {
+    if len(toks) != 2 { return "ERR bad command" }
+    return do_cancel(w, toks[1])
+  }
+  if cmd == "STOCK" {
+    if len(toks) != 2 { return "ERR bad command" }
+    return do_stock(w, toks[1])
+  }
+  return "ERR bad command"
+}
+
+fn main() io {
+  let w: World = {skus: {}, orders: {}}
+  let lines = read_lines()
+  for line in lines {
+    let toks = words(line)
+    if len(toks) == 0 { continue }
+    let out = run_command(w, line)
+    print(out)
+  }
+}
+
+// ---- examples ----
+
+example valid_qty("5") == true
+example valid_qty("05") == false
+example valid_qty("0") == false
+example valid_qty("+5") == false
+example valid_qty("-1") == false
+example valid_qty("") == false
+example valid_qty("10") == true
+
+example run_command({skus: {}, orders: {}}, "ADD a 5") == "OK"
+example run_command({skus: {}, orders: {}}, "ADD a 05") == "ERR qty"
+example run_command({skus: {}, orders: {}}, "ADD a") == "ERR bad command"
+example run_command({skus: {}, orders: {}}, "FOO a 5") == "ERR bad command"
+example run_command({skus: {}, orders: {}}, "STOCK a") == "ERR unknown sku"
+example run_command({skus: {}, orders: {}}, "RESERVE o1 a 3") == "ERR unknown sku"
+
+example run_command({skus: {}, orders: {}}, "RESERVE o1 a 0") == "ERR qty"
+
+// full scenario
+fn scenario() -> List[Str] {
+  let w: World = {skus: {}, orders: {}}
+  let outs: List[Str] = []
+  push(outs, run_command(w, "ADD a 5"))
+  push(outs, run_command(w, "RESERVE o1 a 3"))
+  push(outs, run_command(w, "STOCK a"))
+  push(outs, run_command(w, "RESERVE o2 a 3"))
+  push(outs, run_command(w, "SHIP o1"))
+  push(outs, run_command(w, "STOCK a"))
+  return outs
+}
+
+example scenario() == ["OK", "OK", "2 3", "ERR insufficient", "OK", "2 0"]
+
+// order id reuse
+fn scenario2() -> List[Str] {
+  let w: World = {skus: {}, orders: {}}
+  let outs: List[Str] = []
+  push(outs, run_command(w, "ADD a 5"))
+  push(outs, run_command(w, "RESERVE o1 a 2"))
+  push(outs, run_command(w, "CANCEL o1"))
+  push(outs, run_command(w, "RESERVE o1 a 2"))
+  push(outs, run_command(w, "SHIP o1"))
+  push(outs, run_command(w, "SHIP o1"))
+  push(outs, run_command(w, "CANCEL o1"))
+  push(outs, run_command(w, "RESERVE o1 a 1"))
+  return outs
+}
+
+example scenario2() == ["OK", "OK", "OK", "ERR order exists", "OK", "ERR not reserved", "ERR not reserved", "ERR order exists"]
+
+// unknown order
+example run_command({skus: {}, orders: {}}, "SHIP zz") == "ERR unknown order"
+example run_command({skus: {}, orders: {}}, "CANCEL zz") == "ERR unknown order"
+
+// cancel frees stock
+fn scenario3() -> List[Str] {
+  let w: World = {skus: {}, orders: {}}
+  let outs: List[Str] = []
+  push(outs, run_command(w, "ADD a 5"))
+  push(outs, run_command(w, "RESERVE o1 a 5"))
+  push(outs, run_command(w, "STOCK a"))
+  push(outs, run_command(w, "CANCEL o1"))
+  push(outs, run_command(w, "STOCK a"))
+  return outs
+}
+
+example scenario3() == ["OK", "OK", "0 5", "OK", "5 0"]
+
+// qty error checked before unknown sku on RESERVE
+example run_command({skus: {}, orders: {}}, "RESERVE o1 a 0") == "ERR qty"
+// order-exists checked before qty
+fn scenario4() -> List[Str] {
+  let w: World = {skus: {}, orders: {}}
+  let outs: List[Str] = []
+  push(outs, run_command(w, "ADD a 5"))
+  push(outs, run_command(w, "RESERVE o1 a 1"))
+  push(outs, run_command(w, "RESERVE o1 a 0"))
+  return outs
+}
+example scenario4() == ["OK", "OK", "ERR order exists"]
+
+// ---- laws ----
+
+// After ADD, stock increases by qty.
+law add_increases_stock(q: Int) requires q > 0 =>
+  let w: World = {skus: {}, orders: {}}
+  let _ = do_add(w, "x", str(q))
+  w.skus["x"].stock == q
+
+// Available after reserve equals stock minus reserved.
+law reserve_reduces_available(s: Int, q: Int) requires s > 0 and q > 0 and q <= s =>
+  let w: World = {skus: {}, orders: {}}
+  let _ = do_add(w, "x", str(s))
+  let _ = do_reserve(w, "o", "x", str(q))
+  available(w, "x") == s - q
+
+// Cancel restores availability.
+law cancel_restores(s: Int, q: Int) requires s > 0 and q > 0 and q <= s =>
+  let w: World = {skus: {}, orders: {}}
+  let _ = do_add(w, "x", str(s))
+  let _ = do_reserve(w, "o", "x", str(q))
+  let _ = do_cancel(w, "o")
+  available(w, "x") == s
+
+// Ship removes stock permanently.
+law ship_removes(s: Int, q: Int) requires s > 0 and q > 0 and q <= s =>
+  let w: World = {skus: {}, orders: {}}
+  let _ = do_add(w, "x", str(s))
+  let _ = do_reserve(w, "o", "x", str(q))
+  let _ = do_ship(w, "o")
+  w.skus["x"].stock == s - q and available(w, "x") == s - q

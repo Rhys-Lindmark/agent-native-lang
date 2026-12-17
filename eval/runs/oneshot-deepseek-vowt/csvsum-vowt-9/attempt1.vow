@@ -1,0 +1,218 @@
+// ---------- CSV parsing ----------
+
+// Parse the full CSV text into records (List[List[Str]]).
+// Returns None if the text is malformed per the rules.
+fn parse_csv(text: Str) -> Opt[List[List[Str]]] {
+  let n = len(text)
+  let i = 0
+  let records: List[List[Str]] = []
+  let cur: List[Str] = []
+  let field = ""
+  let in_quotes = false
+  // We'll build fields into `field`, and on separator push to cur.
+  // State machine over characters.
+  let chars_list = chars(text)
+  while i < n {
+    let c = chars_list[i]
+    if in_quotes {
+      if c == "\"" {
+        // peek next
+        if i + 1 < n and chars_list[i + 1] == "\"" {
+          field = field + "\""
+          i = i + 2
+          continue
+        } else {
+          // closing quote: must be followed by , \n or end
+          in_quotes = false
+          i = i + 1
+          continue
+        }
+      } else {
+        field = field + c
+        i = i + 1
+        continue
+      }
+    } else {
+      if c == "\"" {
+        // quote must start at beginning of field
+        if len(field) != 0 {
+          return None
+        }
+        in_quotes = true
+        i = i + 1
+        continue
+      } else if c == "," {
+        push(cur, field)
+        field = ""
+        i = i + 1
+        continue
+      } else if c == "\n" {
+        push(cur, field)
+        field = ""
+        push(records, cur)
+        cur = []
+        i = i + 1
+        continue
+      } else {
+        field = field + c
+        i = i + 1
+        continue
+      }
+    }
+  }
+  // end of input
+  if in_quotes {
+    return None
+  }
+  // If we have a pending field or pending cur, finish the record.
+  if len(field) != 0 or len(cur) != 0 {
+    push(cur, field)
+    push(records, cur)
+  }
+  return Some(records)
+}
+
+// ---------- Value parsing ----------
+
+fn is_digit_char(c: Str) -> Bool {
+  return c == "0" or c == "1" or c == "2" or c == "3" or c == "4"
+      or c == "5" or c == "6" or c == "7" or c == "8" or c == "9"
+}
+
+fn parse_value(s: Str) -> Opt[Int] {
+  let n = len(s)
+  if n == 0 { return None }
+  let start = 0
+  if s[0] == "-" {
+    if n == 1 { return None }
+    start = 1
+  }
+  let i = start
+  while i < n {
+    if not is_digit_char(s[i]) { return None }
+    i = i + 1
+  }
+  return parse_int(s)
+}
+
+// ---------- Main computation ----------
+
+fn solve(input: Str) -> Str {
+  // First line: G V
+  let nl = find(input, "\n")
+  let first_line = if nl == -1 { input } else { slice(input, 0, nl) }
+  let rest = if nl == -1 { "" } else { slice(input, nl + 1, len(input)) }
+
+  let parts = split(first_line, " ")
+  if len(parts) != 2 { return "ERR" }
+  let gname = parts[0]
+  let vname = parts[1]
+  if len(gname) == 0 or len(vname) == 0 { return "ERR" }
+  if gname == vname { return "ERR" }
+
+  let parsed = parse_csv(rest)
+  match parsed {
+    None => { return "ERR" }
+    Some(records) => {
+      // Skip empty single-field records
+      let real: List[List[Str]] = []
+      for r in records {
+        let skip = len(r) == 1 and len(r[0]) == 0
+        if not skip {
+          push(real, r)
+        }
+      }
+      if len(real) == 0 { return "" }
+      let header = real[0]
+      // Header names distinct
+      let seen: Map[Str, Bool] = {}
+      for h in header {
+        if has(seen, h) { return "ERR" }
+        seen[h] = true
+      }
+      let gi = index_of(header, gname)
+      let vi = index_of(header, vname)
+      if gi == -1 or vi == -1 { return "ERR" }
+      let ncols = len(header)
+      let sums: Map[Str, Int] = {}
+      let i = 1
+      while i < len(real) {
+        let rec = real[i]
+        if len(rec) != ncols { return "ERR" }
+        let vs = rec[vi]
+        let pv = parse_value(vs)
+        match pv {
+          None => { return "ERR" }
+          Some(v) => {
+            let g = rec[gi]
+            let prev = get_or(sums, g, 0)
+            sums[g] = prev + v
+          }
+        }
+        i = i + 1
+      }
+      let gs = keys(sums)
+      let sorted = sort(gs)
+      let out_lines: List[Str] = []
+      for g in sorted {
+        push(out_lines, g + "\t" + str(sums[g]))
+      }
+      return join(out_lines, "\n")
+    }
+  }
+}
+
+// ---------- Examples ----------
+
+example solve("city amount\ncity,amount\nParis,3\n\"Rome, IT\",4\nParis,-1\n") == "Paris\t2\nRome, IT\t4"
+
+example solve("g v\ng,v\n") == ""
+
+example solve("g v\ng,v\na,1\na,2\nb,3\n") == "a\t3\nb\t3"
+
+example solve("g v\ng,v\na,1\n\nb,2\n") == "a\t1\nb\t2"
+
+example solve("g v\ng,v\na,1\na,x\n") == "ERR"
+
+example solve("g v\ng,v\n") == ""
+
+example solve("g v\ng,v\na,1,2\n") == "ERR"
+
+example solve("g v\ng,v\n\"a\"\"b\",1\n") == "a\"b\t1"
+
+example solve("g v\ng,v\na\"b,1\n") == "ERR"
+
+example solve("g v\ng,v\n\"a,1\n") == "ERR"
+
+example solve("g v\ng,v\na,1\n") == "a\t1"
+
+example solve("g v\ng,g\n") == "ERR"
+
+example solve("g v\ng,v\nx,-5\nx,3\n") == "x\t-2"
+
+example solve("g v\ng,v\n\"a\nb\",2\n") == "a\nb\t2"
+
+example solve("g v\ng,v\na,1\nb,2\nc,3\n") == "a\t1\nb\t2\nc\t3"
+
+// ---------- Laws ----------
+
+law parse_value_ok(s: Str) requires all(chars(s), fn(c) => is_digit_char(c) or c == "-") and len(s) > 0 and not (s[0] == "-" and len(s) == 1) and not (s[0] == "-" and len(s) > 1 and s[1] == "-")
+  => is_some(parse_value(s))
+
+law parse_value_neg(s: Str) requires len(s) > 1 and s[0] == "-" and all(chars(slice(s, 1, len(s))), fn(c) => is_digit_char(c))
+  => is_some(parse_value(s))
+
+law parse_value_bad(s: Str) requires contains(chars(s), "x") => parse_value(s) == None
+
+law csv_roundtrip_simple(s: Str) requires not contains(chars(s), ",") and not contains(chars(s), "\"") and not contains(chars(s), "\n")
+  => parse_csv(s) == Some([[s]])
+
+fn main() io {
+  let input = read_all()
+  let out = solve(input)
+  if out == "" {
+    write("")
+  } else {
+    print(out)
+  }
+}

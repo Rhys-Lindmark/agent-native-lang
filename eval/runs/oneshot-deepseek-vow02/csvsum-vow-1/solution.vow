@@ -1,0 +1,265 @@
+type Field = Str
+
+type Row = List[Str]
+
+fn parse_csv(s: Str) -> Opt[List[Row]]
+  ensures true
+{
+  let rows: List[Row] = []
+  let cur: List[Str] = []
+  let field = ""
+  let i = 0
+  let n = len(s)
+  let in_quotes = false
+  let field_started = false
+  let quoted = false
+  let after_quote = false
+  let row_done = false
+  let bad = false
+  while i < n and not bad {
+    let c = slice(s, i, i + 1)
+    if in_quotes {
+      if c == "\"" {
+        if i + 1 < n and slice(s, i + 1, i + 2) == "\"" {
+          field = field + "\""
+          i = i + 2
+        } else {
+          in_quotes = false
+          after_quote = true
+          i = i + 1
+        }
+      } else {
+        field = field + c
+        i = i + 1
+      }
+    } else {
+      if after_quote {
+        if c == "," {
+          push(cur, field)
+          field = ""
+          after_quote = false
+          field_started = false
+          quoted = false
+          row_done = false
+          i = i + 1
+        } else if c == "\n" {
+          push(cur, field)
+          field = ""
+          after_quote = false
+          field_started = false
+          quoted = false
+          push(rows, cur)
+          cur = []
+          row_done = true
+          i = i + 1
+        } else {
+          bad = true
+        }
+      } else if c == "\"" {
+        if field_started {
+          bad = true
+        } else {
+          in_quotes = true
+          quoted = true
+          field_started = true
+          i = i + 1
+        }
+      } else if c == "," {
+        push(cur, field)
+        field = ""
+        field_started = false
+        quoted = false
+        i = i + 1
+      } else if c == "\n" {
+        push(cur, field)
+        field = ""
+        field_started = false
+        quoted = false
+        push(rows, cur)
+        cur = []
+        row_done = true
+        i = i + 1
+      } else {
+        field = field + c
+        field_started = true
+        i = i + 1
+      }
+    }
+  }
+  if bad {
+    None
+  } else if in_quotes {
+    None
+  } else {
+    if row_done {
+      Some(rows)
+    } else {
+      push(cur, field)
+      push(rows, cur)
+      Some(rows)
+    }
+  }
+}
+
+fn is_valid_int(s: Str) -> Bool {
+  let n = len(s)
+  if n == 0 {
+    return false
+  }
+  let start = 0
+  if slice(s, 0, 1) == "-" {
+    if n == 1 {
+      return false
+    }
+    start = 1
+  }
+  let i = start
+  let ok = true
+  while i < n and ok {
+    let c = slice(s, i, i + 1)
+    if c < "0" or c > "9" {
+      ok = false
+    }
+    i = i + 1
+  }
+  ok
+}
+
+fn parse_int_strict(s: Str) -> Int {
+  let n = len(s)
+  let start = 0
+  let neg = false
+  if slice(s, 0, 1) == "-" {
+    neg = true
+    start = 1
+  }
+  let v = 0
+  let i = start
+  while i < n {
+    let c = slice(s, i, i + 1)
+    let d = ord(c) - ord("0")
+    v = v * 10 + d
+    i = i + 1
+  }
+  if neg {
+    0 - v
+  } else {
+    v
+  }
+}
+
+fn index_of_str(xs: List[Str], v: Str) -> Int {
+  let i = 0
+  let n = len(xs)
+  while i < n {
+    if xs[i] == v {
+      return i
+    }
+    i = i + 1
+  }
+  -1
+}
+
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 {
+    print("ERR")
+    return
+  }
+  let header_line = lines[0]
+  let sp = find(header_line, " ")
+  if sp < 0 {
+    print("ERR")
+    return
+  }
+  let g = slice(header_line, 0, sp)
+  let v = slice(header_line, sp + 1, len(header_line))
+  if g == "" or v == "" {
+    print("ERR")
+    return
+  }
+  if find(v, " ") >= 0 {
+    print("ERR")
+    return
+  }
+  // Reconstruct rest of input with newlines
+  let rest = ""
+  let i = 1
+  while i < len(lines) {
+    if i > 1 {
+      rest = rest + "\n"
+    }
+    rest = rest + lines[i]
+    i = i + 1
+  }
+  let parsed = parse_csv(rest)
+  match parsed {
+    None => { print("ERR") }
+    Some(rows) => {
+      if len(rows) == 0 {
+        print("ERR")
+        return
+      }
+      let header = rows[0]
+      // check distinct
+      let j = 0
+      let dup = false
+      while j < len(header) and not dup {
+        let k = j + 1
+        while k < len(header) and not dup {
+          if header[j] == header[k] {
+            dup = true
+          }
+          k = k + 1
+        }
+        j = j + 1
+      }
+      if dup {
+        print("ERR")
+        return
+      }
+      let gi = index_of_str(header, g)
+      let vi = index_of_str(header, v)
+      if gi < 0 or vi < 0 {
+        print("ERR")
+        return
+      }
+      let sums: Map[Str, Int] = {}
+      let bad = false
+      let r = 1
+      while r < len(rows) and not bad {
+        let row = rows[r]
+        if len(row) == 1 and row[0] == "" {
+          // skip empty record
+        } else if len(row) != len(header) {
+          bad = true
+        } else {
+          let vs = row[vi]
+          if not is_valid_int(vs) {
+            bad = true
+          } else {
+            let gv = row[gi]
+            let nv = parse_int_strict(vs)
+            if has(sums, gv) {
+              sums[gv] = get_or(sums, gv, 0) + nv
+            } else {
+              sums[gv] = nv
+            }
+          }
+        }
+        r = r + 1
+      }
+      if bad {
+        print("ERR")
+        return
+      }
+      let ks = sort(keys(sums))
+      let o = 0
+      while o < len(ks) {
+        let k = ks[o]
+        print(k + "\t" + str(get_or(sums, k, 0)))
+        o = o + 1
+      }
+    }
+  }
+}

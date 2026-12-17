@@ -1,0 +1,83 @@
+fn encode(s: Str) -> Str {
+  let out = ""
+  let i = 0
+  let n = len(s)
+  while i < n {
+    let c = s[i]
+    let j = i
+    while j < n and s[j] == c {
+      j = j + 1
+    }
+    out = out + str(j - i) + c
+    i = j
+  }
+  return out
+}
+
+fn is_letter(c: Str) -> Bool {
+  return (c >= "A" and c <= "Z") or (c >= "a" and c <= "z")
+}
+
+fn decode(s: Str) -> Opt[Str] {
+  let out = ""
+  let i = 0
+  let n = len(s)
+  while i < n {
+    // parse count
+    let start = i
+    while i < n and is_digit(s[i]) {
+      i = i + 1
+    }
+    if i == start {
+      return None
+    }
+    let count_str = slice(s, start, i)
+    if len(count_str) > 1 and count_str[0] == "0" {
+      return None
+    }
+    let count = parse_int(count_str)
+    match count {
+      Some(k) => {
+        if k < 1 {
+          return None
+        }
+        if i >= n {
+          return None
+        }
+        let c = s[i]
+        if not is_letter(c) {
+          return None
+        }
+        i = i + 1
+        out = out + repeat(c, k)
+      }
+      None => {
+        return None
+      }
+    }
+  }
+  return Some(out)
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    if len(line) == 0 {
+      continue
+    }
+    let cmd = line[0]
+    let rest = slice(line, 2, len(line))
+    if cmd == "E" {
+      print(encode(rest))
+    } else if cmd == "D" {
+      match decode(rest) {
+        Some(decoded) => {
+          print(decoded)
+        }
+        None => {
+          print("ERR")
+        }
+      }
+    }
+  }
+}

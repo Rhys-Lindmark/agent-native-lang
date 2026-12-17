@@ -1,0 +1,210 @@
+// Expression evaluator: parse + evaluate integer arithmetic, one line each.
+
+type Tok = Num(Int) | Op(Str) | LParen | RParen | TEnd
+
+type ParseErr = {msg: Str}
+
+// Tokenize a line into tokens. Returns None on invalid characters.
+fn tokenize(s: Str) -> Opt[List[Tok]] {
+  let toks: List[Tok] = []
+  let i = 0
+  let n = len(s)
+  while i < n {
+    let c = slice(s, i, i + 1)
+    if c == " " or c == "\t" {
+      i = i + 1
+    } else if is_digit(c) {
+      let j = i
+      while j < n and is_digit(slice(s, j, j + 1)) {
+        j = j + 1
+      }
+      let num = unwrap_or(parse_int(slice(s, i, j)), 0)
+      push(toks, Num(num))
+      i = j
+    } else if c == "+" or c == "-" or c == "*" or c == "/" or c == "%" {
+      push(toks, Op(c))
+      i = i + 1
+    } else if c == "(" {
+      push(toks, LParen)
+      i = i + 1
+    } else if c == ")" {
+      push(toks, RParen)
+      i = i + 1
+    } else {
+      return None
+    }
+  }
+  push(toks, TEnd)
+  return Some(toks)
+}
+
+// Parser state
+type Parser = {toks: List[Tok], pos: Int}
+
+fn peek(var p: Parser) -> Tok {
+  return p.toks[p.pos]
+}
+
+fn advance(var p: Parser) -> Tok {
+  let t = p.toks[p.pos]
+  p.pos = p.pos + 1
+  return t
+}
+
+// Result of parsing: either a parsed AST or an error. We'll encode AST as
+// a small union and use Opt to signal parse failure.
+type Ast = Lit(Int) | Neg(Ast) | Bin(Str, Ast, Ast)
+
+fn parse_expr(var p: Parser) -> Opt[Ast] {
+  let left = parse_term(p)
+  if not is_some(left) { return None }
+  var acc = unwrap_or(left, Lit(0))
+  loop {
+    match peek(p) {
+      Op(o) => {
+        if o == "+" or o == "-" {
+          let _ = advance(p)
+          let right = parse_term(p)
+          if not is_some(right) { return None }
+          acc = Bin(o, acc, unwrap_or(right, Lit(0)))
+        } else {
+          break
+        }
+      }
+      _ => { break }
+    }
+  }
+  return Some(acc)
+}
+
+fn parse_term(var p: Parser) -> Opt[Ast] {
+  let left = parse_unary(p)
+  if not is_some(left) { return None }
+  var acc = unwrap_or(left, Lit(0))
+  loop {
+    match peek(p) {
+      Op(o) => {
+        if o == "*" or o == "/" or o == "%" {
+          let _ = advance(p)
+          let right = parse_unary(p)
+          if not is_some(right) { return None }
+          acc = Bin(o, acc, unwrap_or(right, Lit(0)))
+        } else {
+          break
+        }
+      }
+      _ => { break }
+    }
+  }
+  return Some(acc)
+}
+
+fn parse_unary(var p: Parser) -> Opt[Ast] {
+  match peek(p) {
+    Op(o) => {
+      if o == "-" {
+        let _ = advance(p)
+        let inner = parse_unary(p)
+        if not is_some(inner) { return None }
+        return Some(Neg(unwrap_or(inner, Lit(0))))
+      } else {
+        return None
+      }
+    }
+    _ => {
+      return parse_atom(p)
+    }
+  }
+}
+
+fn parse_atom(var p: Parser) -> Opt[Ast] {
+  match peek(p) {
+    Num(n) => {
+      let _ = advance(p)
+      return Some(Lit(n))
+    }
+    LParen => {
+      let _ = advance(p)
+      let inner = parse_expr(p)
+      if not is_some(inner) { return None }
+      match peek(p) {
+        RParen => {
+          let _ = advance(p)
+          return Some(unwrap_or(inner, Lit(0)))
+        }
+        _ => { return None }
+      }
+    }
+    _ => { return None }
+  }
+}
+
+// Evaluation: either a value or a division-by-zero error.
+type EvalRes = Ok(Int) | Div0
+
+fn eval(a: Ast) -> EvalRes {
+  match a {
+    Lit(n) => { return Ok(n) }
+    Neg(x) => {
+      match eval(x) {
+        Ok(v) => { return Ok(0 - v) }
+        Div0 => { return Div0 }
+      }
+    }
+    Bin(op, l, r) => {
+      let lv = eval(l)
+      let rv = eval(r)
+      match lv {
+        Div0 => { return Div0 }
+        Ok(a1) => {
+          match rv {
+            Div0 => { return Div0 }
+            Ok(b1) => {
+              if op == "+" { return Ok(a1 + b1) }
+              if op == "-" { return Ok(a1 - b1) }
+              if op == "*" { return Ok(a1 * b1) }
+              if op == "/" {
+                if b1 == 0 { return Div0 }
+                return Ok(quot(a1, b1))
+              }
+              if op == "%" {
+                if b1 == 0 { return Div0 }
+                return Ok(rem(a1, b1))
+              }
+              return Div0
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+// Process one line. Returns the output string.
+fn process_line(line: Str) -> Str {
+  let toks = tokenize(line)
+  if not is_some(toks) { return "ERR parse" }
+  var p: Parser = {toks: unwrap_or(toks, []), pos: 0}
+  let ast = parse_expr(p)
+  if not is_some(ast) { return "ERR parse" }
+  // Ensure we consumed the whole line.
+  match peek(p) {
+    TEnd => {
+      match eval(unwrap_or(ast, Lit(0))) {
+        Ok(v) => { return str(v) }
+        Div0 => { return "ERR div0" }
+      }
+    }
+    _ => { return "ERR parse" }
+  }
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    let t = trim(line)
+    if len(t) > 0 {
+      print(process_line(t))
+    }
+  }
+}

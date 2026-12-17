@@ -1,0 +1,224 @@
+// ---------- Types and state ----------
+
+type Ledger = {balances: Map[Str, Int]}
+
+fn new_ledger() -> Ledger {
+  return {balances: {}}
+}
+
+// ---------- Pure helpers ----------
+
+fn parse_amt(s: Str) -> Opt[Int] {
+  return parse_int(s)
+}
+
+fn total_of(m: Map[Str, Int]) -> Int {
+  return sum(values(m))
+}
+
+// ---------- Command execution ----------
+
+fn do_open(var l: Ledger, name: Str) -> Str {
+  if has(l.balances, name) {
+    return "ERR exists"
+  }
+  l.balances[name] = 0
+  return "OK"
+}
+
+fn do_deposit(var l: Ledger, name: Str, amt_s: Str) -> Str {
+  if not has(l.balances, name) {
+    return "ERR unknown"
+  }
+  let amt = parse_amt(amt_s)
+  match amt {
+    None => { return "ERR amount" }
+    Some(a) => {
+      if a <= 0 { return "ERR amount" }
+      l.balances[name] = l.balances[name] + a
+      return "OK"
+    }
+  }
+}
+
+fn do_withdraw(var l: Ledger, name: Str, amt_s: Str) -> Str {
+  if not has(l.balances, name) {
+    return "ERR unknown"
+  }
+  let amt = parse_amt(amt_s)
+  match amt {
+    None => { return "ERR amount" }
+    Some(a) => {
+      if a <= 0 { return "ERR amount" }
+      if a > l.balances[name] { return "ERR insufficient" }
+      l.balances[name] = l.balances[name] - a
+      return "OK"
+    }
+  }
+}
+
+fn do_transfer(var l: Ledger, from: Str, to: Str, amt_s: Str) -> Str {
+  if not has(l.balances, from) or not has(l.balances, to) {
+    return "ERR unknown"
+  }
+  if from == to {
+    return "ERR self"
+  }
+  let amt = parse_amt(amt_s)
+  match amt {
+    None => { return "ERR amount" }
+    Some(a) => {
+      if a <= 0 { return "ERR amount" }
+      if a > l.balances[from] { return "ERR insufficient" }
+      l.balances[from] = l.balances[from] - a
+      l.balances[to] = l.balances[to] + a
+      return "OK"
+    }
+  }
+}
+
+fn do_balance(l: Ledger, name: Str) -> Str {
+  if not has(l.balances, name) {
+    return "ERR unknown"
+  }
+  return str(l.balances[name])
+}
+
+fn run_command(var l: Ledger, line: Str) -> Str {
+  let parts = words(line)
+  if len(parts) == 0 { return "" }
+  let cmd = parts[0]
+  if cmd == "OPEN" {
+    if len(parts) < 2 { return "ERR unknown" }
+    return do_open(l, parts[1])
+  } else if cmd == "DEPOSIT" {
+    if len(parts) < 3 { return "ERR amount" }
+    return do_deposit(l, parts[1], parts[2])
+  } else if cmd == "WITHDRAW" {
+    if len(parts) < 3 { return "ERR amount" }
+    return do_withdraw(l, parts[1], parts[2])
+  } else if cmd == "TRANSFER" {
+    if len(parts) < 4 { return "ERR amount" }
+    return do_transfer(l, parts[1], parts[2], parts[3])
+  } else if cmd == "BALANCE" {
+    if len(parts) < 2 { return "ERR unknown" }
+    return do_balance(l, parts[1])
+  } else {
+    return "ERR unknown"
+  }
+}
+
+fn run_ledger(lines: List[Str]) -> List[Str] {
+  var l = new_ledger()
+  var out: List[Str] = []
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 { continue }
+    push(out, run_command(l, t))
+  }
+  push(out, "TOTAL " + str(total_of(l.balances)))
+  return out
+}
+
+// ---------- Examples ----------
+
+example do_open(new_ledger(), "a") == "OK"
+example do_open({balances: {"a": 5}}, "a") == "ERR exists"
+example do_deposit(new_ledger(), "a", "10") == "ERR unknown"
+example do_deposit({balances: {"a": 0}}, "a", "10") == "OK"
+example do_deposit({balances: {"a": 0}}, "a", "0") == "ERR amount"
+example do_deposit({balances: {"a": 0}}, "a", "-3") == "ERR amount"
+example do_deposit({balances: {"a": 0}}, "a", "x") == "ERR amount"
+example do_withdraw({balances: {"a": 10}}, "a", "10") == "OK"
+example do_withdraw({balances: {"a": 10}}, "a", "11") == "ERR insufficient"
+example do_withdraw({balances: {"a": 10}}, "a", "0") == "ERR amount"
+example do_withdraw({balances: {"a": 10}}, "a", "-1") == "ERR amount"
+example do_withdraw({balances: {"a": 10}}, "a", "abc") == "ERR amount"
+example do_withdraw(new_ledger(), "a", "1") == "ERR unknown"
+example do_transfer({balances: {"a": 10, "b": 0}}, "a", "b", "5") == "OK"
+example do_transfer({balances: {"a": 10, "b": 0}}, "a", "a", "5") == "ERR self"
+example do_transfer({balances: {"a": 10, "b": 0}}, "a", "c", "5") == "ERR unknown"
+example do_transfer({balances: {"a": 10, "b": 0}}, "c", "b", "5") == "ERR unknown"
+example do_transfer({balances: {"a": 10, "b": 0}}, "a", "b", "11") == "ERR insufficient"
+example do_transfer({balances: {"a": 10, "b": 0}}, "a", "b", "0") == "ERR amount"
+example do_transfer({balances: {"a": 10, "b": 0}}, "a", "b", "-2") == "ERR amount"
+example do_transfer({balances: {"a": 10, "b": 0}}, "a", "b", "z") == "ERR amount"
+example do_balance({balances: {"a": 30}}, "a") == "30"
+example do_balance(new_ledger(), "a") == "ERR unknown"
+example run_ledger(["OPEN a", "OPEN b", "DEPOSIT a 100", "TRANSFER a b 30",
+                    "BALANCE b", "WITHDRAW b 50"])
+  == ["OK", "OK", "OK", "OK", "30", "ERR insufficient", "TOTAL 100"]
+example run_ledger(["OPEN a", "", "DEPOSIT a 5", "  ", "BALANCE a"])
+  == ["OK", "OK", "5", "TOTAL 5"]
+example run_ledger([]) == ["TOTAL 0"]
+
+// ---------- Laws ----------
+
+law failed_open_changes_nothing(name: Str)
+  => do_open({balances: {name: 7}}, name) == "ERR exists"
+
+law open_then_balance_zero(name: Str)
+  => do_balance({balances: {name: 0}}, name) == "0"
+
+law total_preserved_by_transfer(a: Str, b: Str, amt: Str)
+  requires a != b
+  => {
+    let l = {balances: {a: 100, b: 0}}
+    let r = do_transfer(l, a, b, amt)
+    r != "OK" or total_of(l.balances) == 100
+  }
+
+law total_preserved_by_deposit(a: Str, amt: Str)
+  => {
+    let l = {balances: {a: 10}}
+    let r = do_deposit(l, a, amt)
+    r != "OK" or total_of(l.balances) == 10 + unwrap_or(parse_int(amt), 0)
+  }
+
+law total_preserved_by_withdraw(a: Str, amt: Str)
+  => {
+    let l = {balances: {a: 10}}
+    let r = do_withdraw(l, a, amt)
+    r != "OK" or total_of(l.balances) == 10 - unwrap_or(parse_int(amt), 0)
+  }
+
+law balances_nonnegative_after_withdraw(a: Str, amt: Str)
+  => {
+    let l = {balances: {a: 10}}
+    let _ = do_withdraw(l, a, amt)
+    l.balances[a] >= 0
+  }
+
+law balances_nonnegative_after_transfer(a: Str, b: Str, amt: Str)
+  requires a != b
+  => {
+    let l = {balances: {a: 10, b: 0}}
+    let _ = do_transfer(l, a, b, amt)
+    l.balances[a] >= 0 and l.balances[b] >= 0
+  }
+
+law transfer_self_rejected(a: Str, amt: Str)
+  => do_transfer({balances: {a: 10}}, a, a, amt) == "ERR self"
+
+law amount_must_be_positive(a: Str)
+  => do_deposit({balances: {a: 0}}, a, "0") == "ERR amount"
+     and do_deposit({balances: {a: 0}}, a, "-1") == "ERR amount"
+
+law unknown_deposit_rejected(a: Str, amt: Str)
+  => do_deposit({balances: {}}, a, amt) == "ERR unknown"
+
+law unknown_withdraw_rejected(a: Str, amt: Str)
+  => do_withdraw({balances: {}}, a, amt) == "ERR unknown"
+
+law unknown_balance_rejected(a: Str)
+  => do_balance({balances: {}}, a) == "ERR unknown"
+
+// ---------- Main ----------
+
+fn main() io {
+  let lines = read_lines()
+  let out = run_ledger(lines)
+  for line in out {
+    print(line)
+  }
+}

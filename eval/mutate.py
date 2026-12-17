@@ -46,7 +46,7 @@ def strip_mask(src: str, lang: str) -> list[bool]:
         "ts": r"//[^\n]*|/\*[\s\S]*?\*/|`(?:\\.|[^`\\])*`|\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])*'",
         "rs": r"//[^\n]*|/\*[\s\S]*?\*/|\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\\n])'",
         "vow": r"//[^\n]*|\"(?:\\.|[^\"\\])*\"",
-    }["py" if lang == "pyt" else lang]
+    }[{"pyt": "py", "vowt": "vow"}.get(lang, lang)]
     for m in re.finditer(pat, src):
         for i in range(m.start(), m.end()):
             mask[i] = True
@@ -56,7 +56,7 @@ def strip_mask(src: str, lang: str) -> list[bool]:
             mask[i] = True
     # never mutate the solution's own tests or contracts: a mutated test that fails is not a
     # caught bug. Vow: example/law items and requires/ensures clauses; pyt: def selftest().
-    if lang == "vow":
+    if lang in ("vow", "vowt"):
         for m in re.finditer(r"^(example|law)\b[\s\S]*?(?=^(?!\s|=>|requires)\S|\Z)", src, re.M):
             for i in range(m.start(), m.end()):
                 mask[i] = True

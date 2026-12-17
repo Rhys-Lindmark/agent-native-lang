@@ -1,0 +1,232 @@
+// Semantic version sorting
+
+type Ver = {
+  raw: Str,
+  major: Int,
+  minor: Int,
+  patch: Int,
+  pre: List[Str],   // empty means no prerelease
+  idx: Int
+}
+
+fn is_digit(c: Str) -> Bool {
+  return c == "0" or c == "1" or c == "2" or c == "3" or c == "4"
+    or c == "5" or c == "6" or c == "7" or c == "8" or c == "9"
+}
+
+fn is_alnum_dash(c: Str) -> Bool {
+  if is_digit(c) { return true }
+  if c == "-" { return true }
+  if c >= "A" and c <= "Z" { return true }
+  if c >= "a" and c <= "z" { return true }
+  return false
+}
+
+fn all_chars(s: Str, f: fn(Str) -> Bool) -> Bool {
+  for c in chars(s) {
+    if not f(c) { return false }
+  }
+  return true
+}
+
+// parse a run of digits with no leading zero (unless single "0")
+// returns Opt[Int] and consumed length via a record
+type NumRes = {ok: Bool, val: Int, len: Int}
+
+fn parse_num(s: Str, start: Int) -> NumRes {
+  let n = len(s)
+  var i = start
+  while i < n and is_digit(chars(s)[i]) {
+    i = i + 1
+  }
+  let cnt = i - start
+  if cnt == 0 { return {ok: false, val: 0, len: 0} }
+  let digits = slice(s, start, i)
+  if cnt > 1 and chars(digits)[0] == "0" {
+    return {ok: false, val: 0, len: 0}
+  }
+  let p = parse_int(digits)
+  match p {
+    Some(v) => { return {ok: true, val: v, len: cnt} },
+    None => { return {ok: false, val: 0, len: 0} }
+  }
+}
+
+// check identifier for prerelease: non-empty, alnum-dash, if all digits no leading zero
+fn valid_pre_ident(id: Str) -> Bool {
+  if len(id) == 0 { return false }
+  if not all_chars(id, fn(c) => is_alnum_dash(c)) { return false }
+  let all_dig = all_chars(id, fn(c) => is_digit(c))
+  if all_dig and len(id) > 1 and chars(id)[0] == "0" { return false }
+  return true
+}
+
+fn valid_build_ident(id: Str) -> Bool {
+  if len(id) == 0 { return false }
+  return all_chars(id, fn(c) => is_alnum_dash(c))
+}
+
+fn split_dot(s: Str) -> List[Str] {
+  return split(s, ".")
+}
+
+fn parse_version(line: Str, idx: Int) -> Opt[Ver] {
+  let n = len(line)
+  let cs = chars(line)
+  var i = 0
+
+  let r1 = parse_num(line, i)
+  if not r1.ok { return None }
+  i = i + r1.len
+  if i >= n or cs[i] != "." { return None }
+  i = i + 1
+
+  let r2 = parse_num(line, i)
+  if not r2.ok { return None }
+  i = i + r2.len
+  if i >= n or cs[i] != "." { return None }
+  i = i + 1
+
+  let r3 = parse_num(line, i)
+  if not r3.ok { return None }
+  i = i + r3.len
+
+  var pre: List[Str] = []
+  if i < n and cs[i] == "-" {
+    i = i + 1
+    // find end of prerelease: next '+' or end
+    var j = i
+    while j < n and cs[j] != "+" {
+      j = j + 1
+    }
+    let pre_str = slice(line, i, j)
+    if len(pre_str) == 0 { return None }
+    let ids = split_dot(pre_str)
+    for id in ids {
+      if not valid_pre_ident(id) { return None }
+    }
+    pre = ids
+    i = j
+  }
+
+  if i < n and cs[i] == "+" {
+    i = i + 1
+    let build_str = slice(line, i, n)
+    if len(build_str) == 0 { return None }
+    let ids = split_dot(build_str)
+    for id in ids {
+      if not valid_build_ident(id) { return None }
+    }
+    i = n
+  }
+
+  if i != n { return None }
+
+  return Some({raw: line, major: r1.val, minor: r2.val, patch: r3.val, pre: pre, idx: idx})
+}
+
+// compare prerelease identifiers; returns -1, 0, 1
+fn cmp_ident(a: Str, b: Str) -> Int {
+  let ad = all_chars(a, fn(c) => is_digit(c))
+  let bd = all_chars(b, fn(c) => is_digit(c))
+  if ad and bd {
+    let ai = parse_int(a)
+    let bi = parse_int(b)
+    match ai {
+      Some(x) => {
+        match bi {
+          Some(y) => {
+            if x < y { return -1 }
+            if x > y { return 1 }
+            return 0
+          },
+          None => { return 0 }
+        }
+      },
+      None => { return 0 }
+    }
+  }
+  if ad and not bd { return -1 }
+  if bd and not ad { return 1 }
+  // both non-numeric: ASCII compare
+  if a < b { return -1 }
+  if a > b { return 1 }
+  return 0
+}
+
+fn cmp_pre(a: List[Str], b: List[Str]) -> Int {
+  let la = len(a)
+  let lb = len(b)
+  if la == 0 and lb == 0 { return 0 }
+  if la == 0 { return 1 }   // no prerelease is higher
+  if lb == 0 { return -1 }
+  let m = min(la, lb)
+  var i = 0
+  while i < m {
+    let c = cmp_ident(a[i], b[i])
+    if c != 0 { return c }
+    i = i + 1
+  }
+  if la < lb { return -1 }
+  if la > lb { return 1 }
+  return 0
+}
+
+fn cmp_ver(a: Ver, b: Ver) -> Int {
+  if a.major < b.major { return -1 }
+  if a.major > b.major { return 1 }
+  if a.minor < b.minor { return -1 }
+  if a.minor > b.minor { return 1 }
+  if a.patch < b.patch { return -1 }
+  if a.patch > b.patch { return 1 }
+  let c = cmp_pre(a.pre, b.pre)
+  if c != 0 { return c }
+  if a.idx < b.idx { return -1 }
+  if a.idx > b.idx { return 1 }
+  return 0
+}
+
+// simple insertion sort to guarantee stability
+fn sort_vers(xs: List[Ver]) -> List[Ver] {
+  let out: List[Ver] = []
+  for v in xs {
+    var placed = false
+    let tmp: List[Ver] = []
+    for w in out {
+      if not placed and cmp_ver(v, w) < 0 {
+        push(tmp, v)
+        placed = true
+      }
+      push(tmp, w)
+    }
+    if not placed { push(tmp, v) }
+    // rebuild out
+    // clear and refill
+    while len(out) > 0 { pop(out) }
+    for w in tmp { push(out, w) }
+  }
+  return out
+}
+
+fn main() io {
+  let lines = read_lines()
+  var valid: List[Ver] = []
+  var invalid = 0
+  var idx = 0
+  for line in lines {
+    if len(line) == 0 {
+      continue
+    }
+    let p = parse_version(line, idx)
+    match p {
+      Some(v) => { push(valid, v) },
+      None => { invalid = invalid + 1 }
+    }
+    idx = idx + 1
+  }
+  let sorted = sort_vers(valid)
+  for v in sorted {
+    print(v.raw)
+  }
+  print("invalid " + str(invalid))
+}

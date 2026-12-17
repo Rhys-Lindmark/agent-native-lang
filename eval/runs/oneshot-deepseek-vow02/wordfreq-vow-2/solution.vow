@@ -1,0 +1,68 @@
+fn is_word_char(c: Str) -> Bool {
+  let n = ord(c)
+  return (n >= ord("a") and n <= ord("z")) or (n >= ord("0") and n <= ord("9"))
+}
+
+fn is_upper(c: Str) -> Bool {
+  let n = ord(c)
+  return n >= ord("A") and n <= ord("Z")
+}
+
+fn tokenize(text: Str) -> List[Str] {
+  let result: List[Str] = []
+  let cur = ""
+  let cs = chars(text)
+  for c in cs {
+    if is_upper(c) {
+      let n = ord(c)
+      let lower_code = n + 32
+      cur = cur + chr(lower_code)
+    } else if is_word_char(c) {
+      cur = cur + c
+    } else {
+      if len(cur) > 0 {
+        push(result, cur)
+        cur = ""
+      }
+    }
+  }
+  if len(cur) > 0 {
+    push(result, cur)
+  }
+  return result
+}
+
+fn count_words(words: List[Str]) -> Map[Str, Int] {
+  let m: Map[Str, Int] = {}
+  for w in words {
+    let c = get_or(m, w, 0)
+    m[w] = c + 1
+  }
+  return m
+}
+
+fn sorted_entries(m: Map[Str, Int]) -> List[(Str, Int)] {
+  let entries: List[(Str, Int)] = []
+  for k in keys(m) {
+    push(entries, (k, m[k]))
+  }
+  return sort_by(entries, fn(e) => (0 - e.1, e.0))
+}
+
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 {
+    return
+  }
+  let k = unwrap_or(parse_int(lines[0]), 0)
+  let rest_lines = slice(lines, 1, len(lines))
+  let text = join(rest_lines, "\n")
+  let words = tokenize(text)
+  let counts = count_words(words)
+  let entries = sorted_entries(counts)
+  let limit = min(k, len(entries))
+  for i in range(0, limit) {
+    let e = entries[i]
+    print(str(e.0) + " " + str(e.1))
+  }
+}

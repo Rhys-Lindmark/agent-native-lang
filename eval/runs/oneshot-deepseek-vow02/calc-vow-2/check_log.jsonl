@@ -1,0 +1,2 @@
+{"ts": 1797466829.9890492, "static_ok": false, "static_s": 0.024, "passed": 0, "total": 1, "src_bytes": 8370, "diag": "error[E111] at solution.vow:201:17: expected a binding name but found '0'\n1 error; nothing was run\n"}
+{"ts": 1797466835.190837, "static_ok": true, "static_s": 0.042, "passed": 1, "total": 1, "src_bytes": 8231}

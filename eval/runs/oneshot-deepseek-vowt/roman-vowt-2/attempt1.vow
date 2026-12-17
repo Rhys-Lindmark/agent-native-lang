@@ -1,0 +1,165 @@
+// Roman numeral conversion, 1..3999
+
+fn digit_val(c: Str) -> Int {
+  if c == "I" { return 1 }
+  if c == "V" { return 5 }
+  if c == "X" { return 10 }
+  if c == "L" { return 50 }
+  if c == "C" { return 100 }
+  if c == "D" { return 500 }
+  if c == "M" { return 1000 }
+  return 0
+}
+
+fn is_roman_char(c: Str) -> Bool {
+  return c == "I" or c == "V" or c == "X" or c == "L"
+    or c == "C" or c == "D" or c == "M"
+}
+
+fn to_roman(n: Int) -> Str
+  requires n >= 1 and n <= 3999
+  ensures len(result) >= 1
+{
+  let vals = [1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1]
+  let syms = ["M", "CM", "D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I"]
+  var out = ""
+  var rem = n
+  var i = 0
+  while i < len(vals) {
+    while rem >= vals[i] {
+      out = out + syms[i]
+      rem = rem - vals[i]
+    }
+    i = i + 1
+  }
+  return out
+}
+
+fn from_roman(s: Str) -> Int
+  requires len(s) >= 1
+  ensures result >= 1 and result <= 3999
+{
+  var total = 0
+  var i = 0
+  let cs = chars(s)
+  while i < len(cs) {
+    let v = digit_val(cs[i])
+    if i + 1 < len(cs) {
+      let v2 = digit_val(cs[i + 1])
+      if v < v2 {
+        total = total + (v2 - v)
+        i = i + 2
+        continue
+      }
+    }
+    total = total + v
+    i = i + 1
+  }
+  return total
+}
+
+fn is_canonical(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  let cs = chars(s)
+  if not all(cs, fn(c) => is_roman_char(c)) { return false }
+  let v = from_roman(s)
+  if v < 1 or v > 3999 { return false }
+  return to_roman(v) == s
+}
+
+fn parse_positive(s: Str) -> Opt[Int] {
+  // no sign, no leading zero, at least one digit
+  if len(s) == 0 { return None }
+  let cs = chars(s)
+  if not all(cs, fn(c) => is_digit(c)) { return None }
+  if cs[0] == "0" { return None }
+  let o = parse_int(s)
+  match o {
+    Some(n) => { if n >= 1 and n <= 3999 { return Some(n) } else { return None } },
+    None => { return None }
+  }
+}
+
+fn handle_line(line: Str) -> Str {
+  let toks = split(line, " ")
+  if len(toks) == 2 and toks[0] == "toroman" {
+    match parse_positive(toks[1]) {
+      Some(n) => { return to_roman(n) },
+      None => { return "ERR" }
+    }
+  }
+  if len(toks) == 2 and toks[0] == "fromroman" {
+    if is_canonical(toks[1]) {
+      return str(from_roman(toks[1]))
+    }
+    return "ERR"
+  }
+  if len(toks) == 3 and toks[0] == "add" {
+    if is_canonical(toks[1]) and is_canonical(toks[2]) {
+      let sum = from_roman(toks[1]) + from_roman(toks[2])
+      if sum >= 1 and sum <= 3999 {
+        return to_roman(sum)
+      }
+    }
+    return "ERR"
+  }
+  return "ERR"
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    if len(line) == 0 { continue }
+    print(handle_line(line))
+  }
+}
+
+// ---- examples ----
+
+example to_roman(1) == "I"
+example to_roman(4) == "IV"
+example to_roman(9) == "IX"
+example to_roman(14) == "XIV"
+example to_roman(40) == "XL"
+example to_roman(90) == "XC"
+example to_roman(400) == "CD"
+example to_roman(900) == "CM"
+example to_roman(1994) == "MCMXCIV"
+example to_roman(3999) == "MMMCMXCIX"
+example from_roman("XIV") == 14
+example from_roman("MCMXCIV") == 1994
+example is_canonical("IIII") == false
+example is_canonical("IC") == false
+example is_canonical("VX") == false
+example is_canonical("MMMM") == false
+example is_canonical("xiv") == false
+example is_canonical("XIV") == true
+example handle_line("toroman 1994") == "MCMXCIV"
+example handle_line("fromroman XIV") == "14"
+example handle_line("fromroman IIII") == "ERR"
+example handle_line("add X V") == "XV"
+example handle_line("toroman 0") == "ERR"
+example handle_line("toroman 4000") == "ERR"
+example handle_line("toroman 04") == "ERR"
+example handle_line("toroman -5") == "ERR"
+example handle_line("toroman") == "ERR"
+example handle_line("add X V ") == "ERR"
+example handle_line("add MMMM I") == "ERR"
+example handle_line("add MMMM MMMM") == "ERR"
+example handle_line("foo 1") == "ERR"
+example handle_line("fromroman") == "ERR"
+
+// ---- laws ----
+
+law roundtrip(n: Int) requires n >= 1 and n <= 3999
+  => from_roman(to_roman(n)) == n
+
+law canonical_roundtrip(s: Str) requires is_canonical(s)
+  => to_roman(from_roman(s)) == s
+
+law to_roman_len(n: Int) requires n >= 1 and n <= 3999
+  => len(to_roman(n)) >= 1
+
+law add_commutes(a: Int, b: Int) requires a >= 1 and a <= 3999 and b >= 1 and b <= 3999
+  => from_roman(to_roman(a)) + from_roman(to_roman(b))
+     == from_roman(to_roman(b)) + from_roman(to_roman(a))

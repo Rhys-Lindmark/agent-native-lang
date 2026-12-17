@@ -1,0 +1,117 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// Task rules as examples (one per rule / edge case)
+// ─────────────────────────────────────────────────────────────────────────────
+
+example tokenize("the cat and the hat") == ["the", "cat", "and", "the", "hat"]
+example tokenize("") == []
+example tokenize("   ") == []
+example tokenize("a-b") == ["a", "b"]
+example tokenize("don't") == ["don", "t"]
+example tokenize("Hello, WORLD!") == ["hello", "world"]
+example tokenize("a1b2") == ["a1b2"]
+example tokenize("caf\u00e9") == ["caf"]
+example tokenize("x\ny") == ["x", "y"]
+
+example count_words(["the", "cat", "and", "the", "hat"]) == {"the": 2, "cat": 1, "and": 1, "hat": 1}
+example count_words([]) == {}
+
+example top_words({"the": 2, "cat": 1, "and": 1, "hat": 1}, 2) == ["the 2", "and 1"]
+example top_words({"the": 2, "cat": 1, "and": 1, "hat": 1}, 0) == []
+example top_words({"the": 2, "cat": 1, "and": 1, "hat": 1}, 10) == ["the 2", "and 1", "cat 1", "hat 1"]
+example top_words({"b": 1, "a": 1}, 2) == ["a 1", "b 1"]
+
+// ─────────────────────────────────────────────────────────────────────────────
+// The program
+// ─────────────────────────────────────────────────────────────────────────────
+
+fn is_word_char(c: Str) -> Bool
+{
+  return is_letter(c) or is_digit(c)
+}
+
+fn tokenize(s: Str) -> List[Str]
+{
+  let out: List[Str] = []
+  let cur = ""
+  for c in chars(s) {
+    if is_word_char(c) {
+      cur = cur + lower(c)
+    } else {
+      if cur != "" { push(out, cur); cur = "" }
+    }
+  }
+  if cur != "" { push(out, cur) }
+  return out
+}
+
+fn count_words(ws: List[Str]) -> Map[Str, Int]
+{
+  let m: Map[Str, Int] = {}
+  for w in ws {
+    if has(m, w) { m[w] = m[w] + 1 } else { m[w] = 1 }
+  }
+  return m
+}
+
+fn top_words(m: Map[Str, Int], k: Int) -> List[Str]
+{
+  let ws = keys(m)
+  let sorted = sort_by(ws, fn(w) => (0 - m[w], w))
+  let out: List[Str] = []
+  let i = 0
+  while i < k and i < len(sorted) {
+    let w = sorted[i]
+    push(out, w + " " + str(m[w]))
+    i = i + 1
+  }
+  return out
+}
+
+fn main() io
+{
+  let lines = read_lines()
+  let k = unwrap_or(parse_int(lines[0]), 0)
+  let text = join(slice(lines, 1, len(lines)), "\n")
+  let ws = tokenize(text)
+  let m = count_words(ws)
+  for line in top_words(m, k) {
+    print(line)
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Laws
+// ─────────────────────────────────────────────────────────────────────────────
+
+law tokenize_never_empty_words(s: Str)
+  => all(tokenize(s), fn(w) => len(w) > 0)
+
+law tokenize_only_word_chars(s: Str)
+  => all(tokenize(s), fn(w) => all(chars(w), fn(c) => is_letter(c) or is_digit(c)))
+
+law tokenize_lowercase(s: Str)
+  => all(tokenize(s), fn(w) => w == lower(w))
+
+law tokenize_joins_to_same_letters(s: Str)
+  => join(tokenize(s), "") == lower(join(filter(chars(s), fn(c) => is_letter(c) or is_digit(c)), ""))
+
+law count_words_sum(ws: List[Str])
+  => sum(values(count_words(ws))) == len(ws)
+
+law count_words_positive(ws: List[Str])
+  => all(values(count_words(ws)), fn(n) => n > 0)
+
+law top_words_length(m: Map[Str, Int], k: Int) requires k >= 0
+  => len(top_words(m, k)) == min(k, len(m))
+
+law top_words_sorted(m: Map[Str, Int], k: Int) requires k >= 0
+  => all(range(0, len(top_words(m, k)) - 1), fn(i) => {
+       let a = top_words(m, k)[i]
+       let b = top_words(m, k)[i + 1]
+       let wa = slice(a, 0, find(a, " "))
+       let wb = slice(b, 0, find(b, " "))
+       m[wa] > m[wb] or (m[wa] == m[wb] and wa < wb)
+     })
+
+law top_words_prefix(m: Map[Str, Int], k: Int) requires k >= 0
+  => slice(top_words(m, min(k, len(m))), 0, len(top_words(m, k))) == top_words(m, k)

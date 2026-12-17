@@ -1,0 +1,139 @@
+fn is_word_char(c: Str) -> Bool {
+  return (c >= "a" and c <= "z") or (c >= "0" and c <= "9")
+}
+
+fn is_upper(c: Str) -> Bool {
+  return c >= "A" and c <= "Z"
+}
+
+fn to_lower_char(c: Str) -> Str {
+  if is_upper(c) { return lower(c) }
+  return c
+}
+
+fn tokenize(s: Str) -> List[Str] {
+  let result: List[Str] = []
+  let cur = ""
+  let cs = chars(s)
+  for i in range(0, len(cs)) {
+    let lc = to_lower_char(cs[i])
+    if is_word_char(lc) {
+      cur = cur + lc
+    } else {
+      if len(cur) > 0 {
+        push(result, cur)
+        cur = ""
+      }
+    }
+  }
+  if len(cur) > 0 {
+    push(result, cur)
+  }
+  return result
+}
+
+fn count_words(ws: List[Str]) -> Map[Str, Int] {
+  let m: Map[Str, Int] = {}
+  for w in ws {
+    m[w] = get_or(m, w, 0) + 1
+  }
+  return m
+}
+
+fn count_of(ws: List[Str], w: Str) -> Int {
+  return get_or(count_words(ws), w, 0)
+}
+
+fn top_k(m: Map[Str, Int], k: Int) -> List[(Str, Int)] {
+  let pairs: List[(Str, Int)] = []
+  for w in keys(m) {
+    push(pairs, (w, m[w]))
+  }
+  let sorted = sort_by(pairs, fn(p) => (0 - p.1, p.0))
+  let n = len(sorted)
+  let take = if k < n { k } else { n }
+  let out: List[(Str, Int)] = []
+  for i in range(0, take) {
+    push(out, sorted[i])
+  }
+  return out
+}
+
+fn solve(k: Int, text: Str) -> List[(Str, Int)] {
+  return top_k(count_words(tokenize(text)), k)
+}
+
+fn format_result(rs: List[(Str, Int)]) -> Str {
+  let ls: List[Str] = []
+  for p in rs {
+    push(ls, p.0 + " " + str(p.1))
+  }
+  return join(ls, "\n")
+}
+
+fn is_sorted_desc(rs: List[(Str, Int)]) -> Bool {
+  return all(range(0, len(rs) - 1), fn(i) => rs[i].1 >= rs[i+1].1)
+}
+
+fn is_tie_asc(rs: List[(Str, Int)]) -> Bool {
+  return all(range(0, len(rs) - 1), fn(i) => rs[i].1 != rs[i+1].1 or rs[i].0 <= rs[i+1].0)
+}
+
+fn no_dupes(rs: List[(Str, Int)]) -> Bool {
+  return all(range(0, len(rs) - 1), fn(i) => rs[i].0 != rs[i+1].0)
+}
+
+fn main() io {
+  let lines = read_lines()
+  let k = if len(lines) > 0 { unwrap_or(parse_int(trim(lines[0])), 0) } else { 0 }
+  let rest: List[Str] = []
+  for i in range(1, len(lines)) {
+    push(rest, lines[i])
+  }
+  let text = join(rest, "\n")
+  let rs = solve(k, text)
+  if len(rs) > 0 {
+    print(format_result(rs))
+  }
+}
+
+// Examples
+example tokenize("the cat and the hat") == ["the", "cat", "and", "the", "hat"]
+example tokenize("The end") == ["the", "end"]
+example tokenize("") == []
+example tokenize("   ") == []
+example tokenize("a-b") == ["a", "b"]
+example tokenize("don't") == ["don", "t"]
+example tokenize("ABC123") == ["abc123"]
+example tokenize("Hello, World!") == ["hello", "world"]
+example tokenize("café") == ["caf"]
+example tokenize("a1b2") == ["a1b2"]
+example count_of(["a", "b", "a"], "a") == 2
+example count_of(["a", "b", "a"], "b") == 1
+example count_of(["a", "b", "a"], "c") == 0
+example solve(2, "the cat and the hat\nThe end") == [("the", 3), ("and", 1)]
+example solve(0, "a b c") == []
+example solve(5, "a b c") == [("a", 1), ("b", 1), ("c", 1)]
+example solve(1, "b a a b c") == [("a", 2)]
+example solve(2, "b a a b c") == [("a", 2), ("b", 2)]
+example solve(2, "b b b a a c") == [("b", 3), ("a", 2)]
+example format_result([("the", 3), ("and", 1)]) == "the 3\nand 1"
+example format_result([]) == ""
+
+// Laws
+law tokenize_only_word_chars(s: Str) => all(tokenize(s), fn(w) => all(chars(w), fn(c) => is_word_char(c)))
+law tokenize_lowercase(s: Str) => all(tokenize(s), fn(w) => all(chars(w), fn(c) => not is_upper(c)))
+law tokenize_no_empty(s: Str) => all(tokenize(s), fn(w) => len(w) > 0)
+law count_sum(ws: List[Str]) => sum(values(count_words(ws))) == len(ws)
+law count_nonneg(ws: List[Str]) => all(values(count_words(ws)), fn(v) => v >= 0)
+law top_k_len_le_k(m: Map[Str, Int], k: Int) requires k >= 0 => len(top_k(m, k)) <= k
+law top_k_len_le_keys(m: Map[Str, Int], k: Int) requires k >= 0 => len(top_k(m, k)) <= len(keys(m))
+law top_k_sorted(m: Map[Str, Int], k: Int) requires k >= 0 => is_sorted_desc(top_k(m, k))
+law top_k_ties(m: Map[Str, Int], k: Int) requires k >= 0 => is_tie_asc(top_k(m, k))
+law top_k_uniq(m: Map[Str, Int], k: Int) requires k >= 0 => no_dupes(top_k(m, k))
+law solve_counts_match(k: Int, text: Str) requires k >= 0 => all(solve(k, text), fn(p) => get_or(count_words(tokenize(text)), p.0, 0) == p.1)
+law solve_k_zero(k: Int, text: Str) requires k == 0 => solve(k, text) == []
+law solve_sorted(k: Int, text: Str) requires k >= 0 => is_sorted_desc(solve(k, text))
+law solve_ties(k: Int, text: Str) requires k >= 0 => is_tie_asc(solve(k, text))
+law solve_uniq(k: Int, text: Str) requires k >= 0 => no_dupes(solve(k, text))
+law solve_len(k: Int, text: Str) requires k >= 0 => len(solve(k, text)) <= len(keys(count_words(tokenize(text))))

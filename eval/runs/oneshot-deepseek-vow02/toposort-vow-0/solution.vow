@@ -1,0 +1,61 @@
+fn main() io {
+  let lines = read_lines()
+  let deps: Map[Str, List[Str]] = {}
+  let nodes: Map[Str, Bool] = {}
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 { continue }
+    let colon = find(t, ":")
+    if colon < 0 { continue }
+    let name = trim(slice(t, 0, colon))
+    let rest = trim(slice(t, colon + 1, len(t)))
+    if !has(nodes, name) { nodes[name] = true }
+    if !has(deps, name) { deps[name] = [] }
+    let ds = words(rest)
+    for d in ds {
+      if !has(nodes, d) { nodes[d] = true }
+      if !has(deps, d) { deps[d] = [] }
+      let cur = deps[name]
+      if !contains(cur, d) { push(cur, d) }
+    }
+  }
+  let all: List[Str] = keys(nodes)
+  let sorted = sort(all)
+  let indeg: Map[Str, Int] = {}
+  let rev: Map[Str, List[Str]] = {}
+  for n in sorted {
+    indeg[n] = len(deps[n])
+    rev[n] = []
+  }
+  for n in sorted {
+    for d in deps[n] {
+      push(rev[d], n)
+    }
+  }
+  let result: List[Str] = []
+  let ready: List[Str] = []
+  for n in sorted {
+    if indeg[n] == 0 { push(ready, n) }
+  }
+  while len(ready) > 0 {
+    let best = ready[0]
+    let bestIdx = 0
+    for i in range(1, len(ready)) {
+      if ready[i] < best {
+        best = ready[i]
+        bestIdx = i
+      }
+    }
+    remove_at(ready, bestIdx)
+    push(result, best)
+    for m in rev[best] {
+      indeg[m] = indeg[m] - 1
+      if indeg[m] == 0 { push(ready, m) }
+    }
+  }
+  if len(result) != len(sorted) {
+    print("CYCLE")
+  } else {
+    for r in result { print(r) }
+  }
+}

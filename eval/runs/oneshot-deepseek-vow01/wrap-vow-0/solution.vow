@@ -1,0 +1,123 @@
+fn valid_width(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  if len(s) > 3 { return false }
+  if s == "0" { return false }
+  if len(s) > 1 and s[0] == "0" { return false }
+  for c in chars(s) {
+    if not is_digit(c) { return false }
+  }
+  return true
+}
+
+fn parse_width(s: Str) -> Int {
+  match parse_int(s) {
+    Some(n) => n,
+    None => 0
+  }
+}
+
+fn is_word_char(c: Str) -> Bool {
+  return c != " " and c != "\n"
+}
+
+fn split_words(line: Str) -> List[Str] {
+  let out: List[Str] = []
+  var cur = ""
+  for c in chars(line) {
+    if is_word_char(c) {
+      cur = cur + c
+    } else {
+      if len(cur) > 0 {
+        push(out, cur)
+        cur = ""
+      }
+    }
+  }
+  if len(cur) > 0 { push(out, cur) }
+  return out
+}
+
+fn wrap_paragraph(words: List[Str], w: Int) -> List[Str] {
+  let lines: List[Str] = []
+  var cur = ""
+  for word in words {
+    if len(word) > w {
+      if len(cur) > 0 {
+        push(lines, cur)
+        cur = ""
+      }
+      var i = 0
+      while len(word) - i >= w {
+        push(lines, slice(word, i, i + w))
+        i = i + w
+      }
+      cur = slice(word, i, len(word))
+    } else {
+      if len(cur) == 0 {
+        cur = word
+      } else if len(cur) + 1 + len(word) <= w {
+        cur = cur + " " + word
+      } else {
+        push(lines, cur)
+        cur = word
+      }
+    }
+  }
+  if len(cur) > 0 { push(lines, cur) }
+  return lines
+}
+
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 {
+    print("ERR")
+    return
+  }
+  let first = lines[0]
+  if not valid_width(first) {
+    print("ERR")
+    return
+  }
+  let w = parse_width(first)
+  if w < 1 or w > 200 {
+    print("ERR")
+    return
+  }
+
+  let paragraphs: List[List[Str]] = []
+  var cur_words: List[Str] = []
+  var i = 1
+  while i < len(lines) {
+    let ws = split_words(lines[i])
+    if len(ws) == 0 {
+      if len(cur_words) > 0 {
+        push(paragraphs, cur_words)
+        cur_words = []
+      }
+    } else {
+      for wd in ws { push(cur_words, wd) }
+    }
+    i = i + 1
+  }
+  if len(cur_words) > 0 {
+    push(paragraphs, cur_words)
+  }
+
+  var pi = 0
+  while pi < len(paragraphs) {
+    if pi > 0 { print("") }
+    let out = wrap_paragraph(paragraphs[pi], w)
+    for l in out { print(l) }
+    pi = pi + 1
+  }
+}
+
+example valid_width("10") == true
+example valid_width("0") == false
+example valid_width("01") == false
+example valid_width("") == false
+example valid_width("-1") == false
+example split_words("  a  b ") == ["a", "b"]
+example wrap_paragraph(["the", "quick", "brown"], 10) == ["the quick", "brown"]
+example wrap_paragraph(["abcdefghijk"], 4) == ["abcd", "efgh", "ijk"]
+example wrap_paragraph(["ab", "abcdefghijk", "cd"], 4) == ["ab", "abcd", "efgh", "ijk", "cd"]

@@ -1,0 +1,294 @@
+// Calendar arithmetic on the proleptic Gregorian calendar.
+
+type Date = {y: Int, m: Int, d: Int}
+
+fn is_leap(y: Int) -> Bool {
+  if rem(y, 4) != 0 { return false }
+  if rem(y, 100) != 0 { return true }
+  return rem(y, 400) == 0
+}
+
+fn days_in_month(y: Int, m: Int) -> Int {
+  if m == 1 { return 31 }
+  if m == 2 {
+    if is_leap(y) { return 29 }
+    return 28
+  }
+  if m == 3 { return 31 }
+  if m == 4 { return 30 }
+  if m == 5 { return 31 }
+  if m == 6 { return 30 }
+  if m == 7 { return 31 }
+  if m == 8 { return 31 }
+  if m == 9 { return 30 }
+  if m == 10 { return 31 }
+  if m == 11 { return 30 }
+  return 31
+}
+
+fn valid_date(y: Int, m: Int, d: Int) -> Bool {
+  if y < 1 { return false }
+  if y > 9999 { return false }
+  if m < 1 { return false }
+  if m > 12 { return false }
+  if d < 1 { return false }
+  if d > days_in_month(y, m) { return false }
+  return true
+}
+
+// Days since 0001-01-01 (which is day 0).
+fn to_days(y: Int, m: Int, d: Int) -> Int {
+  // Count days in years [1, y-1]
+  let yy = y - 1
+  let total = yy * 365 + quot(yy, 4) - quot(yy, 100) + quot(yy, 400)
+  // Days in months of year y before month m
+  let i = 1
+  while i < m {
+    total = total + days_in_month(y, i)
+    i = i + 1
+  }
+  total = total + (d - 1)
+  return total
+}
+
+fn from_days(n: Int) -> Date {
+  // Find year: largest y such that to_days(y,1,1) <= n
+  // to_days(y,1,1) = (y-1)*365 + quot(y-1,4) - quot(y-1,100) + quot(y-1,400)
+  // Binary search in [1, 10000]
+  let lo = 1
+  let hi = 10000
+  while lo < hi {
+    let mid = fdiv(lo + hi + 1, 2)
+    if to_days(mid, 1, 1) <= n {
+      lo = mid
+    } else {
+      hi = mid - 1
+    }
+  }
+  let y = lo
+  let rem_days = n - to_days(y, 1, 1)
+  let m = 1
+  while rem_days >= days_in_month(y, m) {
+    rem_days = rem_days - days_in_month(y, m)
+    m = m + 1
+  }
+  let d = rem_days + 1
+  return {y: y, m: m, d: d}
+}
+
+fn pad2(n: Int) -> Str {
+  if n < 10 { return "0" + str(n) }
+  return str(n)
+}
+
+fn pad4(n: Int) -> Str {
+  let s = str(n)
+  while len(s) < 4 {
+    s = "0" + s
+  }
+  return s
+}
+
+fn fmt_date(dt: Date) -> Str {
+  return pad4(dt.y) + "-" + pad2(dt.m) + "-" + pad2(dt.d)
+}
+
+fn parse_date(s: Str) -> Opt[Date] {
+  if len(s) != 10 { return None }
+  if s[4] != "-" { return None }
+  if s[7] != "-" { return None }
+  let ys = slice(s, 0, 4)
+  let ms = slice(s, 5, 7)
+  let ds = slice(s, 8, 10)
+  let yo = parse_int(ys)
+  let mo = parse_int(ms)
+  let do_ = parse_int(ds)
+  if not is_some(yo) { return None }
+  if not is_some(mo) { return None }
+  if not is_some(do_) { return None }
+  let y = unwrap_or(yo, 0)
+  let m = unwrap_or(mo, 0)
+  let d = unwrap_or(do_, 0)
+  // Ensure the string was exactly digits (parse_int would accept "-" etc.)
+  if ys != pad4(y) { return None }
+  if ms != pad2(m) { return None }
+  if ds != pad2(d) { return None }
+  if not valid_date(y, m, d) { return None }
+  return Some({y: y, m: m, d: d})
+}
+
+fn weekday_name(n: Int) -> Str {
+  // n is days since 0001-01-01; 0001-01-01 is a Monday.
+  let w = fmod(n, 7)
+  if w == 0 { return "Monday" }
+  if w == 1 { return "Tuesday" }
+  if w == 2 { return "Wednesday" }
+  if w == 3 { return "Thursday" }
+  if w == 4 { return "Friday" }
+  if w == 5 { return "Saturday" }
+  return "Sunday"
+}
+
+fn in_range(n: Int) -> Bool {
+  return n >= 0 and n <= to_days(9999, 12, 31)
+}
+
+fn parse_int_strict(s: Str) -> Opt[Int] {
+  if len(s) == 0 { return None }
+  let start = 0
+  if s[0] == "-" {
+    if len(s) == 1 { return None }
+    start = 1
+  }
+  let i = start
+  while i < len(s) {
+    let c = s[i]
+    if not is_digit(c) { return None }
+    i = i + 1
+  }
+  return parse_int(s)
+}
+
+fn solve_line(line: Str) -> Str {
+  let toks = split(line, " ")
+  if len(toks) == 3 {
+    if toks[1] == "+" {
+      let d = parse_date(toks[0])
+      if not is_some(d) { return "ERR" }
+      let n = parse_int_strict(toks[2])
+      if not is_some(n) { return "ERR" }
+      let dt = unwrap_or(d, {y: 1, m: 1, d: 1})
+      let delta = unwrap_or(n, 0)
+      let base = to_days(dt.y, dt.m, dt.d)
+      let target = base + delta
+      if not in_range(target) { return "ERR" }
+      return fmt_date(from_days(target))
+    }
+    if toks[1] == "-" {
+      let d1 = parse_date(toks[0])
+      if not is_some(d1) { return "ERR" }
+      let d2 = parse_date(toks[2])
+      if not is_some(d2) { return "ERR" }
+      let a = unwrap_or(d1, {y: 1, m: 1, d: 1})
+      let b = unwrap_or(d2, {y: 1, m: 1, d: 1})
+      let diff = to_days(a.y, a.m, a.d) - to_days(b.y, b.m, b.d)
+      return str(diff)
+    }
+    return "ERR"
+  }
+  if len(toks) == 2 {
+    if toks[0] == "weekday" {
+      let d = parse_date(toks[1])
+      if not is_some(d) { return "ERR" }
+      let dt = unwrap_or(d, {y: 1, m: 1, d: 1})
+      return weekday_name(to_days(dt.y, dt.m, dt.d))
+    }
+    return "ERR"
+  }
+  return "ERR"
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    if trim(line) == "" { continue }
+    print(solve_line(line))
+  }
+}
+
+// ---- Examples ----
+
+example is_leap(2000) == true
+example is_leap(1900) == false
+example is_leap(2024) == true
+example is_leap(2023) == false
+example days_in_month(2024, 2) == 29
+example days_in_month(2023, 2) == 28
+example days_in_month(1900, 2) == 28
+example days_in_month(2000, 2) == 29
+example to_days(1, 1, 1) == 0
+example to_days(1, 1, 2) == 1
+example to_days(1, 2, 1) == 31
+example to_days(2, 1, 1) == 365
+example to_days(1, 12, 31) == 364
+example fmt_date(from_days(0)) == "0001-01-01"
+example fmt_date(from_days(365)) == "0002-01-01"
+example weekday_name(0) == "Monday"
+example weekday_name(1) == "Tuesday"
+example weekday_name(6) == "Sunday"
+example solve_line("2024-02-28 + 2") == "2024-03-01"
+example solve_line("2024-03-01 - 2023-03-01") == "366"
+example solve_line("weekday 2024-01-01") == "Monday"
+example solve_line("2023-02-29 + 1") == "ERR"
+example solve_line("2024-01-01 + 0") == "2024-01-01"
+example solve_line("2024-01-01 - 2024-01-01") == "0"
+example solve_line("2024-01-01 - 2024-01-02") == "-1"
+example solve_line("0001-01-01 - 1") == "ERR"
+example solve_line("9999-12-31 + 1") == "ERR"
+example solve_line("0001-01-01 + 365") == "0002-01-01"
+example solve_line("2024-01-01") == "ERR"
+example solve_line("2024-01-01 + x") == "ERR"
+example solve_line("weekday 2023-02-29") == "ERR"
+example solve_line("2024-13-01 + 0") == "ERR"
+example solve_line("2024-00-01 + 0") == "ERR"
+example solve_line("2024-01-00 + 0") == "ERR"
+example solve_line("2024-1-01 + 0") == "ERR"
+example solve_line("2024-01-01 + 1 2") == "ERR"
+example solve_line("2024-01-01 - 2024-1-01") == "ERR"
+example solve_line("weekday 2024-02-29") == "Thursday"
+example solve_line("2023-02-28 + 1") == "2023-03-01"
+example solve_line("2024-02-28 + 1") == "2024-02-29"
+example solve_line("2024-02-29 + 1") == "2024-03-01"
+example solve_line("1900-02-28 + 1") == "1900-03-01"
+example solve_line("2000-02-28 + 1") == "2000-02-29"
+
+// ---- Laws ----
+
+law roundtrip_days(y: Int, m: Int, d: Int)
+  requires valid_date(y, m, d)
+  => from_days(to_days(y, m, d)) == {y: y, m: m, d: d}
+
+law add_sub_inverse(y: Int, m: Int, d: Int, n: Int)
+  requires valid_date(y, m, d)
+  requires to_days(y, m, d) + n >= 0
+  requires to_days(y, m, d) + n <= to_days(9999, 12, 31)
+  => to_days(from_days(to_days(y, m, d) + n).y,
+             from_days(to_days(y, m, d) + n).m,
+             from_days(to_days(y, m, d) + n).d) == to_days(y, m, d) + n
+
+law days_monotone(y1: Int, m1: Int, d1: Int, y2: Int, m2: Int, d2: Int)
+  requires valid_date(y1, m1, d1)
+  requires valid_date(y2, m2, d2)
+  requires y1 < y2
+  => to_days(y1, m1, d1) < to_days(y2, m2, d2)
+
+law weekday_consistent(y: Int, m: Int, d: Int, n: Int)
+  requires valid_date(y, m, d)
+  requires to_days(y, m, d) + n >= 0
+  requires to_days(y, m, d) + n <= to_days(9999, 12, 31)
+  => weekday_name(to_days(y, m, d) + n) == weekday_name(fmod(to_days(y, m, d) + n, 7))
+
+law parse_fmt(y: Int, m: Int, d: Int)
+  requires valid_date(y, m, d)
+  => parse_date(fmt_date({y: y, m: m, d: d})) == Some({y: y, m: m, d: d})
+
+law leap_rule(y: Int)
+  requires y >= 1
+  requires y <= 9999
+  => is_leap(y) == (rem(y, 4) == 0 and (rem(y, 100) != 0 or rem(y, 400) == 0))
+
+law month_lengths(y: Int)
+  requires y >= 1
+  requires y <= 9999
+  => days_in_month(y, 1) == 31 and days_in_month(y, 3) == 31
+     and days_in_month(y, 4) == 30 and days_in_month(y, 5) == 31
+     and days_in_month(y, 6) == 30 and days_in_month(y, 7) == 31
+     and days_in_month(y, 8) == 31 and days_in_month(y, 9) == 30
+     and days_in_month(y, 10) == 31 and days_in_month(y, 11) == 30
+     and days_in_month(y, 12) == 31
+     and days_in_month(y, 2) == (if is_leap(y) { 29 } else { 28 })
+
+law year_length(y: Int)
+  requires y >= 1
+  requires y <= 9999
+  => to_days(y + 1, 1, 1) - to_days(y, 1, 1) == (if is_leap(y) { 366 } else { 365 })

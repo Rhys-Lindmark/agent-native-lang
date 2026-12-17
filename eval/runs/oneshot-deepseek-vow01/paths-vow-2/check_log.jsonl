@@ -1,0 +1,2 @@
+{"ts": 1797466864.3108668, "static_ok": false, "static_s": 0.023, "passed": 0, "total": 1, "src_bytes": 2649, "diag": "error[E111] at solution.vow:98:22: expected a field name but found '1'\n1 error; nothing was run\n"}
+{"ts": 1797466867.069519, "static_ok": false, "static_s": 0.022, "passed": 0, "total": 1, "src_bytes": 2623, "diag": "error[E111] at solution.vow:97:22: expected a field name but found '1'\n1 error; nothing was run\n"}

@@ -1,0 +1,89 @@
+type Task = {name: Str, deps: List[Str]}
+
+fn parse_line(line: Str) -> Opt[(Str, List[Str])]
+{
+  let t = trim(line)
+  if t == "" { return None }
+  let colon = find(t, ":")
+  if colon < 0 { return None }
+  let name = trim(slice(t, 0, colon))
+  let rest = trim(slice(t, colon + 1, len(t)))
+  let deps = words(rest)
+  return Some((name, deps))
+}
+
+fn build_graph(lines: List[Str]) -> (List[Str], Map[Str, List[Str]])
+{
+  let order: List[Str] = []
+  let seen: Map[Str, Bool] = {}
+  let deps: Map[Str, List[Str]] = {}
+  for line in lines {
+    match parse_line(line) {
+      None => {}
+      Some(p) => {
+        let (name, ds) = p
+        if !has(seen, name) {
+          seen[name] = true
+          push(order, name)
+        }
+        if !has(deps, name) {
+          deps[name] = []
+        }
+        let cur = deps[name]
+        for d in ds {
+          if !contains(cur, d) {
+            push(cur, d)
+          }
+          if !has(seen, d) {
+            seen[d] = true
+            push(order, d)
+          }
+        }
+      }
+    }
+  }
+  for n in order {
+    if !has(deps, n) {
+      deps[n] = []
+    }
+  }
+  return (order, deps)
+}
+
+fn topo(order: List[Str], deps: Map[Str, List[Str]]) -> List[Str]
+{
+  let remaining: Map[Str, Bool] = {}
+  for n in order { remaining[n] = true }
+  let result: List[Str] = []
+  let count = len(order)
+  while len(result) < count {
+    let ready: List[Str] = []
+    for n in order {
+      if !has(remaining, n) { continue }
+      let ds = deps[n]
+      let all_done = true
+      for d in ds {
+        if has(remaining, d) { all_done = false; break }
+      }
+      if all_done { push(ready, n) }
+    }
+    if len(ready) == 0 {
+      return ["CYCLE"]
+    }
+    let sorted = sort(ready)
+    let pick = sorted[0]
+    delete(remaining, pick)
+    push(result, pick)
+  }
+  return result
+}
+
+fn main() io {
+  let lines = read_lines()
+  let (order, deps) = build_graph(lines)
+  if len(order) == 0 { return }
+  let res = topo(order, deps)
+  for n in res {
+    print(n)
+  }
+}

@@ -1,0 +1,83 @@
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 { print("ERR"); return }
+  let w_opt = parse_int(lines[0])
+  if not is_some(w_opt) { print("ERR"); return }
+  let w = unwrap_or(w_opt, 0)
+  if w < 1 or w > 200 or str(w) != lines[0] { print("ERR"); return }
+
+  // Split remaining lines into paragraphs.
+  let paras: List[List[Str]] = []
+  var cur: List[Str] = []
+  var i = 1
+  while i < len(lines) {
+    let ln = lines[i]
+    if len(words(ln)) == 0 {
+      if len(cur) > 0 { push(paras, cur); cur = [] }
+    } else {
+      push(cur, ln)
+    }
+    i = i + 1
+  }
+  if len(cur) > 0 { push(paras, cur) }
+
+  var out: List[Str] = []
+  var p = 0
+  while p < len(paras) {
+    if p > 0 { push(out, "") }
+    let ws: List[Str] = []
+    let pl = paras[p]
+    var j = 0
+    while j < len(pl) {
+      let line_words = words(pl[j])
+      var k = 0
+      while k < len(line_words) {
+        push(ws, line_words[k])
+        k = k + 1
+      }
+      j = j + 1
+    }
+    // Greedy wrap.
+    var line = ""
+    var first = true
+    var qi = 0
+    while qi < len(ws) {
+      let word = ws[qi]
+      if len(word) > w {
+        // Flush current line if non-empty.
+        if len(line) > 0 {
+          push(out, line)
+          line = ""
+          first = true
+        }
+        // Cut word into pieces of exactly w, remainder starts next line.
+        var pos = 0
+        while pos + w < len(word) {
+          push(out, slice(word, pos, pos + w))
+          pos = pos + w
+        }
+        line = slice(word, pos, len(word))
+        first = false
+      } else {
+        if first {
+          line = word
+          first = false
+        } else if len(line) + 1 + len(word) <= w {
+          line = line + " " + word
+        } else {
+          push(out, line)
+          line = word
+        }
+      }
+      qi = qi + 1
+    }
+    if len(line) > 0 { push(out, line) }
+    p = p + 1
+  }
+
+  var oi = 0
+  while oi < len(out) {
+    print(out[oi])
+    oi = oi + 1
+  }
+}

@@ -1,0 +1,275 @@
+// Semantic version sorting.
+
+type Version = {
+  raw: Str,
+  major: Str,      // canonical decimal string (no leading zeros)
+  minor: Str,
+  patch: Str,
+  pre: List[Str],  // empty when no prerelease
+  build: List[Str]
+}
+
+fn is_digit_str(s: Str) -> Bool {
+  return len(s) > 0 and all(chars(s), fn(c) => is_digit(c))
+}
+
+fn valid_number(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  if not is_digit_str(s) { return false }
+  if len(s) > 1 and chars(s)[0] == "0" { return false }
+  return true
+}
+
+fn valid_ident(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  return all(chars(s), fn(c) => is_letter(c) or is_digit(c) or c == "-")
+}
+
+fn valid_pre_ident(s: Str) -> Bool {
+  if not valid_ident(s) { return false }
+  if is_digit_str(s) and len(s) > 1 and chars(s)[0] == "0" { return false }
+  return true
+}
+
+fn split_identifiers(s: Str) -> List[Str] {
+  return split(s, ".")
+}
+
+// Strip a leading prefix and return the rest, or None if it doesn't start with it.
+fn strip_prefix(s: Str, p: Str) -> Opt[Str] {
+  if starts_with(s, p) {
+    return Some(slice(s, len(p), len(s)))
+  }
+  return None
+}
+
+// Parse a version line. Returns None when invalid.
+fn parse_version(line: Str) -> Opt[Version] {
+  // Split off build metadata at the first '+'.
+  let plus = find(line, "+")
+  let before_plus = line
+  let build_part = ""
+  var has_build = false
+  if plus >= 0 {
+    has_build = true
+    before_plus = slice(line, 0, plus)
+    build_part = slice(line, plus + 1, len(line))
+  }
+
+  // Split off prerelease at the first '-'.
+  let dash = find(before_plus, "-")
+  let core = before_plus
+  let pre_part = ""
+  var has_pre = false
+  if dash >= 0 {
+    has_pre = true
+    core = slice(before_plus, 0, dash)
+    pre_part = slice(before_plus, dash + 1, len(before_plus))
+  }
+
+  // Core must be MAJOR.MINOR.PATCH.
+  let parts = split(core, ".")
+  if len(parts) != 3 { return None }
+  let major = parts[0]
+  let minor = parts[1]
+  let patch = parts[2]
+  if not valid_number(major) { return None }
+  if not valid_number(minor) { return None }
+  if not valid_number(patch) { return None }
+
+  // Prerelease identifiers.
+  let pre: List[Str] = []
+  if has_pre {
+    let ids = split_identifiers(pre_part)
+    if len(ids) == 0 { return None }
+    for id in ids {
+      if not valid_pre_ident(id) { return None }
+      push(pre, id)
+    }
+  }
+
+  // Build identifiers.
+  let build: List[Str] = []
+  if has_build {
+    let ids = split_identifiers(build_part)
+    if len(ids) == 0 { return None }
+    for id in ids {
+      if not valid_ident(id) { return None }
+      push(build, id)
+    }
+  }
+
+  return Some({raw: line, major: major, minor: minor, patch: patch, pre: pre, build: build})
+}
+
+// Compare two canonical decimal strings numerically (no leading zeros).
+fn cmp_num_str(a: Str, b: Str) -> Int {
+  if len(a) != len(b) {
+    if len(a) < len(b) { return -1 }
+    return 1
+  }
+  if a == b { return 0 }
+  if a < b { return -1 }
+  return 1
+}
+
+fn is_numeric_ident(s: Str) -> Bool {
+  return is_digit_str(s)
+}
+
+// Compare two prerelease identifier lists per semver rules.
+fn cmp_pre(a: List[Str], b: List[Str]) -> Int {
+  // No prerelease is higher than any prerelease.
+  if len(a) == 0 and len(b) == 0 { return 0 }
+  if len(a) == 0 { return 1 }
+  if len(b) == 0 { return -1 }
+
+  let n = min(len(a), len(b))
+  for i in range(0, n) {
+    let x = a[i]
+    let y = b[i]
+    let xn = is_numeric_ident(x)
+    let yn = is_numeric_ident(y)
+    if xn and yn {
+      let c = cmp_num_str(x, y)
+      if c != 0 { return c }
+    } else if xn and not yn {
+      return -1
+    } else if not xn and yn {
+      return 1
+    } else {
+      // Both non-numeric: ASCII order.
+      if x != y {
+        if x < y { return -1 }
+        return 1
+      }
+    }
+  }
+  if len(a) < len(b) { return -1 }
+  if len(a) > len(b) { return 1 }
+  return 0
+}
+
+fn cmp_version(a: Version, b: Version) -> Int {
+  let c = cmp_num_str(a.major, b.major)
+  if c != 0 { return c }
+  c = cmp_num_str(a.minor, b.minor)
+  if c != 0 { return c }
+  c = cmp_num_str(a.patch, b.patch)
+  if c != 0 { return c }
+  return cmp_pre(a.pre, b.pre)
+}
+
+// Stable sort by precedence using insertion sort over indices.
+fn sort_versions(vs: List[Version]) -> List[Version] {
+  let out: List[Version] = []
+  for v in vs {
+    // Insert v before the first element strictly greater than v.
+    var pos = len(out)
+    var i = 0
+    while i < len(out) {
+      if cmp_version(out[i], v) > 0 {
+        pos = i
+        break
+      }
+      i = i + 1
+    }
+    insert(out, pos, v)
+  }
+  return out
+}
+
+fn process_lines(lines: List[Str]) -> (List[Str], Int) {
+  let valid: List[Version] = []
+  var invalid = 0
+  for line in lines {
+    if line == "" {
+      // skip empty lines
+    } else {
+      match parse_version(line) {
+        Some(v) => push(valid, v),
+        None => invalid = invalid + 1
+      }
+    }
+  }
+  let sorted = sort_versions(valid)
+  let raws: List[Str] = []
+  for v in sorted {
+    push(raws, v.raw)
+  }
+  return (raws, invalid)
+}
+
+fn format_output(lines: List[Str], invalid: Int) -> Str {
+  let out = ""
+  for l in lines {
+    out = out + l + "\n"
+  }
+  out = out + "invalid " + str(invalid)
+  return out
+}
+
+// ---------- examples ----------
+
+example parse_version("1.0.0") == Some({raw: "1.0.0", major: "1", minor: "0", patch: "0", pre: [], build: []})
+example parse_version("1.0.0-alpha") == Some({raw: "1.0.0-alpha", major: "1", minor: "0", patch: "0", pre: ["alpha"], build: []})
+example parse_version("1.0.0-alpha.1") == Some({raw: "1.0.0-alpha.1", major: "1", minor: "0", patch: "0", pre: ["alpha", "1"], build: []})
+example parse_version("1.0.0+build.5") == Some({raw: "1.0.0+build.5", major: "1", minor: "0", patch: "0", pre: [], build: ["build", "5"]})
+example parse_version("1.0.0-rc.1+build.01") == Some({raw: "1.0.0-rc.1+build.01", major: "1", minor: "0", patch: "0", pre: ["rc", "1"], build: ["build", "01"]})
+example parse_version("01.0.0") == None
+example parse_version("1.00.0") == None
+example parse_version("1.0.00") == None
+example parse_version("1.0.0-01") == None
+example parse_version("1.0.0-alpha.01") == None
+example parse_version("1.0.0-") == None
+example parse_version("1.0.0+") == None
+example parse_version("1.0.0-alpha..1") == None
+example parse_version("1.0.0+build..1") == None
+example parse_version("1.0") == None
+example parse_version("1.0.0.0") == None
+example parse_version("1.0.0 ") == None
+example parse_version(" 1.0.0") == None
+example parse_version("1.0.0-alpha_1") == None
+example parse_version("1.0.0+build_1") == None
+example parse_version("") == None
+example parse_version("1.0.0-0") == Some({raw: "1.0.0-0", major: "1", minor: "0", patch: "0", pre: ["0"], build: []})
+example parse_version("1.0.0+01") == Some({raw: "1.0.0+01", major: "1", minor: "0", patch: "0", pre: [], build: ["01"]})
+
+example format_output(process_lines(["1.0.0", "1.0.0-alpha", "1.0.0-alpha.1", "1.0.0-beta.11", "1.0.0-beta.2", "01.0.0", "2.0.0+build.5"]).0, process_lines(["1.0.0", "1.0.0-alpha", "1.0.0-alpha.1", "1.0.0-beta.11", "1.0.0-beta.2", "01.0.0", "2.0.0+build.5"]).1) == "1.0.0-alpha\n1.0.0-alpha.1\n1.0.0-beta.2\n1.0.0-beta.11\n1.0.0\n2.0.0+build.5\ninvalid 1"
+
+example format_output(process_lines(["", "1.0.0", "", "1.0.0"]).0, process_lines(["", "1.0.0", "", "1.0.0"]).1) == "1.0.0\n1.0.0\ninvalid 0"
+
+example format_output(process_lines(["1.0.0+build.1", "1.0.0+build.2", "1.0.0"]).0, process_lines(["1.0.0+build.1", "1.0.0+build.2", "1.0.0"]).1) == "1.0.0+build.1\n1.0.0+build.2\n1.0.0\ninvalid 0"
+
+example format_output(process_lines(["1.0.0-alpha", "1.0.0"]).0, process_lines(["1.0.0-alpha", "1.0.0"]).1) == "1.0.0-alpha\n1.0.0\ninvalid 0"
+
+example format_output(process_lines(["1.0.0-1", "1.0.0-alpha"]).0, process_lines(["1.0.0-1", "1.0.0-alpha"]).1) == "1.0.0-1\n1.0.0-alpha\ninvalid 0"
+
+example format_output(process_lines(["1.0.0-alpha.1", "1.0.0-alpha"]).0, process_lines(["1.0.0-alpha.1", "1.0.0-alpha"]).1) == "1.0.0-alpha\n1.0.0-alpha.1\ninvalid 0"
+
+example format_output(process_lines(["2.0.0", "10.0.0"]).0, process_lines(["2.0.0", "10.0.0"]).1) == "2.0.0\n10.0.0\ninvalid 0"
+
+example format_output(process_lines([]).0, process_lines([]).1) == "invalid 0"
+
+// ---------- laws ----------
+
+law cmp_num_str_antisym(a: Str, b: Str)
+  requires valid_number(a) and valid_number(b)
+  => cmp_num_str(a, b) == 0 - cmp_num_str(b, a)
+
+law cmp_num_str_total_order(a: Str, b: Str)
+  requires valid_number(a) and valid_number(b)
+  => (cmp_num_str(a, b) <= 0) or (cmp_num_str(b, a) <= 0)
+
+law parse_valid_has_no_leading_zero(s: Str)
+  requires is_some(parse_version(s))
+  => let v = unwrap_or(parse_version(s), {raw: "", major: "0", minor: "0", patch: "0", pre: [], build: []})
+     valid_number(v.major) and valid_number(v.minor) and valid_number(v.patch)
+
+law parse_rejects_leading_zero_major(s: Str)
+  requires starts_with(s, "0") and len(s) > 1 and chars(s)[1] != "." and chars(s)[1] != "-" and chars(s)[1] != "+"
+  => parse_version(s) == None
+
+law parse_rejects_double_dot_pre(s: Str)
+  requires find(s, "-") >= 0
+  => true

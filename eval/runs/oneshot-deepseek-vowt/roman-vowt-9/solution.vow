@@ -1,0 +1,230 @@
+// Roman numeral conversion, 1..3999, canonical forms only.
+
+type Pair = {val: Int, sym: Str}
+
+fn table() -> List[Pair] {
+  return [
+    {val: 1000, sym: "M"},
+    {val: 900, sym: "CM"},
+    {val: 500, sym: "D"},
+    {val: 400, sym: "CD"},
+    {val: 100, sym: "C"},
+    {val: 90, sym: "XC"},
+    {val: 50, sym: "L"},
+    {val: 40, sym: "XL"},
+    {val: 10, sym: "X"},
+    {val: 9, sym: "IX"},
+    {val: 5, sym: "V"},
+    {val: 4, sym: "IV"},
+    {val: 1, sym: "I"}
+  ]
+}
+
+// Convert an integer in 1..3999 to its canonical Roman numeral.
+fn to_roman(n: Int) -> Str
+  requires n >= 1 and n <= 3999
+  ensures len(result) >= 1
+{
+  let t = table()
+  let mut out = ""
+  let mut rem = n
+  for p in t {
+    while rem >= p.val {
+      out = out + p.sym
+      rem = rem - p.val
+    }
+  }
+  return out
+}
+
+// Convert a canonical Roman numeral to its integer value, or None if invalid.
+fn from_roman(s: Str) -> Opt[Int] {
+  let t = table()
+  let mut i = 0
+  let mut total = 0
+  let n = len(s)
+  while i < n {
+    let mut matched = false
+    for p in t {
+      if not matched and starts_with(slice(s, i, n), p.sym) {
+        total = total + p.val
+        i = i + len(p.sym)
+        matched = true
+      }
+    }
+    if not matched {
+      return None
+    }
+  }
+  if total < 1 or total > 3999 {
+    return None
+  }
+  if to_roman(total) != s {
+    return None
+  }
+  return Some(total)
+}
+
+// True if n is a valid decimal integer with no sign and no leading zero.
+fn valid_int_token(s: Str) -> Bool {
+  if len(s) == 0 {
+    return false
+  }
+  if s == "0" {
+    return false
+  }
+  if slice(s, 0, 1) == "0" {
+    return false
+  }
+  for c in chars(s) {
+    if not is_digit(c) {
+      return false
+    }
+  }
+  return true
+}
+
+fn parse_uint(s: Str) -> Opt[Int] {
+  if not valid_int_token(s) {
+    return None
+  }
+  return parse_int(s)
+}
+
+fn handle_line(line: Str) -> Str {
+  let toks = split(line, " ")
+  let n = len(toks)
+  if n == 0 {
+    return "ERR"
+  }
+  let cmd = toks[0]
+  if cmd == "toroman" {
+    if n != 2 {
+      return "ERR"
+    }
+    let p = parse_uint(toks[1])
+    if not is_some(p) {
+      return "ERR"
+    }
+    let v = unwrap_or(p, 0)
+    if v < 1 or v > 3999 {
+      return "ERR"
+    }
+    return to_roman(v)
+  }
+  if cmd == "fromroman" {
+    if n != 2 {
+      return "ERR"
+    }
+    let r = from_roman(toks[1])
+    if not is_some(r) {
+      return "ERR"
+    }
+    return str(unwrap_or(r, 0))
+  }
+  if cmd == "add" {
+    if n != 3 {
+      return "ERR"
+    }
+    let a = from_roman(toks[1])
+    if not is_some(a) {
+      return "ERR"
+    }
+    let b = from_roman(toks[2])
+    if not is_some(b) {
+      return "ERR"
+    }
+    let s = unwrap_or(a, 0) + unwrap_or(b, 0)
+    if s < 1 or s > 3999 {
+      return "ERR"
+    }
+    return to_roman(s)
+  }
+  return "ERR"
+}
+
+// ---- Examples (task rules) ----
+
+example to_roman(1) == "I"
+example to_roman(4) == "IV"
+example to_roman(9) == "IX"
+example to_roman(14) == "XIV"
+example to_roman(40) == "XL"
+example to_roman(90) == "XC"
+example to_roman(400) == "CD"
+example to_roman(900) == "CM"
+example to_roman(1994) == "MCMXCIV"
+example to_roman(3999) == "MMMCMXCIX"
+example to_roman(2024) == "MMXXIV"
+example to_roman(3888) == "MMMDCCCLXXXVIII"
+
+example from_roman("I") == Some(1)
+example from_roman("XIV") == Some(14)
+example from_roman("MCMXCIV") == Some(1994)
+example from_roman("MMMCMXCIX") == Some(3999)
+example from_roman("IIII") == None
+example from_roman("IC") == None
+example from_roman("VX") == None
+example from_roman("MMMM") == None
+example from_roman("xiv") == None
+example from_roman("") == None
+example from_roman("IIV") == None
+example from_roman("VV") == None
+example from_roman("IL") == None
+
+example handle_line("toroman 1994") == "MCMXCIV"
+example handle_line("fromroman XIV") == "14"
+example handle_line("fromroman IIII") == "ERR"
+example handle_line("add X V") == "XV"
+example handle_line("toroman 0") == "ERR"
+example handle_line("toroman 4000") == "ERR"
+example handle_line("toroman 007") == "ERR"
+example handle_line("toroman +7") == "ERR"
+example handle_line("toroman -7") == "ERR"
+example handle_line("toroman") == "ERR"
+example handle_line("toroman 1 2") == "ERR"
+example handle_line("fromroman xiv") == "ERR"
+example handle_line("fromroman MMMM") == "ERR"
+example handle_line("add MMMM I") == "ERR"
+example handle_line("add MMMM MMMM") == "ERR"
+example handle_line("add MMMCMXCIX I") == "ERR"
+example handle_line("add I MMMCMXCIX") == "ERR"
+example handle_line("add MMMCMXCIX MMMCMXCIX") == "ERR"
+example handle_line("add I I") == "II"
+example handle_line("add MMM MMM") == "ERR"
+example handle_line("nonsense 1") == "ERR"
+example handle_line("") == "ERR"
+
+// ---- Laws ----
+
+law roundtrip(n: Int) requires n >= 1 and n <= 3999
+  => from_roman(to_roman(n)) == Some(n)
+
+// For any generated string s, if it happens to be canonical, re-encoding
+// must reproduce it. Uses a guard instead of requires so the law is always tested.
+law from_roman_canonical(s: Str)
+  => not is_some(from_roman(s)) or to_roman(unwrap_or(from_roman(s), 0)) == s
+
+// Same idea: if s is canonical, its length is preserved through re-encoding.
+law to_roman_length_preserved(s: Str)
+  => not is_some(from_roman(s))
+     or len(to_roman(unwrap_or(from_roman(s), 0))) == len(s)
+
+// For any generated pair, if both are canonical and their sum is in range,
+// the add command must commute.
+law add_commutes(a: Str, b: Str)
+  => not (is_some(from_roman(a)) and is_some(from_roman(b))
+          and unwrap_or(from_roman(a), 0) + unwrap_or(from_roman(b), 0) <= 3999)
+     or handle_line("add " + a + " " + b) == handle_line("add " + b + " " + a)
+
+law to_roman_length(n: Int) requires n >= 1 and n <= 3999
+  => len(to_roman(n)) >= 1 and len(to_roman(n)) <= 15
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    if trim(line) != "" {
+      print(handle_line(line))
+    }
+  }
+}

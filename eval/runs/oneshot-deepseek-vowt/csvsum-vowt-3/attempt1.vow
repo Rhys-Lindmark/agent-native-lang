@@ -1,0 +1,294 @@
+// CSV group-sum program in Vow
+
+// ---------- helpers ----------
+
+fn split_lines(s: Str) -> List[Str] {
+  let out: List[Str] = []
+  let cur = ""
+  let i = 0
+  while i < len(s) {
+    let c = slice(s, i, i + 1)
+    if c == "\n" {
+      push(out, cur)
+      cur = ""
+    } else {
+      cur = cur + c
+    }
+    i = i + 1
+  }
+  push(out, cur)
+  return out
+}
+
+// Parse a CSV field starting at position i of s (within record boundaries).
+// Returns Some((value, nextIndex)) or None on error.
+// The field may be quoted or unquoted. nextIndex points just past the field
+// (at a comma, newline, or end of string).
+fn parse_field(s: Str, i: Int) -> Opt[(Str, Int)] {
+  let n = len(s)
+  if i < n and slice(s, i, i + 1) == "\"" {
+    // quoted
+    let j = i + 1
+    let buf = ""
+    let closed = false
+    while j < n {
+      let c = slice(s, j, j + 1)
+      if c == "\"" {
+        if j + 1 < n and slice(s, j + 1, j + 2) == "\"" {
+          buf = buf + "\""
+          j = j + 2
+        } else {
+          j = j + 1
+          closed = true
+          break
+        }
+      } else {
+        buf = buf + c
+        j = j + 1
+      }
+    }
+    if not closed { return None }
+    // after closing quote must be comma, newline, or end
+    if j < n {
+      let c = slice(s, j, j + 1)
+      if c != "," and c != "\n" { return None }
+    }
+    return Some((buf, j))
+  } else {
+    // unquoted
+    let j = i
+    let buf = ""
+    while j < n {
+      let c = slice(s, j, j + 1)
+      if c == "," or c == "\n" { break }
+      if c == "\"" { return None }
+      buf = buf + c
+      j = j + 1
+    }
+    return Some((buf, j))
+  }
+}
+
+// Parse a full record (one line, no trailing newline) into fields.
+// Returns None on error.
+fn parse_record(line: Str) -> Opt[List[Str]] {
+  let n = len(line)
+  if n == 0 { return None }
+  let fields: List[Str] = []
+  let i = 0
+  while true {
+    let r = parse_field(line, i)
+    match r {
+      None => { return None }
+      Some(p) => {
+        let (v, j) = p
+        push(fields, v)
+        if j >= n { break }
+        // j points at comma or newline; newline shouldn't be here since we split
+        // But parse_field stops at newline too. Treat newline as end.
+        let c = slice(line, j, j + 1)
+        if c == "," {
+          i = j + 1
+          // trailing comma means empty last field: continue loop, but if i == n
+          // then next iteration parse_field at i==n gives empty field with j==n
+          // That's fine: an empty unquoted field.
+        } else {
+          // newline - shouldn't happen; treat as end
+          break
+        }
+      }
+    }
+  }
+  return Some(fields)
+}
+
+fn is_int_str(s: Str) -> Bool {
+  let n = len(s)
+  if n == 0 { return false }
+  let start = 0
+  if slice(s, 0, 1) == "-" {
+    if n == 1 { return false }
+    start = 1
+  }
+  let i = start
+  while i < n {
+    let c = slice(s, i, i + 1)
+    if c < "0" or c > "9" { return false }
+    i = i + 1
+  }
+  return true
+}
+
+fn str_to_int(s: Str) -> Int {
+  // assumes is_int_str(s)
+  let n = len(s)
+  let neg = false
+  let i = 0
+  if slice(s, 0, 1) == "-" { neg = true; i = 1 }
+  let acc = 0
+  while i < n {
+    let c = slice(s, i, i + 1)
+    let d = ord(c) - ord("0")
+    acc = acc * 10 + d
+    i = i + 1
+  }
+  if neg { return 0 - acc }
+  return acc
+}
+
+// ---------- main logic ----------
+
+fn process(input: Str) -> Str {
+  // Split the input into the first line (header spec) and the rest.
+  let nl = find(input, "\n")
+  if nl < 0 {
+    // no newline: no CSV data at all -> invalid (no header record)
+    return "ERR"
+  }
+  let first = slice(input, 0, nl)
+  let rest = slice(input, nl + 1, len(input))
+
+  // Parse "G V"
+  let sp = find(first, " ")
+  if sp < 0 { return "ERR" }
+  let gname = slice(first, 0, sp)
+  let vname = slice(first, sp + 1, len(first))
+  if gname == "" or vname == "" { return "ERR" }
+  if find(vname, " ") >= 0 { return "ERR" }
+  if gname == vname { return "ERR" }
+
+  // Split rest into records. A trailing newline means the last split element
+  // is empty and should be dropped (records end with newline).
+  let raw = split_lines(rest)
+  let records: List[Str] = []
+  let k = 0
+  while k < len(raw) {
+    let r = raw[k]
+    // Skip records that are a single empty field (empty line)
+    if r == "" {
+      k = k + 1
+    } else {
+      push(records, r)
+      k = k + 1
+    }
+  }
+
+  if len(records) == 0 { return "ERR" }
+
+  // First record is the header
+  let hdr_opt = parse_record(records[0])
+  match hdr_opt {
+    None => { return "ERR" }
+    Some(hdr) => {
+      // distinct names
+      let seen: Map[Str, Bool] = {}
+      let i = 0
+      while i < len(hdr) {
+        if has(seen, hdr[i]) { return "ERR" }
+        seen[hdr[i]] = true
+        i = i + 1
+      }
+      if not has(seen, gname) { return "ERR" }
+      if not has(seen, vname) { return "ERR" }
+
+      let gi = index_of(hdr, gname)
+      let vi = index_of(hdr, vname)
+      let ncols = len(hdr)
+
+      let sums: Map[Str, Int] = {}
+      let order: List[Str] = []
+
+      let ri = 1
+      while ri < len(records) {
+        let rec_opt = parse_record(records[ri])
+        match rec_opt {
+          None => { return "ERR" }
+          Some(fields) => {
+            if len(fields) != ncols { return "ERR" }
+            let vstr = fields[vi]
+            if not is_int_str(vstr) { return "ERR" }
+            let v = str_to_int(vstr)
+            let g = fields[gi]
+            if has(sums, g) {
+              sums[g] = sums[g] + v
+            } else {
+              sums[g] = v
+              push(order, g)
+            }
+          }
+        }
+        ri = ri + 1
+      }
+
+      if len(order) == 0 { return "" }
+
+      let sorted = sort(order)
+      let out = ""
+      let oi = 0
+      while oi < len(sorted) {
+        let g = sorted[oi]
+        out = out + g + "\t" + str(sums[g]) + "\n"
+        oi = oi + 1
+      }
+      return out
+    }
+  }
+}
+
+fn main() io {
+  let input = read_all()
+  let out = process(input)
+  write(out)
+}
+
+// ---------- examples ----------
+
+example process("city amount\ncity,amount\nParis,3\n\"Rome, IT\",4\nParis,-1\n") == "Paris\t2\nRome, IT\t4\n"
+example process("g v\ng,v\n") == ""
+example process("g v\ng,v\na,1\na,2\nb,10\n") == "a\t3\nb\t10\n"
+example process("g v\ng,v\na,-5\n") == "a\t-5\n"
+example process("g v\ng,v\na,1,2\n") == "ERR"
+example process("g v\ng,v\n") == ""
+example process("g v\ng,v\n\n\n") == ""
+example process("g v\ng,v\n\"a,b\",1\n") == "a,b\t1\n"
+example process("g v\ng,v\n\"a\"\"b\",1\n") == "a\"b\t1\n"
+example process("g v\ng,v\na,1\n\"b,2\n") == "ERR"
+example process("g v\ng,v\na,1\nb\"c,2\n") == "ERR"
+example process("g v\ng,g\na,1\n") == "ERR"
+example process("g v\ng,v\nx,1\n") == "ERR"
+example process("g v\nh,v\na,1\n") == "ERR"
+example process("g v\ng,v\na,1\nb,2\n") == "a\t1\nb\t2\n"
+example process("g v\ng,v\nb,1\na,2\n") == "a\t2\nb\t1\n"
+example process("g v\ng,v\na,1\n") == "a\t1\n"
+example process("g v\ng,v\na,abc\n") == "ERR"
+example process("g v\ng,v\na,1\nb\n") == "ERR"
+example process("g v\ng,v\na,1\nb,2,3\n") == "ERR"
+example process("g v\ng,v\na,\n") == "ERR"
+example process("g v\ng,v\n,5\n") == "\t5\n"
+example process("g v\ng,v\na,1\n") == "a\t1\n"
+example process("g v\ng,v\n\"x\",1\n") == "x\t1\n"
+example process("g v\ng,v\n\"x\",1\n\"x\",2\n") == "x\t3\n"
+example process("g v\ng,v\na,007\n") == "a\t7\n"
+example process("g v\ng,v\na,-0\n") == "a\t0\n"
+example process("g v\ng,v\na,1\nb,2\nc,-3\n") == "a\t1\nb\t2\nc\t-3\n"
+example process("g v\ng,v\nA,1\na,2\n") == "A\t1\na\t2\n"
+example process("g v\ng,v\n\"\",1\n") == "\t1\n"
+
+// ---------- laws ----------
+
+law process_empty_data(h: Str) requires h == "g v\n" => process(h) == "ERR"
+
+law process_no_newline(s: Str) requires find(s, "\n") < 0 => process(s) == "ERR"
+
+law parse_field_roundtrip_unquoted(s: Str)
+  requires len(s) > 0
+  requires find(s, ",") < 0
+  requires find(s, "\n") < 0
+  requires find(s, "\"") < 0
+  => parse_field(s, 0) == Some((s, len(s)))
+
+law is_int_str_neg(s: Str) requires is_int_str(s) => is_int_str("-" + s) == true
+
+law str_to_int_roundtrip(s: Str)
+  requires is_int_str(s)
+  => is_int_str(str(str_to_int(s)))

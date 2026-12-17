@@ -1,0 +1,96 @@
+fn main() io {
+  let lines = read_lines()
+  let deps: Map[Str, List[Str]] = {}
+  let all_names: Map[Str, Bool] = {}
+  
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 { continue }
+    let colon = find(t, ":")
+    if colon == -1 { continue }
+    let name = trim(slice(t, 0, colon))
+    let rest = trim(slice(t, colon + 1, len(t)))
+    if !has(all_names, name) {
+      all_names[name] = true
+    }
+    if !has(deps, name) {
+      deps[name] = []
+    }
+    if len(rest) > 0 {
+      let ws = words(rest)
+      for w in ws {
+        push(deps[name], w)
+        if !has(all_names, w) {
+          all_names[w] = true
+        }
+      }
+    }
+  }
+  
+  // Build indegree and adjacency: edge dep -> name
+  let indeg: Map[Str, Int] = {}
+  let adj: Map[Str, List[Str]] = {}
+  let names: List[Str] = []
+  for n in keys(all_names) {
+    push(names, n)
+    indeg[n] = 0
+    adj[n] = []
+  }
+  // dedupe deps per name
+  for n in names {
+    let seen: Map[Str, Bool] = {}
+    let uniq: List[Str] = []
+    for d in deps[n] {
+      if !has(seen, d) {
+        seen[d] = true
+        push(uniq, d)
+      }
+    }
+    deps[n] = uniq
+    for d in uniq {
+      push(adj[d], n)
+      indeg[n] = indeg[n] + 1
+    }
+  }
+  
+  // Kahn with lexicographic smallest
+  let ready: List[Str] = []
+  for n in names {
+    if indeg[n] == 0 {
+      push(ready, n)
+    }
+  }
+  let sorted_ready = sort(ready)
+  let result: List[Str] = []
+  let idx = 0
+  while idx < len(sorted_ready) {
+    let cur = sorted_ready[idx]
+    idx = idx + 1
+    push(result, cur)
+    for nxt in adj[cur] {
+      indeg[nxt] = indeg[nxt] - 1
+      if indeg[nxt] == 0 {
+        // insert into sorted_ready maintaining sorted order from idx onward
+        // simple: rebuild
+        push(sorted_ready, nxt)
+      }
+    }
+    // re-sort remaining portion to maintain lexicographic order
+    // Rebuild sorted_ready suffix
+    let suffix = slice(sorted_ready, idx, len(sorted_ready))
+    let sorted_suffix = sort(suffix)
+    let new_ready = slice(sorted_ready, 0, idx)
+    for s in sorted_suffix {
+      push(new_ready, s)
+    }
+    sorted_ready = new_ready
+  }
+  
+  if len(result) != len(names) {
+    print("CYCLE")
+  } else {
+    for n in result {
+      print(n)
+    }
+  }
+}

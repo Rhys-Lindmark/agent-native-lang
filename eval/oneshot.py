@@ -40,12 +40,16 @@ LANG_NAME = {"py": "Python 3.12 (standard library only)",
                    "read stdin with `Deno.stdin`)",
              "rs": "Rust (edition 2024, single file compiled with `rustc`, standard library only, no crates)",
              "vow": "Vow (the language described in the reference below)",
+             "vowt": "Vow (the language described in the reference below). Also write the task's rules as "
+                     "`example` lines (one per rule or edge case, calling your own functions directly) and the "
+                     "properties you expect as `law`s. The checker runs every example and law before the visible "
+                     "examples, so a failing one shows up as a check failure",
              "pyt": "Python 3.12 (standard library only). Also define a function `selftest()` that checks the "
                     "task's rules with assert statements (one assert per rule or edge case, calling your own "
                     "functions directly). The checker calls selftest() before running the examples, so a failing "
                     "assert shows up as a check failure. Put the stdin-reading code under "
                     "`if __name__ == \"__main__\":` so importing the file does not read stdin"}
-FENCE = {"py": "python", "ts": "typescript", "rs": "rust", "vow": "vow", "pyt": "python"}
+FENCE = {"py": "python", "ts": "typescript", "rs": "rust", "vow": "vow", "pyt": "python", "vowt": "vow"}
 
 spent = 0.0
 lock = threading.Lock()

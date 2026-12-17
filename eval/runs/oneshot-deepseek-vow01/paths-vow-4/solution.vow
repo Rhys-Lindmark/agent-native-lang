@@ -1,0 +1,116 @@
+// Shortest paths with path counts in a weighted directed graph.
+
+type Edge = {to: Int, w: Int}
+
+fn main() io {
+  let data = read_all()
+  let toks = words(data)
+  var idx = 0
+  let n = parse_int(toks[idx])
+  idx = idx + 1
+  let m = parse_int(toks[idx])
+  idx = idx + 1
+  let nn: Int = unwrap_or(n, 0)
+  let mm: Int = unwrap_or(m, 0)
+
+  // adjacency list: adj[u] is a List[Edge]
+  var adj: List[List[Edge]] = []
+  var i = 0
+  while i <= nn {
+    push(adj, [])
+    i = i + 1
+  }
+
+  var e = 0
+  while e < mm {
+    let u = unwrap_or(parse_int(toks[idx]), 0)
+    idx = idx + 1
+    let v = unwrap_or(parse_int(toks[idx]), 0)
+    idx = idx + 1
+    let w = unwrap_or(parse_int(toks[idx]), 0)
+    idx = idx + 1
+    push(adj[u], {to: v, w: w})
+    e = e + 1
+  }
+
+  let q = unwrap_or(parse_int(toks[idx]), 0)
+  idx = idx + 1
+
+  var qi = 0
+  while qi < q {
+    let s = unwrap_or(parse_int(toks[idx]), 0)
+    idx = idx + 1
+    let t = unwrap_or(parse_int(toks[idx]), 0)
+    idx = idx + 1
+    let res = dijkstra(nn, adj, s, t)
+    if res.dist < 0 {
+      print("-1 0")
+    } else {
+      print(str(res.dist) + " " + str(res.cnt))
+    }
+    qi = qi + 1
+  }
+}
+
+type Res = {dist: Int, cnt: Int}
+
+// Returns shortest distance from s to t, and number of shortest paths mod 1e9+7.
+// Uses a simple O(N^2) Dijkstra (N <= 3000, Q <= 10 => fine).
+fn dijkstra(n: Int, adj: List[List[Edge]], s: Int, t: Int) -> Res {
+  let INF = -1
+  // dist[v]: shortest distance so far, or -1 if unknown
+  var dist: List[Int] = []
+  var cnt: List[Int] = []
+  var done: List[Bool] = []
+  var v = 0
+  while v <= n {
+    push(dist, INF)
+    push(cnt, 0)
+    push(done, false)
+    v = v + 1
+  }
+  dist[s] = 0
+  cnt[s] = 1
+
+  var iter = 0
+  while iter < n {
+    // find unfinished vertex with smallest non-negative dist
+    var best = -1
+    var bestD = 0
+    var u = 0
+    while u <= n {
+      if not done[u] and dist[u] >= 0 {
+        if best < 0 or dist[u] < bestD {
+          best = u
+          bestD = dist[u]
+        }
+      }
+      u = u + 1
+    }
+    if best < 0 {
+      break
+    }
+    done[best] = true
+    // relax edges out of best
+    let es = adj[best]
+    var k = 0
+    while k < len(es) {
+      let ed = es[k]
+      let nd = bestD + ed.w
+      let cur = dist[ed.to]
+      if cur < 0 or nd < cur {
+        dist[ed.to] = nd
+        cnt[ed.to] = cnt[best]
+      } else if nd == cur {
+        cnt[ed.to] = rem(cnt[ed.to] + cnt[best], 1000000007)
+      }
+      k = k + 1
+    }
+    iter = iter + 1
+  }
+
+  if dist[t] < 0 {
+    return {dist: -1, cnt: 0}
+  }
+  return {dist: dist[t], cnt: cnt[t]}
+}

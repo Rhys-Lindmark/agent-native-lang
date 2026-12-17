@@ -1,0 +1,303 @@
+// Simulate a bank ledger.
+
+fn parse_cmd(line: Str) -> List[Str] {
+  return words(line)
+}
+
+// Try to parse an integer token. Returns Opt[Int].
+fn parse_amt(tok: Str) -> Opt[Int] {
+  return parse_int(tok)
+}
+
+fn is_positive_amt(tok: Str) -> Bool {
+  match parse_amt(tok) {
+    None => false,
+    Some(n) => n > 0
+  }
+}
+
+fn get_bal(accounts: Map[Str, Int], name: Str) -> Opt[Int] {
+  return get(accounts, name)
+}
+
+fn has_acct(accounts: Map[Str, Int], name: Str) -> Bool {
+  return has(accounts, name)
+}
+
+// Determine result for a command, applying changes to `accounts` (var) only on success.
+// Returns the output line.
+fn run_cmd(var accounts: Map[Str, Int], line: Str) -> Str {
+  let parts = parse_cmd(line)
+  let cmd = parts[0]
+  if cmd == "OPEN" {
+    let name = parts[1]
+    if has_acct(accounts, name) {
+      return "ERR exists"
+    }
+    accounts[name] = 0
+    return "OK"
+  } else if cmd == "DEPOSIT" {
+    let name = parts[1]
+    let amt_tok = parts[2]
+    if not has_acct(accounts, name) {
+      return "ERR unknown"
+    }
+    if not is_positive_amt(amt_tok) {
+      return "ERR amount"
+    }
+    let amt = unwrap_or(parse_amt(amt_tok), 0)
+    accounts[name] = accounts[name] + amt
+    return "OK"
+  } else if cmd == "WITHDRAW" {
+    let name = parts[1]
+    let amt_tok = parts[2]
+    if not has_acct(accounts, name) {
+      return "ERR unknown"
+    }
+    if not is_positive_amt(amt_tok) {
+      return "ERR amount"
+    }
+    let amt = unwrap_or(parse_amt(amt_tok), 0)
+    if amt > accounts[name] {
+      return "ERR insufficient"
+    }
+    accounts[name] = accounts[name] - amt
+    return "OK"
+  } else if cmd == "TRANSFER" {
+    let from = parts[1]
+    let to = parts[2]
+    let amt_tok = parts[3]
+    if not has_acct(accounts, from) {
+      return "ERR unknown"
+    }
+    if not has_acct(accounts, to) {
+      return "ERR unknown"
+    }
+    if from == to {
+      return "ERR self"
+    }
+    if not is_positive_amt(amt_tok) {
+      return "ERR amount"
+    }
+    let amt = unwrap_or(parse_amt(amt_tok), 0)
+    if amt > accounts[from] {
+      return "ERR insufficient"
+    }
+    accounts[from] = accounts[from] - amt
+    accounts[to] = accounts[to] + amt
+    return "OK"
+  } else if cmd == "BALANCE" {
+    let name = parts[1]
+    if not has_acct(accounts, name) {
+      return "ERR unknown"
+    }
+    return str(accounts[name])
+  } else {
+    return "ERR unknown"
+  }
+}
+
+fn total_bal(accounts: Map[Str, Int]) -> Int {
+  return sum(values(accounts))
+}
+
+fn main() io {
+  let lines = read_lines()
+  var accounts: Map[Str, Int] = {}
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 {
+      continue
+    }
+    print(run_cmd(accounts, t))
+  }
+  print("TOTAL " + str(total_bal(accounts)))
+}
+
+// ---------------- Examples ----------------
+// The example from the task, exercised via run_cmd on a fresh map each time.
+
+example run_cmd({}, "OPEN a") == "OK"
+example run_cmd({"a": 0}, "OPEN a") == "ERR exists"
+example run_cmd({}, "DEPOSIT a 5") == "ERR unknown"
+example run_cmd({"a": 0}, "DEPOSIT a 5") == "OK"
+example run_cmd({"a": 0}, "DEPOSIT a 0") == "ERR amount"
+example run_cmd({"a": 0}, "DEPOSIT a -3") == "ERR amount"
+example run_cmd({"a": 0}, "WITHDRAW a 5") == "ERR insufficient"
+example run_cmd({"a": 10}, "WITHDRAW a 10") == "OK"
+example run_cmd({"a": 10}, "WITHDRAW a 0") == "ERR amount"
+example run_cmd({"a": 10}, "WITHDRAW a -1") == "ERR amount"
+example run_cmd({}, "TRANSFER a b 5") == "ERR unknown"
+example run_cmd({"a": 10}, "TRANSFER a b 5") == "ERR unknown"
+example run_cmd({"a": 10, "b": 0}, "TRANSFER a a 5") == "ERR self"
+example run_cmd({"a": 10, "b": 0}, "TRANSFER a b 0") == "ERR amount"
+example run_cmd({"a": 10, "b": 0}, "TRANSFER a b -1") == "ERR amount"
+example run_cmd({"a": 10, "b": 0}, "TRANSFER a b 11") == "ERR insufficient"
+example run_cmd({"a": 10, "b": 0}, "TRANSFER a b 10") == "OK"
+example run_cmd({"a": 10, "b": 0}, "BALANCE a") == "10"
+example run_cmd({}, "BALANCE a") == "ERR unknown"
+example run_cmd({"a": 3, "b": 7}, "BALANCE b") == "7"
+
+// A few direct state-effect examples using a helper pattern:
+// (We call run_cmd twice on the same map to observe mutation.)
+fn seq_two() -> Str {
+  var m: Map[Str, Int] = {}
+  let _ = run_cmd(m, "OPEN a")
+  let _ = run_cmd(m, "DEPOSIT a 100")
+  return run_cmd(m, "BALANCE a")
+}
+example seq_two() == "100"
+
+fn seq_transfer() -> Str {
+  var m: Map[Str, Int] = {}
+  let _ = run_cmd(m, "OPEN a")
+  let _ = run_cmd(m, "OPEN b")
+  let _ = run_cmd(m, "DEPOSIT a 100")
+  let _ = run_cmd(m, "TRANSFER a b 30")
+  return run_cmd(m, "BALANCE b")
+}
+example seq_transfer() == "30"
+
+fn seq_insufficient_unchanged() -> Str {
+  var m: Map[Str, Int] = {}
+  let _ = run_cmd(m, "OPEN a")
+  let _ = run_cmd(m, "DEPOSIT a 10")
+  let r = run_cmd(m, "WITHDRAW a 50")
+  let b = run_cmd(m, "BALANCE a")
+  return r + "|" + b
+}
+example seq_insufficient_unchanged() == "ERR insufficient|10"
+
+fn seq_failed_open_unchanged() -> Str {
+  var m: Map[Str, Int] = {}
+  let _ = run_cmd(m, "OPEN a")
+  let _ = run_cmd(m, "DEPOSIT a 5")
+  let r = run_cmd(m, "OPEN a")
+  let b = run_cmd(m, "BALANCE a")
+  return r + "|" + b
+}
+example seq_failed_open_unchanged() == "ERR exists|5"
+
+fn seq_total() -> Int {
+  var m: Map[Str, Int] = {}
+  let _ = run_cmd(m, "OPEN a")
+  let _ = run_cmd(m, "OPEN b")
+  let _ = run_cmd(m, "DEPOSIT a 100")
+  let _ = run_cmd(m, "TRANSFER a b 30")
+  let _ = run_cmd(m, "WITHDRAW b 50")
+  return total_bal(m)
+}
+example seq_total() == 50
+
+// ---------------- Laws ----------------
+
+law deposit_increases(name: Str, amt: Int)
+  requires len(name) > 0
+  requires amt > 0
+  => {
+    var m: Map[Str, Int] = {}
+    let _ = run_cmd(m, "OPEN " + name)
+    let before = m[name]
+    let r = run_cmd(m, "DEPOSIT " + name + " " + str(amt))
+    r == "OK" and m[name] == before + amt
+  }
+
+law withdraw_decreases(name: Str, amt: Int)
+  requires len(name) > 0
+  requires amt > 0
+  => {
+    var m: Map[Str, Int] = {}
+    let _ = run_cmd(m, "OPEN " + name)
+    let _ = run_cmd(m, "DEPOSIT " + name + " " + str(amt + 5))
+    let before = m[name]
+    let r = run_cmd(m, "WITHDRAW " + name + " " + str(amt))
+    r == "OK" and m[name] == before - amt
+  }
+
+law withdraw_insufficient_unchanged(name: Str, amt: Int)
+  requires len(name) > 0
+  requires amt > 0
+  => {
+    var m: Map[Str, Int] = {}
+    let _ = run_cmd(m, "OPEN " + name)
+    let _ = run_cmd(m, "DEPOSIT " + name + " " + str(amt - 1))
+    let before = m[name]
+    let r = run_cmd(m, "WITHDRAW " + name + " " + str(amt))
+    r == "ERR insufficient" and m[name] == before
+  }
+
+law transfer_preserves_total(a: Str, b: Str, amt: Int)
+  requires len(a) > 0
+  requires len(b) > 0
+  requires a != b
+  requires amt > 0
+  => {
+    var m: Map[Str, Int] = {}
+    let _ = run_cmd(m, "OPEN " + a)
+    let _ = run_cmd(m, "OPEN " + b)
+    let _ = run_cmd(m, "DEPOSIT " + a + " " + str(amt + 10))
+    let before = total_bal(m)
+    let r = run_cmd(m, "TRANSFER " + a + " " + b + " " + str(amt))
+    r == "OK" and total_bal(m) == before and m[a] == 10 and m[b] == amt
+  }
+
+law transfer_self_unchanged(a: Str, amt: Int)
+  requires len(a) > 0
+  requires amt > 0
+  => {
+    var m: Map[Str, Int] = {}
+    let _ = run_cmd(m, "OPEN " + a)
+    let _ = run_cmd(m, "DEPOSIT " + a + " " + str(amt))
+    let before = m[a]
+    let r = run_cmd(m, "TRANSFER " + a + " " + a + " " + str(amt))
+    r == "ERR self" and m[a] == before
+  }
+
+law transfer_insufficient_unchanged(a: Str, b: Str, amt: Int)
+  requires len(a) > 0
+  requires len(b) > 0
+  requires a != b
+  requires amt > 0
+  => {
+    var m: Map[Str, Int] = {}
+    let _ = run_cmd(m, "OPEN " + a)
+    let _ = run_cmd(m, "OPEN " + b)
+    let _ = run_cmd(m, "DEPOSIT " + a + " " + str(amt - 1))
+    let before = total_bal(m)
+    let r = run_cmd(m, "TRANSFER " + a + " " + b + " " + str(amt))
+    r == "ERR insufficient" and total_bal(m) == before and m[b] == 0
+  }
+
+law balances_nonneg(name: Str, amt: Int)
+  requires len(name) > 0
+  requires amt > 0
+  => {
+    var m: Map[Str, Int] = {}
+    let _ = run_cmd(m, "OPEN " + name)
+    let _ = run_cmd(m, "WITHDRAW " + name + " " + str(amt))
+    m[name] >= 0
+  }
+
+law open_twice_is_exists(name: Str)
+  requires len(name) > 0
+  => {
+    var m: Map[Str, Int] = {}
+    let _ = run_cmd(m, "OPEN " + name)
+    run_cmd(m, "OPEN " + name) == "ERR exists"
+  }
+
+law unknown_balance(name: Str)
+  requires len(name) > 0
+  => run_cmd({}, "BALANCE " + name) == "ERR unknown"
+
+law nonpositive_amount_rejected(name: Str, amt: Int)
+  requires len(name) > 0
+  requires amt <= 0
+  => {
+    var m: Map[Str, Int] = {}
+    let _ = run_cmd(m, "OPEN " + name)
+    run_cmd(m, "DEPOSIT " + name + " " + str(amt)) == "ERR amount"
+  }
+
+law total_is_sum(accounts: Map[Str, Int])
+  => total_bal(accounts) == fold(keys(accounts), 0, fn(acc, k) => acc + accounts[k])

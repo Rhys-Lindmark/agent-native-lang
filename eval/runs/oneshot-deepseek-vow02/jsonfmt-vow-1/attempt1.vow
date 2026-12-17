@@ -1,0 +1,497 @@
+// JSON canonicalizer in Vow
+
+type JVal = JNull | JBool(Bool) | JNum(Str) | JStr(Str) | JArr(List[JVal]) | JObj(Map[Str, JVal])
+
+type Parser = {s: Str, i: Int}
+
+fn is_ws(c: Str) -> Bool {
+  return c == " " or c == "\t" or c == "\r" or c == "\n"
+}
+
+fn peek(p: Parser) -> Str
+  requires p.i >= 0
+{
+  if p.i >= len(p.s) { return "" }
+  return chars(p.s)[p.i]
+}
+
+fn advance(var p: Parser) {
+  p.i = p.i + 1
+}
+
+fn skip_ws(var p: Parser) {
+  while p.i < len(p.s) and is_ws(chars(p.s)[p.i]) {
+    p.i = p.i + 1
+  }
+}
+
+fn is_digit(c: Str) -> Bool {
+  return c == "0" or c == "1" or c == "2" or c == "3" or c == "4"
+    or c == "5" or c == "6" or c == "7" or c == "8" or c == "9"
+}
+
+fn is_hex(c: Str) -> Bool {
+  return is_digit(c) or (c >= "a" and c <= "f") or (c >= "A" and c <= "F")
+}
+
+fn hex_val(c: Str) -> Int {
+  if is_digit(c) { return ord(c) - ord("0") }
+  if c >= "a" and c <= "f" { return ord(c) - ord("a") + 10 }
+  return ord(c) - ord("A") + 10
+}
+
+fn parse_hex4(p: Parser) -> Opt[Int] {
+  if p.i + 4 > len(p.s) { return None }
+  let cs = chars(p.s)
+  let v = 0
+  for k in range(0, 4) {
+    let c = cs[p.i + k]
+    if not is_hex(c) { return None }
+    v = v * 16 + hex_val(c)
+  }
+  p.i = p.i + 4
+  return Some(v)
+}
+
+// Encode a code point as UTF-8 bytes appended to a list of Ints (bytes).
+fn encode_utf8(cp: Int, var out: List[Int]) {
+  if cp < 0x80 {
+    push(out, cp)
+  } else if cp < 0x800 {
+    push(out, 0xC0 + fdiv(cp, 0x40))
+    push(out, 0x80 + fmod(cp, 0x40))
+  } else if cp < 0x10000 {
+    push(out, 0xE0 + fdiv(cp, 0x1000))
+    push(out, 0x80 + fmod(fdiv(cp, 0x40), 0x40))
+    push(out, 0x80 + fmod(cp, 0x40))
+  } else {
+    push(out, 0xF0 + fdiv(cp, 0x40000))
+    push(out, 0x80 + fmod(fdiv(cp, 0x1000), 0x40))
+    push(out, 0x80 + fmod(fdiv(cp, 0x40), 0x40))
+    push(out, 0x80 + fmod(cp, 0x40))
+  }
+}
+
+// Append a 4-digit lowercase hex escape for a code unit (0..0xFFFF)
+fn append_u_escape(u: Int, var out: List[Int]) {
+  let hexchars = "0123456789abcdef"
+  push(out, ord("\\"))
+  push(out, ord("u"))
+  push(out, ord(hexchars[fdiv(u, 0x1000)]))
+  push(out, ord(hexchars[fmod(fdiv(u, 0x100), 0x10)]))
+  push(out, ord(hexchars[fmod(fdiv(u, 0x10), 0x10)]))
+  push(out, ord(hexchars[fmod(u, 0x10)]))
+}
+
+// Serialize a decoded string into the output bytes (as Ints), with quotes.
+// The decoded string is stored as: we need to handle surrogate pairs properly.
+// Approach: keep decoded string as a Str but we cannot represent unpaired surrogates.
+// Instead, parse strings into a List[Int] of code units (UTF-16), then re-encode.
+fn parse_string(p: Parser) -> Opt[List[Int]] {
+  // p.i points at opening quote
+  if peek(p) != "\"" { return None }
+  advance(p)
+  let units: List[Int] = []
+  let cs = chars(p.s)
+  while true {
+    if p.i >= len(p.s) { return None }
+    let c = cs[p.i]
+    if c == "\"" {
+      advance(p)
+      return Some(units)
+    }
+    if c == "\\" {
+      advance(p)
+      if p.i >= len(p.s) { return None }
+      let e = cs[p.i]
+      advance(p)
+      if e == "\"" { push(units, ord("\"")) }
+      else if e == "\\" { push(units, ord("\\")) }
+      else if e == "/" { push(units, ord("/")) }
+      else if e == "b" { push(units, 8) }
+      else if e == "f" { push(units, 12) }
+      else if e == "n" { push(units, 10) }
+      else if e == "r" { push(units, 13) }
+      else if e == "t" { push(units, 9) }
+      else if e == "u" {
+        let hv = parse_hex4(p)
+        match hv {
+          None => { return None }
+          Some(v) => { push(units, v) }
+        }
+      } else {
+        return None
+      }
+    } else {
+      // raw character: must not be control (< 0x20)
+      let cp = ord(c)
+      if cp < 0x20 { return None }
+      // encode cp as UTF-16 code units
+      if cp < 0x10000 {
+        push(units, cp)
+      } else {
+        let x = cp - 0x10000
+        push(units, 0xD800 + fdiv(x, 0x400))
+        push(units, 0xDC00 + fmod(x, 0x400))
+      }
+      advance(p)
+    }
+  }
+  return None
+}
+
+// Convert UTF-16 code units list to UTF-8 bytes with JSON escaping.
+fn emit_string(units: List[Int], var out: List[Int]) {
+  push(out, ord("\""))
+  let n = len(units)
+  let i = 0
+  while i < n {
+    let u = units[i]
+    if u == ord("\"") {
+      push(out, ord("\\"))
+      push(out, ord("\""))
+      i = i + 1
+    } else if u == ord("\\") {
+      push(out, ord("\\"))
+      push(out, ord("\\"))
+      i = i + 1
+    } else if u == 10 {
+      push(out, ord("\\"))
+      push(out, ord("n"))
+      i = i + 1
+    } else if u == 9 {
+      push(out, ord("\\"))
+      push(out, ord("t"))
+      i = i + 1
+    } else if u == 13 {
+      push(out, ord("\\"))
+      push(out, ord("r"))
+      i = i + 1
+    } else if u < 0x20 {
+      append_u_escape(u, out)
+      i = i + 1
+    } else if u >= 0xD800 and u <= 0xDBFF {
+      // high surrogate: check next
+      if i + 1 < n and units[i + 1] >= 0xDC00 and units[i + 1] <= 0xDFFF {
+        let lo = units[i + 1]
+        let cp = 0x10000 + (u - 0xD800) * 0x400 + (lo - 0xDC00)
+        encode_utf8(cp, out)
+        i = i + 2
+      } else {
+        append_u_escape(u, out)
+        i = i + 1
+      }
+    } else if u >= 0xDC00 and u <= 0xDFFF {
+      append_u_escape(u, out)
+      i = i + 1
+    } else {
+      encode_utf8(u, out)
+      i = i + 1
+    }
+  }
+  push(out, ord("\""))
+}
+
+fn parse_value(p: Parser) -> Opt[JVal] {
+  skip_ws(p)
+  if p.i >= len(p.s) { return None }
+  let c = chars(p.s)[p.i]
+  if c == "{" { return parse_object(p) }
+  if c == "[" { return parse_array(p) }
+  if c == "\"" {
+    let s = parse_string(p)
+    match s {
+      None => { return None }
+      Some(u) => { return Some(JStr(units_to_str(u))) }
+    }
+  }
+  if c == "t" {
+    if p.i + 4 <= len(p.s) and slice(p.s, p.i, p.i + 4) == "true" {
+      p.i = p.i + 4
+      return Some(JBool(true))
+    }
+    return None
+  }
+  if c == "f" {
+    if p.i + 5 <= len(p.s) and slice(p.s, p.i, p.i + 5) == "false" {
+      p.i = p.i + 5
+      return Some(JBool(false))
+    }
+    return None
+  }
+  if c == "n" {
+    if p.i + 4 <= len(p.s) and slice(p.s, p.i, p.i + 4) == "null" {
+      p.i = p.i + 4
+      return Some(JNull)
+    }
+    return None
+  }
+  if c == "-" or is_digit(c) {
+    return parse_number(p)
+  }
+  return None
+}
+
+// Convert a decoded UTF-16 units list to a Str for storage.
+// We need to store strings faithfully including unpaired surrogates.
+// Trick: store the units list directly. But JStr holds Str. Use a workaround:
+// encode units back to a Str where each unit is a code point (may be surrogate).
+// Since Vow strings are Unicode text (code points), an unpaired surrogate
+// cannot be represented directly. We'll store the units list and re-emit.
+// Simplest: make JStr hold the units list. Change type.
+fn units_to_str(u: List[Int]) -> Str {
+  // best-effort; not used if we change JStr to hold units
+  return ""
+}
+
+fn parse_number(p: Parser) -> Opt[JVal] {
+  let start = p.i
+  let cs = chars(p.s)
+  if peek(p) == "-" { advance(p) }
+  // int part
+  if p.i >= len(p.s) { return None }
+  let c = cs[p.i]
+  if c == "0" {
+    advance(p)
+  } else if is_digit(c) {
+    // no leading zero
+    advance(p)
+    while p.i < len(p.s) and is_digit(cs[p.i]) { advance(p) }
+  } else {
+    return None
+  }
+  // frac
+  if p.i < len(p.s) and cs[p.i] == "." {
+    advance(p)
+    if p.i >= len(p.s) or not is_digit(cs[p.i]) { return None }
+    while p.i < len(p.s) and is_digit(cs[p.i]) { advance(p) }
+  }
+  // exp
+  if p.i < len(p.s) and (cs[p.i] == "e" or cs[p.i] == "E") {
+    advance(p)
+    if p.i < len(p.s) and (cs[p.i] == "+" or cs[p.i] == "-") { advance(p) }
+    if p.i >= len(p.s) or not is_digit(cs[p.i]) { return None }
+    while p.i < len(p.s) and is_digit(cs[p.i]) { advance(p) }
+  }
+  return Some(JNum(slice(p.s, start, p.i)))
+}
+
+fn parse_array(p: Parser) -> Opt[JVal] {
+  advance(p) // [
+  skip_ws(p)
+  let arr: List[JVal] = []
+  if peek(p) == "]" {
+    advance(p)
+    return Some(JArr(arr))
+  }
+  while true {
+    let v = parse_value(p)
+    match v {
+      None => { return None }
+      Some(val) => { push(arr, val) }
+    }
+    skip_ws(p)
+    if peek(p) == "," {
+      advance(p)
+      skip_ws(p)
+    } else if peek(p) == "]" {
+      advance(p)
+      return Some(JArr(arr))
+    } else {
+      return None
+    }
+  }
+  return None
+}
+
+fn parse_object(p: Parser) -> Opt[JVal] {
+  advance(p) // {
+  skip_ws(p)
+  let m: Map[Str, JVal] = {}
+  if peek(p) == "}" {
+    advance(p)
+    return Some(JObj(m))
+  }
+  while true {
+    if peek(p) != "\"" { return None }
+    let s = parse_string(p)
+    match s {
+      None => { return None }
+      Some(u) => {
+        skip_ws(p)
+        if peek(p) != ":" { return None }
+        advance(p)
+        let v = parse_value(p)
+        match v {
+          None => { return None }
+          Some(val) => {
+            m[units_key(u)] = val
+          }
+        }
+      }
+    }
+    skip_ws(p)
+    if peek(p) == "," {
+      advance(p)
+      skip_ws(p)
+    } else if peek(p) == "}" {
+      advance(p)
+      return Some(JObj(m))
+    } else {
+      return None
+    }
+  }
+  return None
+}
+
+// Key encoding: convert units list to a Str key that is reversible.
+// We'll encode each unit as a char via chr(unit) if valid, else escape.
+// To keep it simple, encode as base: use a Str where each unit is represented
+// by chr(min(unit, 0xD7FF)) ... too lossy. Use a hex encoding prefixed with a marker.
+fn units_key(u: List[Int]) -> Str {
+  // Encode as "U:" + hex of each unit separated by "."
+  let parts: List[Str] = []
+  for x in u {
+    push(parts, str(x))
+  }
+  return "U:" + join(parts, ".")
+}
+
+fn key_to_units(k: Str) -> List[Int] {
+  if not starts_with(k, "U:") { return [] }
+  let body = slice(k, 2, len(k))
+  if body == "" { return [] }
+  let parts = split(body, ".")
+  let out: List[Int] = []
+  for x in parts {
+    match parse_int(x) {
+      None => {}
+      Some(v) => { push(out, v) }
+    }
+  }
+  return out
+}
+
+// Sort keys by UTF-16 code units
+fn compare_units(a: List[Int], b: List[Int]) -> Int {
+  let n = min(len(a), len(b))
+  for i in range(0, n) {
+    if a[i] < b[i] { return -1 }
+    if a[i] > b[i] { return 1 }
+  }
+  if len(a) < len(b) { return -1 }
+  if len(a) > len(b) { return 1 }
+  return 0
+}
+
+fn emit_value(v: JVal, indent: Int, var out: List[Int]) {
+  match v {
+    JNull => { out = append_str(out, "null") }
+    JBool(b) => { out = append_str(out, if b { "true" } else { "false" }) }
+    JNum(s) => { out = append_str(out, s) }
+    JStr(u) => { emit_string(u, out) }
+    JArr(xs) => {
+      if len(xs) == 0 {
+        out = append_str(out, "[]")
+      } else {
+        out = append_str(out, "[\n")
+        for i in range(0, len(xs)) {
+          out = append_indent(out, indent + 1)
+          emit_value(xs[i], indent + 1, out)
+          if i < len(xs) - 1 { out = append_str(out, ",\n") }
+          else { out = append_str(out, "\n") }
+        }
+        out = append_indent(out, indent)
+        out = append_str(out, "]")
+      }
+    }
+    JObj(m) => {
+      if len(m) == 0 {
+        out = append_str(out, "{}")
+      } else {
+        let ks = keys(m)
+        // sort by units
+        let sorted = sort_by(ks, fn(k) => key_to_units(k))
+        out = append_str(out, "{\n")
+        for i in range(0, len(sorted)) {
+          let k = sorted[i]
+          out = append_indent(out, indent + 1)
+          emit_string(key_to_units(k), out)
+          out = append_str(out, ": ")
+          emit_value(m[k], indent + 1, out)
+          if i < len(sorted) - 1 { out = append_str(out, ",\n") }
+          else { out = append_str(out, "\n") }
+        }
+        out = append_indent(out, indent)
+        out = append_str(out, "}")
+      }
+    }
+  }
+}
+
+fn append_str(out: List[Int], s: Str) -> List[Int] {
+  for c in chars(s) {
+    push(out, ord(c))
+  }
+  return out
+}
+
+fn append_indent(out: List[Int], n: Int) -> List[Int] {
+  for _ in range(0, n * 2) {
+    push(out, ord(" "))
+  }
+  return out
+}
+
+// Convert a List[Int] of UTF-8 bytes to a Str for writing.
+fn bytes_to_str(bytes: List[Int]) -> Str {
+  let parts: List[Str] = []
+  let i = 0
+  let n = len(bytes)
+  while i < n {
+    let b = bytes[i]
+    if b < 0x80 {
+      push(parts, chr(b))
+      i = i + 1
+    } else if b < 0xE0 {
+      let b2 = bytes[i + 1]
+      let cp = (b - 0xC0) * 0x40 + (b2 - 0x80)
+      push(parts, chr(cp))
+      i = i + 2
+    } else if b < 0xF0 {
+      let b2 = bytes[i + 1]
+      let b3 = bytes[i + 2]
+      let cp = (b - 0xE0) * 0x1000 + (b2 - 0x80) * 0x40 + (b3 - 0x80)
+      push(parts, chr(cp))
+      i = i + 3
+    } else {
+      let b2 = bytes[i + 1]
+      let b3 = bytes[i + 2]
+      let b4 = bytes[i + 3]
+      let cp = (b - 0xF0) * 0x40000 + (b2 - 0x80) * 0x1000 + (b3 - 0x80) * 0x40 + (b4 - 0x80)
+      push(parts, chr(cp))
+      i = i + 4
+    }
+  }
+  return join(parts, "")
+}
+
+fn main() io {
+  let input = read_all()
+  let p: Parser = {s: input, i: 0}
+  let v = parse_value(p)
+  match v {
+    None => { print("ERR") }
+    Some(val) => {
+      skip_ws(p)
+      if p.i != len(input) {
+        print("ERR")
+      } else {
+        let out: List[Int] = []
+        emit_value(val, 0, out)
+        push(out, 10)
+        write(bytes_to_str(out))
+      }
+    }
+  }
+}

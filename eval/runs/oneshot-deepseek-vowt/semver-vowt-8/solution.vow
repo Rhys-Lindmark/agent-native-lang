@@ -1,0 +1,313 @@
+// Semantic Version sorting
+
+type SemVer = {
+  raw: Str,
+  major: Int,
+  minor: Int,
+  patch: Int,
+  pre: List[Str],
+  build: List[Str],
+  hasPre: Bool
+}
+
+// ---------- character predicates ----------
+
+fn is_alnum_dash(c: Str) -> Bool {
+  is_letter(c) or is_digit(c) or c == "-"
+}
+
+fn is_digits(s: Str) -> Bool {
+  len(s) > 0 and all(chars(s), fn(c) => is_digit(c))
+}
+
+// ---------- numeric field parsing ----------
+
+// returns Some(n) if s is a valid numeric field (no leading zeros, digits only)
+fn parse_num_field(s: Str) -> Opt[Int] {
+  if len(s) == 0 { return None }
+  if not all(chars(s), fn(c) => is_digit(c)) { return None }
+  if len(s) > 1 and chars(s)[0] == "0" { return None }
+  if len(s) > 30 { return None }
+  parse_int(s)
+}
+
+// returns Some(n) if s is a valid numeric prerelease identifier
+fn parse_pre_num(s: Str) -> Opt[Int] {
+  if len(s) == 0 { return None }
+  if not all(chars(s), fn(c) => is_digit(c)) { return None }
+  if len(s) > 1 and chars(s)[0] == "0" { return None }
+  parse_int(s)
+}
+
+// ---------- identifier validation ----------
+
+fn valid_pre_ident(id: Str) -> Bool {
+  if len(id) == 0 { return false }
+  if not all(chars(id), fn(c) => is_alnum_dash(c)) { return false }
+  if is_digits(id) {
+    if len(id) > 1 and chars(id)[0] == "0" { return false }
+  }
+  true
+}
+
+fn valid_build_ident(id: Str) -> Bool {
+  len(id) > 0 and all(chars(id), fn(c) => is_alnum_dash(c))
+}
+
+fn valid_pre_list(ids: List[Str]) -> Bool {
+  len(ids) > 0 and all(ids, fn(id) => valid_pre_ident(id))
+}
+
+fn valid_build_list(ids: List[Str]) -> Bool {
+  len(ids) > 0 and all(ids, fn(id) => valid_build_ident(id))
+}
+
+// ---------- parsing a whole line ----------
+
+fn parse_version(line: Str) -> Opt[SemVer] {
+  if len(line) == 0 { return None }
+  if any(chars(line), fn(c) => is_space(c)) { return None }
+
+  let plus_pos = find(line, "+")
+  let before_build = line
+  let build_ids: List[Str] = []
+  if plus_pos >= 0 {
+    before_build = slice(line, 0, plus_pos)
+    let bstr = slice(line, plus_pos + 1, len(line))
+    if len(bstr) == 0 { return None }
+    build_ids = split(bstr, ".")
+    if not valid_build_list(build_ids) { return None }
+  }
+
+  let dash_pos = find(before_build, "-")
+  let core = before_build
+  let pre_ids: List[Str] = []
+  if dash_pos >= 0 {
+    core = slice(before_build, 0, dash_pos)
+    let pstr = slice(before_build, dash_pos + 1, len(before_build))
+    if len(pstr) == 0 { return None }
+    pre_ids = split(pstr, ".")
+    if not valid_pre_list(pre_ids) { return None }
+  }
+
+  let parts = split(core, ".")
+  if len(parts) != 3 { return None }
+
+  let mj = parse_num_field(parts[0])
+  let mn = parse_num_field(parts[1])
+  let pt = parse_num_field(parts[2])
+
+  match mj {
+    Some(a) => {
+      match mn {
+        Some(b) => {
+          match pt {
+            Some(c) => {
+              return Some({
+                raw: line,
+                major: a,
+                minor: b,
+                patch: c,
+                pre: pre_ids,
+                build: build_ids,
+                hasPre: len(pre_ids) > 0
+              })
+            },
+            None => { return None }
+          }
+        },
+        None => { return None }
+      }
+    },
+    None => { return None }
+  }
+}
+
+// ---------- comparison ----------
+
+fn cmp_pre_ident(a: Str, b: Str) -> Int {
+  let an = parse_pre_num(a)
+  let bn = parse_pre_num(b)
+  match an {
+    Some(x) => {
+      match bn {
+        Some(y) => {
+          if x < y { return -1 }
+          if x > y { return 1 }
+          return 0
+        },
+        None => { return -1 }
+      }
+    },
+    None => {
+      match bn {
+        Some(_) => { return 1 },
+        None => {
+          let ca = chars(a)
+          let cb = chars(b)
+          let n = min(len(ca), len(cb))
+          for i in range(0, n) {
+            let x = ord(ca[i])
+            let y = ord(cb[i])
+            if x < y { return -1 }
+            if x > y { return 1 }
+          }
+          if len(ca) < len(cb) { return -1 }
+          if len(ca) > len(cb) { return 1 }
+          return 0
+        }
+      }
+    }
+  }
+}
+
+fn cmp_pre_list(a: List[Str], b: List[Str]) -> Int {
+  let n = min(len(a), len(b))
+  for i in range(0, n) {
+    let c = cmp_pre_ident(a[i], b[i])
+    if c != 0 { return c }
+  }
+  if len(a) < len(b) { return -1 }
+  if len(a) > len(b) { return 1 }
+  return 0
+}
+
+fn cmp_version(a: SemVer, b: SemVer) -> Int {
+  if a.major < b.major { return -1 }
+  if a.major > b.major { return 1 }
+  if a.minor < b.minor { return -1 }
+  if a.minor > b.minor { return 1 }
+  if a.patch < b.patch { return -1 }
+  if a.patch > b.patch { return 1 }
+
+  if a.hasPre and not b.hasPre { return -1 }
+  if not a.hasPre and b.hasPre { return 1 }
+  if not a.hasPre and not b.hasPre { return 0 }
+  return cmp_pre_list(a.pre, b.pre)
+}
+
+// ---------- sorting ----------
+
+fn stable_sort_versions(vs: List[SemVer]) -> List[SemVer] {
+  let out: List[SemVer] = []
+  for v in vs {
+    let pos = len(out)
+    let i = len(out) - 1
+    while i >= 0 {
+      if cmp_version(out[i], v) <= 0 {
+        pos = i + 1
+        break
+      }
+      pos = i
+      i = i - 1
+    }
+    let newout: List[SemVer] = []
+    for j in range(0, len(out)) {
+      if j == pos { push(newout, v) }
+      push(newout, out[j])
+    }
+    if pos == len(out) { push(newout, v) }
+    out = newout
+  }
+  out
+}
+
+fn process_lines(lines: List[Str]) -> (List[Str], Int) {
+  let valid: List[SemVer] = []
+  let invalid = 0
+  for line in lines {
+    if len(line) == 0 { continue }
+    match parse_version(line) {
+      Some(v) => { push(valid, v) }
+      None => { invalid = invalid + 1 }
+    }
+  }
+  let sorted = stable_sort_versions(valid)
+  let raws: List[Str] = []
+  for v in sorted { push(raws, v.raw) }
+  (raws, invalid)
+}
+
+// ---------- helpers for examples/laws ----------
+
+fn empty_ver() -> SemVer {
+  {raw: "", major: 0, minor: 0, patch: 0, pre: [], build: [], hasPre: false}
+}
+
+fn get_ver(s: Str) -> SemVer {
+  unwrap_or(parse_version(s), empty_ver())
+}
+
+// ---------- examples ----------
+
+example parse_version("1.0.0") == Some({raw: "1.0.0", major: 1, minor: 0, patch: 0, pre: [], build: [], hasPre: false})
+example parse_version("01.0.0") == None
+example parse_version("1.0.0-alpha") == Some({raw: "1.0.0-alpha", major: 1, minor: 0, patch: 0, pre: ["alpha"], build: [], hasPre: true})
+example parse_version("1.0.0-alpha.1") == Some({raw: "1.0.0-alpha.1", major: 1, minor: 0, patch: 0, pre: ["alpha", "1"], build: [], hasPre: true})
+example parse_version("1.0.0+001") == Some({raw: "1.0.0+001", major: 1, minor: 0, patch: 0, pre: [], build: ["001"], hasPre: false})
+example parse_version("1.0.0-01") == None
+example parse_version("1.0.0-0") == Some({raw: "1.0.0-0", major: 1, minor: 0, patch: 0, pre: ["0"], build: [], hasPre: true})
+example parse_version("1.0.0-") == None
+example parse_version("1.0.0+") == None
+example parse_version("1.0.0-a..b") == None
+example parse_version("1.0.0+b..c") == None
+example parse_version("1.0") == None
+example parse_version("1.0.0.0") == None
+example parse_version("1.0.0 ") == None
+example parse_version(" 1.0.0") == None
+example parse_version("1.0.0-alpha+build.5") == Some({raw: "1.0.0-alpha+build.5", major: 1, minor: 0, patch: 0, pre: ["alpha"], build: ["build", "5"], hasPre: true})
+example parse_version("1.0.0-alpha-1") == Some({raw: "1.0.0-alpha-1", major: 1, minor: 0, patch: 0, pre: ["alpha-1"], build: [], hasPre: true})
+example parse_version("1.0.0-alpha.01") == None
+example parse_version("1.0.0+001.01") == Some({raw: "1.0.0+001.01", major: 1, minor: 0, patch: 0, pre: [], build: ["001", "01"], hasPre: false})
+
+example cmp_version(get_ver("1.0.0-alpha"), get_ver("1.0.0")) == -1
+example cmp_pre_ident("1", "alpha") == -1
+example cmp_pre_ident("alpha", "1") == 1
+example cmp_pre_ident("2", "11") == -1
+example cmp_pre_ident("alpha", "beta") == -1
+example cmp_pre_ident("alpha", "alpha") == 0
+example cmp_pre_ident("a", "aa") == -1
+
+example cmp_version(get_ver("1.0.0-alpha"), get_ver("1.0.0-alpha.1")) == -1
+example cmp_version(get_ver("1.0.0-beta.2"), get_ver("1.0.0-beta.11")) == -1
+example cmp_version(get_ver("1.0.0+build.5"), get_ver("1.0.0")) == 0
+
+example process_lines(["1.0.0", "1.0.0-alpha", "1.0.0-alpha.1", "1.0.0-beta.11", "1.0.0-beta.2", "01.0.0", "2.0.0+build.5"]) == (["1.0.0-alpha", "1.0.0-alpha.1", "1.0.0-beta.2", "1.0.0-beta.11", "1.0.0", "2.0.0+build.5"], 1)
+
+// ---------- laws ----------
+
+law parse_rejects_spaces(s: Str) => not (contains(chars(s), " ") and is_some(parse_version(s)))
+law numeric_pre_lower_than_alpha => cmp_pre_ident("0", "alpha") == -1
+law numeric_pre_compare_numeric => cmp_pre_ident("9", "10") == -1
+law build_ignored(a: Str) => (
+  is_some(parse_version(a + "+x")) and is_some(parse_version(a + "+y"))
+  ==> cmp_version(get_ver(a + "+x"), get_ver(a + "+y")) == 0
+)
+law pre_lower_than_release(s: Str) => is_some(parse_version(s + "-a")) ==> cmp_version(get_ver(s + "-a"), get_ver(s)) == -1
+law sort_preserves_length(xs: List[Str]) => len(process_lines(xs).0) <= len(xs)
+law sort_is_sorted(xs: List[Str]) => {
+  let raws = process_lines(xs).0
+  let vs: List[SemVer] = []
+  for r in raws {
+    match parse_version(r) {
+      Some(v) => { push(vs, v) }
+      None => { }
+    }
+  }
+  let ok = true
+  for i in range(0, len(vs) - 1) {
+    if cmp_version(vs[i], vs[i + 1]) > 0 { ok = false }
+  }
+  ok
+}
+
+// ---------- main ----------
+
+fn main() io {
+  let lines = read_lines()
+  let (raws, invalid) = process_lines(lines)
+  for r in raws {
+    print(r)
+  }
+  print("invalid " + str(invalid))
+}

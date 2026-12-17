@@ -1,0 +1,182 @@
+// Topological sort with lexicographically smallest tie-breaking.
+// Input lines: "name: dep1 dep2 ..."
+
+type Task = {name: Str, deps: List[Str]}
+
+fn parse_line(line: Str) -> Opt[(Str, List[Str])]
+  ensures is_some(result) implies len(result.0.0) > 0
+{
+  let t = trim(line)
+  if len(t) == 0 { return None }
+  let idx = find(t, ":")
+  if idx < 0 { return None }
+  let name = trim(slice(t, 0, idx))
+  let rest = trim(slice(t, idx + 1, len(t)))
+  let deps = if len(rest) == 0 { [] } else { words(rest) }
+  return Some((name, deps))
+}
+
+fn collect(lines: List[Str]) -> Map[Str, List[Str]]
+{
+  let m: Map[Str, List[Str]] = {}
+  for line in lines {
+    match parse_line(line) {
+      Some(p) => {
+        let (name, deps) = p
+        if !has(m, name) { m[name] = [] }
+        let cur = m[name]
+        for d in deps {
+          if !contains(cur, d) { push(cur, d) }
+          if !has(m, d) { m[d] = [] }
+        }
+      }
+      None => {}
+    }
+  }
+  return m
+}
+
+fn toposort(g: Map[Str, List[Str]]) -> Opt[List[Str]]
+{
+  // Compute in-degrees: number of dependencies per task.
+  let indeg: Map[Str, Int] = {}
+  for k in keys(g) {
+    indeg[k] = len(g[k])
+  }
+  // Build reverse adjacency: dep -> list of tasks depending on it.
+  let rev: Map[Str, List[Str]] = {}
+  for k in keys(g) {
+    rev[k] = []
+  }
+  for k in keys(g) {
+    for d in g[k] {
+      push(rev[d], k)
+    }
+  }
+  // Ready set: tasks with indeg 0. We repeatedly pick the smallest.
+  let ready: List[Str] = []
+  for k in keys(g) {
+    if indeg[k] == 0 { push(ready, k) }
+  }
+  let out: List[Str] = []
+  while len(ready) > 0 {
+    // find index of smallest
+    let bi = 0
+    let i = 1
+    while i < len(ready) {
+      if ready[i] < ready[bi] { bi = i }
+      i = i + 1
+    }
+    let cur = ready[bi]
+    remove_at(ready, bi)
+    push(out, cur)
+    for nxt in rev[cur] {
+      indeg[nxt] = indeg[nxt] - 1
+      if indeg[nxt] == 0 { push(ready, nxt) }
+    }
+  }
+  if len(out) == len(keys(g)) {
+    return Some(out)
+  } else {
+    return None
+  }
+}
+
+fn solve(lines: List[Str]) -> List[Str]
+{
+  let g = collect(lines)
+  match toposort(g) {
+    Some(order) => return order
+    None => return ["CYCLE"]
+  }
+}
+
+fn main() io {
+  let lines = read_lines()
+  let result = solve(lines)
+  for r in result {
+    print(r)
+  }
+}
+
+// ---- Examples ----
+
+example solve([]) == []
+example solve(["compile:"]) == ["compile"]
+example solve(["build: compile test", "test: compile", "compile:"])
+  == ["compile", "test", "build"]
+example solve(["a: b", "b: a"]) == ["CYCLE"]
+example solve(["a: a"]) == ["CYCLE"]
+example solve(["b:", "a:"]) == ["a", "b"]
+example solve(["x: y z", "y:", "z:"]) == ["y", "z", "x"]
+example solve(["c: a", "b:", "a:"]) == ["a", "b", "c"]
+example solve(["a: b", "b: c", "c:"]) == ["c", "b", "a"]
+example solve(["z:", "", "y:"]) == ["y", "z"]
+example solve(["t: d d", "d:"]) == ["d", "t"]
+example solve(["m: a b", "a: c", "b: c", "c:"]) == ["c", "a", "b", "m"]
+
+// ---- Laws ----
+
+law parse_line_empty(s: Str) requires len(trim(s)) == 0 => parse_line(s) == None
+
+law toposort_length(g: Map[Str, List[Str]])
+  requires all(keys(g), fn(k) => all(g[k], fn(d) => has(g, d)))
+  => {
+    match toposort(g) {
+      Some(order) => len(order) == len(keys(g))
+      None => true
+    }
+  }
+
+law toposort_covers(g: Map[Str, List[Str]])
+  requires all(keys(g), fn(k) => all(g[k], fn(d) => has(g, d)))
+  => {
+    match toposort(g) {
+      Some(order) => all(keys(g), fn(k) => contains(order, k))
+      None => true
+    }
+  }
+
+law toposort_respects_deps(g: Map[Str, List[Str]])
+  requires all(keys(g), fn(k) => all(g[k], fn(d) => has(g, d)))
+  => {
+    match toposort(g) {
+      Some(order) => all(keys(g), fn(k) => all(g[k], fn(d) =>
+        index_of(order, d) < index_of(order, k)))
+      None => true
+    }
+  }
+
+law toposort_smallest_first(g: Map[Str, List[Str]])
+  requires all(keys(g), fn(k) => all(g[k], fn(d) => has(g, d)))
+  => {
+    match toposort(g) {
+      Some(order) => all(range(0, len(order)), fn(i) =>
+        all(range(i + 1, len(order)), fn(j) =>
+          // if order[j] could have come before order[i], it must be that
+          // order[j] was blocked by a dependency at the time — we only
+          // check the weaker property that no later task is smaller than
+          // an earlier one when they are independent.
+          not (order[j] < order[i] && !depends_on(g, order[i], order[j]))))
+      None => true
+    }
+  }
+
+fn depends_on(g: Map[Str, List[Str]], a: Str, b: Str) -> Bool
+{
+  // true if a transitively depends on b
+  let seen: Map[Str, Bool] = {}
+  let stack: List[Str] = [a]
+  while len(stack) > 0 {
+    let cur = pop(stack)
+    if has(seen, cur) { continue }
+    seen[cur] = true
+    if has(g, cur) {
+      for d in g[cur] {
+        if d == b { return true }
+        push(stack, d)
+      }
+    }
+  }
+  return false
+}

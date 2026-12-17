@@ -1,0 +1,2 @@
+{"ts": 1797467022.3103218, "static_ok": false, "static_s": 0.071, "passed": 0, "total": 2, "src_bytes": 2890, "diag": "error[E504] at solution.vow:3: merge breaks its contract\n  counterexample: xs = [{lo: 0, hi: -1}]\n  runtime error[E621] at line 4: ensures of merge failed: all(result, fn(i) => i.lo <= i.hi) with xs = [{lo: 0, hi: -1}], result = [{lo: 0, hi: -1}]\n  fix: make merge handle this input, or add a requires clause that excludes it\n1 error(s)\n"}
+{"ts": 1797467025.69859, "static_ok": true, "static_s": 0.067, "passed": 2, "total": 2, "src_bytes": 2932}

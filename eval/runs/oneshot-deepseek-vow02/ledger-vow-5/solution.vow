@@ -1,0 +1,89 @@
+type Account = {name: Str, bal: Int}
+
+fn main() io {
+  let lines = read_lines()
+  var accounts: List[Account] = []
+  var total = 0
+  for line in lines {
+    let t = words(line)
+    if len(t) == 0 { continue }
+    let cmd = t[0]
+    if cmd == "OPEN" {
+      let name = t[1]
+      if find_acct(accounts, name) >= 0 {
+        print("ERR exists")
+      } else {
+        push(accounts, {name: name, bal: 0})
+        print("OK")
+      }
+    } else if cmd == "DEPOSIT" {
+      let name = t[1]
+      let amt = parse_amt(t[2])
+      let i = find_acct(accounts, name)
+      if i < 0 {
+        print("ERR unknown")
+      } else if amt <= 0 {
+        print("ERR amount")
+      } else {
+        accounts[i].bal = accounts[i].bal + amt
+        total = total + amt
+        print("OK")
+      }
+    } else if cmd == "WITHDRAW" {
+      let name = t[1]
+      let amt = parse_amt(t[2])
+      let i = find_acct(accounts, name)
+      if i < 0 {
+        print("ERR unknown")
+      } else if amt <= 0 {
+        print("ERR amount")
+      } else if amt > accounts[i].bal {
+        print("ERR insufficient")
+      } else {
+        accounts[i].bal = accounts[i].bal - amt
+        total = total - amt
+        print("OK")
+      }
+    } else if cmd == "TRANSFER" {
+      let from = t[1]
+      let to = t[2]
+      let amt = parse_amt(t[3])
+      let i = find_acct(accounts, from)
+      let j = find_acct(accounts, to)
+      if i < 0 or j < 0 {
+        print("ERR unknown")
+      } else if from == to {
+        print("ERR self")
+      } else if amt <= 0 {
+        print("ERR amount")
+      } else if amt > accounts[i].bal {
+        print("ERR insufficient")
+      } else {
+        accounts[i].bal = accounts[i].bal - amt
+        accounts[j].bal = accounts[j].bal + amt
+        print("OK")
+      }
+    } else if cmd == "BALANCE" {
+      let name = t[1]
+      let i = find_acct(accounts, name)
+      if i < 0 {
+        print("ERR unknown")
+      } else {
+        print(accounts[i].bal)
+      }
+    }
+  }
+  print("TOTAL " + str(total))
+}
+
+fn find_acct(accounts: List[Account], name: Str) -> Int {
+  return index_of(map(accounts, fn(a) => a.name), name)
+}
+
+fn parse_amt(s: Str) -> Int {
+  let o = parse_int(s)
+  match o {
+    Some(n) => n,
+    None => 0 - 1
+  }
+}

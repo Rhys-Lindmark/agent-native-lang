@@ -1,0 +1,79 @@
+fn parse_ints(lines: List[Str]) -> List[Int]
+  requires all(lines, fn(line) => is_valid_int_line(line))
+{
+  let out: List[Int] = []
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 { continue }
+    match parse_int(t) {
+      Some(v) => push(out, v),
+      None => fail("bad integer: " + t)
+    }
+  }
+  return out
+}
+
+fn is_valid_int_line(line: Str) -> Bool {
+  let t = trim(line)
+  if len(t) == 0 { return true }
+  return is_some(parse_int(t))
+}
+
+example parse_ints([]) == []
+example parse_ints(["3", "-10", "4"]) == [3, -10, 4]
+example parse_ints(["", "3", "", "-10", "4", ""]) == [3, -10, 4]
+example parse_ints(["  7  "]) == [7]
+
+fn total(xs: List[Int]) -> Int {
+  return fold(xs, 0, fn(acc, x) => acc + x)
+}
+
+example total([]) == 0
+example total([3, -10, 4]) == -3
+example total([1000000000000000000, 1000000000000000000]) == 2000000000000000000
+example total([-1000000000000000000, -1000000000000000000]) == -2000000000000000000
+
+fn max_prefix(xs: List[Int]) -> Int {
+  var best = 0
+  var cur = 0
+  for x in xs {
+    cur = cur + x
+    if cur > best { best = cur }
+  }
+  return best
+}
+
+example max_prefix([]) == 0
+example max_prefix([3, -10, 4]) == 3
+example max_prefix([-1, -2, -3]) == 0
+example max_prefix([1, 2, 3]) == 6
+example max_prefix([5, -1, 5]) == 9
+example max_prefix([-5, 10, -20, 30]) == 10
+
+law total_empty(xs: List[Int]) requires len(xs) == 0 => total(xs) == 0
+law total_single(x: Int) => total([x]) == x
+law total_concat(xs: List[Int], ys: List[Int]) => total(xs + ys) == total(xs) + total(ys)
+law max_prefix_ge_zero(xs: List[Int]) => max_prefix(xs) >= 0
+law max_prefix_single(x: Int) => max_prefix([x]) == max(0, x)
+law total_append(xs: List[Int], x: Int) => total(xs + [x]) == total(xs) + x
+law max_prefix_append(xs: List[Int], x: Int) => max_prefix(xs + [x]) == max(max_prefix(xs), total(xs) + x)
+
+fn solve(lines: List[Str]) -> Str
+  requires all(lines, fn(line) => is_valid_int_line(line))
+{
+  let xs = parse_ints(lines)
+  let s = total(xs)
+  let m = max_prefix(xs)
+  return str(s) + "\n" + str(m)
+}
+
+example solve([]) == "0\n0"
+example solve(["3", "-10", "4"]) == "-3\n3"
+example solve(["-1", "-2", "-3"]) == "-6\n0"
+example solve(["", "", ""]) == "0\n0"
+
+fn main() io {
+  let lines = read_lines()
+  write(solve(lines))
+  write("\n")
+}

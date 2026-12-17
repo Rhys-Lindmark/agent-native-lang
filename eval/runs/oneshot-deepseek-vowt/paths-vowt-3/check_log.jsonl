@@ -1,0 +1,2 @@
+{"ts": 1797467157.096383, "static_ok": false, "static_s": 0.023, "passed": 0, "total": 1, "src_bytes": 6484, "diag": "error[E124] at solution.vow:5:1: expected fn, type, law or example at top level but found 'const'\n  fix: statements go inside fn main() io { ... }\n1 error; nothing was run\n"}
+{"ts": 1797467163.310276, "static_ok": false, "static_s": 0.031, "passed": 0, "total": 1, "src_bytes": 6413, "diag": "error[E230] at solution.vow:59:41: '%' is not defined on Int\n  fix: use rem(a, b) (sign of a) or fmod(a, b) (sign of b)\n1 error; nothing was run\n"}

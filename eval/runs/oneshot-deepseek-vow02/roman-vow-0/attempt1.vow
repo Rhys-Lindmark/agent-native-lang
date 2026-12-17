@@ -1,0 +1,157 @@
+type Pair = {val: Int, sym: Str}
+
+fn table() -> List[Pair] {
+  return [
+    {val: 1000, sym: "M"},
+    {val: 900, sym: "CM"},
+    {val: 500, sym: "D"},
+    {val: 400, sym: "CD"},
+    {val: 100, sym: "C"},
+    {val: 90, sym: "XC"},
+    {val: 50, sym: "L"},
+    {val: 40, sym: "XL"},
+    {val: 10, sym: "X"},
+    {val: 9, sym: "IX"},
+    {val: 5, sym: "V"},
+    {val: 4, sym: "IV"},
+    {val: 1, sym: "I"}
+  ]
+}
+
+fn toroman(n: Int) -> Str
+  requires n >= 1 and n <= 3999
+  ensures len(result) > 0
+{
+  var rem = n
+  var out = ""
+  let tbl = table()
+  for p in tbl {
+    while rem >= p.val {
+      out = out + p.sym
+      rem = rem - p.val
+    }
+  }
+  return out
+}
+
+fn char_val(c: Str) -> Int {
+  if c == "I" { return 1 }
+  if c == "V" { return 5 }
+  if c == "X" { return 10 }
+  if c == "L" { return 50 }
+  if c == "C" { return 100 }
+  if c == "D" { return 500 }
+  if c == "M" { return 1000 }
+  return 0
+}
+
+fn fromroman(s: Str) -> Opt[Int] {
+  if len(s) == 0 { return None }
+  var total = 0
+  var i = 0
+  let n = len(s)
+  while i < n {
+    let c = slice(s, i, i + 1)
+    let v = char_val(c)
+    if v == 0 { return None }
+    if i + 1 < n {
+      let c2 = slice(s, i + 1, i + 2)
+      let v2 = char_val(c2)
+      if v2 > v {
+        total = total + (v2 - v)
+        i = i + 2
+      } else {
+        total = total + v
+        i = i + 1
+      }
+    } else {
+      total = total + v
+      i = i + 1
+    }
+  }
+  if total < 1 or total > 3999 { return None }
+  if toroman(total) != s { return None }
+  return Some(total)
+}
+
+fn parse_uint(s: Str) -> Opt[Int] {
+  if len(s) == 0 { return None }
+  if s == "0" { return None }
+  if slice(s, 0, 1) == "0" { return None }
+  let chs = chars(s)
+  for c in chs {
+    if not is_digit(c) { return None }
+  }
+  let v = parse_int(s)
+  return v
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 { continue }
+    let parts = split(t, " ")
+    let cmd = parts[0]
+    if cmd == "toroman" and len(parts) == 2 {
+      let p = parse_uint(parts[1])
+      match p {
+        Some(n) => {
+          if n >= 1 and n <= 3999 {
+            print(toroman(n))
+          } else {
+            print("ERR")
+          }
+        }
+        None => print("ERR")
+      }
+    } else if cmd == "fromroman" and len(parts) == 2 {
+      let r = fromroman(parts[1])
+      match r {
+        Some(n) => print(str(n))
+        None => print("ERR")
+      }
+    } else if cmd == "add" and len(parts) == 3 {
+      let a = fromroman(parts[1])
+      let b = fromroman(parts[2])
+      match a {
+        Some(x) => {
+          match b {
+            Some(y) => {
+              let s = x + y
+              if s >= 1 and s <= 3999 {
+                print(toroman(s))
+              } else {
+                print("ERR")
+              }
+            }
+            None => print("ERR")
+          }
+        }
+        None => print("ERR")
+      }
+    } else {
+      print("ERR")
+    }
+  }
+}
+
+example toroman(1994) == "MCMXCIV"
+example toroman(4) == "IV"
+example toroman(9) == "IX"
+example toroman(40) == "XL"
+example toroman(90) == "XC"
+example toroman(400) == "CD"
+example toroman(900) == "CM"
+example toroman(1) == "I"
+example toroman(3999) == "MMMCMXCIX"
+example fromroman("XIV") == Some(14)
+example fromroman("IIII") == None
+example fromroman("IC") == None
+example fromroman("VX") == None
+example fromroman("MMMM") == None
+example fromroman("xiv") == None
+example fromroman("MCMXCIV") == Some(1994)
+
+law roundtrip(n: Int) requires n >= 1 and n <= 3999 => fromroman(toroman(n)) == Some(n)
+law fromroman_canonical(s: Str) requires is_some(fromroman(s)) => toroman(unwrap_or(fromroman(s), 0)) == s

@@ -1,0 +1,104 @@
+type Interval = {lo: Int, hi: Int}
+
+fn merge(xs: List[Interval]) -> List[Interval]
+  requires all(xs, fn(i) => i.lo <= i.hi)
+  ensures all(result, fn(i) => i.lo <= i.hi)
+{
+  let sorted = sort_by(xs, fn(i) => (i.lo, i.hi))
+  let out: List[Interval] = []
+  for iv in sorted {
+    if len(out) == 0 {
+      push(out, {lo: iv.lo, hi: iv.hi})
+    } else {
+      let last = out[len(out) - 1]
+      if iv.lo <= last.hi + 1 {
+        if iv.hi > last.hi {
+          out[len(out) - 1] = {lo: last.lo, hi: iv.hi}
+        }
+      } else {
+        push(out, {lo: iv.lo, hi: iv.hi})
+      }
+    }
+  }
+  return out
+}
+
+fn parse_interval(line: Str) -> Interval {
+  let parts = words(line)
+  let a = unwrap_or(parse_int(parts[0]), 0)
+  let b = unwrap_or(parse_int(parts[1]), 0)
+  return {lo: a, hi: b}
+}
+
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 {
+    return
+  }
+  let n = unwrap_or(parse_int(trim(lines[0])), 0)
+  let xs: List[Interval] = []
+  for i in range(0, n) {
+    push(xs, parse_interval(lines[i + 1]))
+  }
+  let merged = merge(xs)
+  for iv in merged {
+    print(str(iv.lo) + " " + str(iv.hi))
+  }
+}
+
+// --- Examples: one per rule / edge case ---
+
+example merge([]) == []
+example merge([{lo: 1, hi: 3}]) == [{lo: 1, hi: 3}]
+example merge([{lo: 1, hi: 3}, {lo: 2, hi: 6}, {lo: 8, hi: 10}]) == [{lo: 1, hi: 6}, {lo: 8, hi: 10}]
+example merge([{lo: 1, hi: 2}, {lo: 3, hi: 4}]) == [{lo: 1, hi: 4}]
+example merge([{lo: 1, hi: 2}, {lo: 4, hi: 5}]) == [{lo: 1, hi: 2}, {lo: 4, hi: 5}]
+example merge([{lo: 5, hi: 6}, {lo: 1, hi: 2}]) == [{lo: 1, hi: 2}, {lo: 5, hi: 6}]
+example merge([{lo: 1, hi: 10}, {lo: 2, hi: 3}]) == [{lo: 1, hi: 10}]
+example merge([{lo: 2, hi: 3}, {lo: 1, hi: 10}]) == [{lo: 1, hi: 10}]
+example merge([{lo: -5, hi: -3}, {lo: -2, hi: 0}]) == [{lo: -5, hi: 0}]
+example merge([{lo: -5, hi: -3}, {lo: -1, hi: 0}]) == [{lo: -5, hi: -3}, {lo: -1, hi: 0}]
+example merge([{lo: 0, hi: 0}, {lo: 1, hi: 1}]) == [{lo: 0, hi: 1}]
+example merge([{lo: 0, hi: 0}, {lo: 2, hi: 2}]) == [{lo: 0, hi: 0}, {lo: 2, hi: 2}]
+example merge([{lo: 1, hi: 5}, {lo: 6, hi: 9}, {lo: 10, hi: 12}]) == [{lo: 1, hi: 12}]
+example merge([{lo: 3, hi: 3}, {lo: 1, hi: 1}, {lo: 2, hi: 2}]) == [{lo: 1, hi: 3}]
+example merge([{lo: 1, hi: 4}, {lo: 2, hi: 2}, {lo: 3, hi: 3}]) == [{lo: 1, hi: 4}]
+example merge([{lo: 1, hi: 1}, {lo: 1, hi: 1}]) == [{lo: 1, hi: 1}]
+
+// --- Laws ---
+
+law merged_is_sorted(xs: List[Interval]) requires all(xs, fn(i) => i.lo <= i.hi)
+  => {
+    let m = merge(xs)
+    let ok = true
+    for i in range(0, len(m) - 1) {
+      if m[i].hi + 1 >= m[i + 1].lo {
+        ok = false
+      }
+    }
+    return ok
+  }
+
+law merged_nonempty_for_nonempty(xs: List[Interval]) requires len(xs) > 0 and all(xs, fn(i) => i.lo <= i.hi)
+  => len(merge(xs)) > 0
+
+law merged_length_bounded(xs: List[Interval]) requires all(xs, fn(i) => i.lo <= i.hi)
+  => len(merge(xs)) <= len(xs)
+
+law merged_idempotent(xs: List[Interval]) requires all(xs, fn(i) => i.lo <= i.hi)
+  => merge(merge(xs)) == merge(xs)
+
+law merged_covers_all(xs: List[Interval]) requires all(xs, fn(i) => i.lo <= i.hi)
+  => all(xs, fn(iv) => any(merge(xs), fn(m) => m.lo <= iv.lo and iv.hi <= m.hi))
+
+law merged_preserves_bounds(xs: List[Interval]) requires all(xs, fn(i) => i.lo <= i.hi)
+  => {
+    let m = merge(xs)
+    let ok = true
+    for i in range(0, len(m)) {
+      if m[i].lo > m[i].hi {
+        ok = false
+      }
+    }
+    return ok
+  }

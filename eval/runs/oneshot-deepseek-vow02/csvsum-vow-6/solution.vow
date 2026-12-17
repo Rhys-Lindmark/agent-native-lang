@@ -1,0 +1,247 @@
+// CSV parsing + grouped sum.
+
+type Row = {fields: List[Str]}
+
+fn parse_csv(text: Str) -> Opt[List[List[Str]]]
+{
+  let n = len(text)
+  return parse_records(text, n, 0)
+}
+
+fn parse_records(text: Str, n: Int, i0: Int) -> Opt[List[List[Str]]]
+{
+  let i = i0
+  let records: List[List[Str]] = []
+  while i < n {
+    let res = parse_record(text, n, i)
+    match res {
+      None => { return None }
+      Some(r) => {
+        push(records, r.fields)
+        i = r.next
+      }
+    }
+    if i < n {
+      if text[i] == "\n" {
+        i = i + 1
+      } else {
+        return None
+      }
+    }
+  }
+  return Some(records)
+}
+
+fn parse_record(text: Str, n: Int, i0: Int) -> Opt[{fields: List[Str], next: Int}]
+{
+  let fields: List[Str] = []
+  let i = i0
+  if i >= n or text[i] == "\n" {
+    return Some({fields: [""], next: i})
+  }
+  loop {
+    let r = parse_field(text, n, i)
+    match r {
+      None => { return None }
+      Some(f) => {
+        push(fields, f.value)
+        i = f.next
+        if i >= n {
+          return Some({fields: fields, next: i})
+        }
+        if text[i] == "," {
+          i = i + 1
+        } else if text[i] == "\n" {
+          return Some({fields: fields, next: i})
+        } else {
+          return None
+        }
+      }
+    }
+  }
+}
+
+fn parse_field(text: Str, n: Int, i0: Int) -> Opt[{value: Str, next: Int}]
+{
+  let i = i0
+  if i < n and text[i] == "\"" {
+    i = i + 1
+    let buf = ""
+    loop {
+      if i >= n {
+        return None
+      }
+      let c = text[i]
+      if c == "\"" {
+        if i + 1 < n and text[i + 1] == "\"" {
+          buf = buf + "\""
+          i = i + 2
+        } else {
+          i = i + 1
+          if i >= n {
+            return Some({value: buf, next: i})
+          }
+          if text[i] == "," or text[i] == "\n" {
+            return Some({value: buf, next: i})
+          }
+          return None
+        }
+      } else {
+        buf = buf + c
+        i = i + 1
+      }
+    }
+  } else {
+    let buf = ""
+    loop {
+      if i >= n {
+        return Some({value: buf, next: i})
+      }
+      let c = text[i]
+      if c == "," or c == "\n" {
+        return Some({value: buf, next: i})
+      }
+      if c == "\"" {
+        return None
+      }
+      buf = buf + c
+      i = i + 1
+    }
+  }
+}
+
+fn is_int_field(s: Str) -> Bool
+{
+  let n = len(s)
+  if n == 0 { return false }
+  let i = 0
+  if s[0] == "-" {
+    if n == 1 { return false }
+    i = 1
+  }
+  while i < n {
+    let c = s[i]
+    if not (c >= "0" and c <= "9") {
+      return false
+    }
+    i = i + 1
+  }
+  return true
+}
+
+fn find_col(header: List[Str], name: Str) -> Int
+{
+  let i = 0
+  while i < len(header) {
+    if header[i] == name { return i }
+    i = i + 1
+  }
+  return -1
+}
+
+fn main() io
+{
+  let all = read_all()
+  let nl = find(all, "\n")
+  let first: Str = if nl < 0 { all } else { slice(all, 0, nl) }
+  let rest_start: Int = if nl < 0 { len(all) } else { nl + 1 }
+
+  let sp = find(first, " ")
+  if sp < 0 {
+    print("ERR")
+    return
+  }
+  let g = slice(first, 0, sp)
+  let v = slice(first, sp + 1, len(first))
+  if g == "" or v == "" {
+    print("ERR")
+    return
+  }
+  if find(slice(first, sp + 1, len(first)), " ") >= 0 {
+    print("ERR")
+    return
+  }
+
+  let body = slice(all, rest_start, len(all))
+  let parsed = parse_csv(body)
+  match parsed {
+    None => { print("ERR") return }
+    Some(records) => {
+      let recs: List[List[Str]] = []
+      let k = 0
+      while k < len(records) {
+        let r = records[k]
+        let skip = len(r) == 1 and r[0] == ""
+        if not skip {
+          push(recs, r)
+        }
+        k = k + 1
+      }
+      if len(recs) == 0 {
+        print("ERR")
+        return
+      }
+      let header = recs[0]
+      let seen: Map[Str, Int] = {}
+      let h = 0
+      let ok = true
+      while h < len(header) {
+        let name = header[h]
+        if has(seen, name) {
+          ok = false
+        } else {
+          seen[name] = 1
+        }
+        h = h + 1
+      }
+      if not ok {
+        print("ERR")
+        return
+      }
+      let gi = find_col(header, g)
+      let vi = find_col(header, v)
+      if gi < 0 or vi < 0 {
+        print("ERR")
+        return
+      }
+      let ncols = len(header)
+      let sums: Map[Str, Int] = {}
+      let t = 1
+      let bad = false
+      while t < len(recs) {
+        let row = recs[t]
+        if len(row) != ncols {
+          bad = true
+        } else {
+          let vs = row[vi]
+          if not is_int_field(vs) {
+            bad = true
+          } else {
+            let num = parse_int(vs)
+            match num {
+              None => { bad = true }
+              Some(x) => {
+                let grp = row[gi]
+                let cur = get_or(sums, grp, 0)
+                sums[grp] = cur + x
+              }
+            }
+          }
+        }
+        t = t + 1
+      }
+      if bad {
+        print("ERR")
+        return
+      }
+      let gs = keys(sums)
+      let sorted = sort(gs)
+      let q = 0
+      while q < len(sorted) {
+        let grp = sorted[q]
+        print(grp + "\t" + str(sums[grp]))
+        q = q + 1
+      }
+    }
+  }
+}

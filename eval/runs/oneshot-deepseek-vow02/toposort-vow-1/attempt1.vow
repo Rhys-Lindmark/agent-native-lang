@@ -1,0 +1,78 @@
+fn parse_line(line: Str) -> Opt[(Str, List[Str])] {
+  let t = trim(line)
+  if len(t) == 0 { return None }
+  let idx = find(t, ":")
+  if idx < 0 { return None }
+  let name = trim(slice(t, 0, idx))
+  let rest = trim(slice(t, idx + 1, len(t)))
+  let deps = if len(rest) == 0 { [] } else { words(rest) }
+  return Some((name, deps))
+}
+
+fn add_task(tasks: Map[Str, List[Str]], name: Str) {
+  if !has(tasks, name) {
+    tasks[name] = []
+  }
+}
+
+fn main() io {
+  let lines = read_lines()
+  let tasks: Map[Str, List[Str]] = {}
+  for line in lines {
+    match parse_line(line) {
+      Some(p) => {
+        let (name, deps) = p
+        add_task(tasks, name)
+        for d in deps {
+          add_task(tasks, d)
+          if !contains(tasks[name], d) {
+            push(tasks[name], d)
+          }
+        }
+      }
+      None => {}
+    }
+  }
+
+  // Kahn's algorithm with lexicographic tie-break.
+  let indeg: Map[Str, Int] = {}
+  for name in keys(tasks) {
+    indeg[name] = 0
+  }
+  for name in keys(tasks) {
+    for d in tasks[name] {
+      indeg[d] = get_or(indeg, d, 0) + 1
+    }
+  }
+
+  let ready: List[Str] = []
+  for name in keys(tasks) {
+    if indeg[name] == 0 {
+      push(ready, name)
+    }
+  }
+  ready = sort(ready)
+
+  let order: List[Str] = []
+  while len(ready) > 0 {
+    let n = ready[0]
+    ready = slice(ready, 1, len(ready))
+    push(order, n)
+    let ds = sort(tasks[n])
+    for d in ds {
+      indeg[d] = indeg[d] - 1
+      if indeg[d] == 0 {
+        push(ready, d)
+        ready = sort(ready)
+      }
+    }
+  }
+
+  if len(order) != len(keys(tasks)) {
+    print("CYCLE")
+  } else {
+    for n in order {
+      print(n)
+    }
+  }
+}

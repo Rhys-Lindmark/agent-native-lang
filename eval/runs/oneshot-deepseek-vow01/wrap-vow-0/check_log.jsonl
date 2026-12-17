@@ -1,0 +1,2 @@
+{"ts": 1797466839.5670881, "static_ok": false, "static_s": 0.044, "passed": 0, "total": 1, "src_bytes": 2630, "diag": "error[E500] at solution.vow:116: example is false: valid_width(\"01\") == false\n  fix: fix the code, or the example if it is wrong\n1 error(s)\n"}
+{"ts": 1797466842.41044, "static_ok": true, "static_s": 0.065, "passed": 1, "total": 1, "src_bytes": 2679}

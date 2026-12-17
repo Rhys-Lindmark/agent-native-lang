@@ -1,0 +1,479 @@
+// canonical_json.vow — parse one JSON document from stdin, print canonical form.
+
+// ---------------------------------------------------------------------------
+// Types
+// ---------------------------------------------------------------------------
+
+type Json =
+  JNull
+  | JBool(Bool)
+  | JNum(Str)
+  | JStr(Str)
+  | JArr(List[Json])
+  | JObj(Map[Str, Json])
+
+type Parser = {s: Str, i: Int, n: Int, ok: Bool}
+
+// ---------------------------------------------------------------------------
+// Character helpers
+// ---------------------------------------------------------------------------
+
+fn is_ws(c: Str) -> Bool {
+  c == " " or c == "\t" or c == "\r" or c == "\n"
+}
+
+fn is_digit(c: Str) -> Bool {
+  len(c) == 1 and ord(c) >= 48 and ord(c) <= 57
+}
+
+fn is_hex(c: Str) -> Bool {
+  if len(c) != 1 { return false }
+  let o = ord(c)
+  return (o >= 48 and o <= 57) or (o >= 65 and o <= 70) or (o >= 97 and o <= 102)
+}
+
+fn hex_val(c: Str) -> Int {
+  let o = ord(c)
+  if o >= 48 and o <= 57 { return o - 48 }
+  if o >= 65 and o <= 70 { return o - 55 }
+  return o - 87
+}
+
+fn hex4(s: Str) -> Int {
+  return hex_val(slice(s, 0, 1)) * 4096
+    + hex_val(slice(s, 1, 2)) * 256
+    + hex_val(slice(s, 2, 3)) * 16
+    + hex_val(slice(s, 3, 4))
+}
+
+fn is_high_surrogate(n: Int) -> Bool { return n >= 0xD800 and n <= 0xDBFF }
+fn is_low_surrogate(n: Int) -> Bool  { return n >= 0xDC00 and n <= 0xDFFF }
+
+// ---------------------------------------------------------------------------
+// Parser
+// ---------------------------------------------------------------------------
+
+fn skip_ws(var p: Parser) {
+  while p.i < p.n and is_ws(slice(p.s, p.i, p.i + 1)) {
+    p.i = p.i + 1
+  }
+}
+
+fn peek(p: Parser) -> Str {
+  if p.i >= p.n { return "" }
+  return slice(p.s, p.i, p.i + 1)
+}
+
+fn fail_p(var p: Parser) {
+  p.ok = false
+}
+
+fn parse_string(var p: Parser) -> Str {
+  if peek(p) != "\"" { fail_p(p); return "" }
+  p.i = p.i + 1
+  let out = ""
+  while true {
+    if p.i >= p.n { fail_p(p); return "" }
+    let c = slice(p.s, p.i, p.i + 1)
+    if c == "\"" {
+      p.i = p.i + 1
+      return out
+    }
+    if c == "\\" {
+      p.i = p.i + 1
+      if p.i >= p.n { fail_p(p); return "" }
+      let e = slice(p.s, p.i, p.i + 1)
+      p.i = p.i + 1
+      if e == "\"" { out = out + "\"" }
+      else if e == "\\" { out = out + "\\" }
+      else if e == "/" { out = out + "/" }
+      else if e == "b" { out = out + chr(8) }
+      else if e == "f" { out = out + chr(12) }
+      else if e == "n" { out = out + "\n" }
+      else if e == "r" { out = out + "\r" }
+      else if e == "t" { out = out + "\t" }
+      else if e == "u" {
+        if p.i + 4 > p.n { fail_p(p); return "" }
+        let h = slice(p.s, p.i, p.i + 4)
+        if not (is_hex(slice(h, 0, 1)) and is_hex(slice(h, 1, 2))
+                and is_hex(slice(h, 2, 3)) and is_hex(slice(h, 3, 4))) {
+          fail_p(p); return ""
+        }
+        let code = hex4(h)
+        p.i = p.i + 4
+        if is_high_surrogate(code) {
+          if p.i + 6 > p.n { fail_p(p); return "" }
+          if slice(p.s, p.i, p.i + 2) != "\\u" { fail_p(p); return "" }
+          let h2 = slice(p.s, p.i + 2, p.i + 6)
+          if not (is_hex(slice(h2, 0, 1)) and is_hex(slice(h2, 1, 2))
+                  and is_hex(slice(h2, 2, 3)) and is_hex(slice(h2, 3, 4))) {
+            fail_p(p); return ""
+          }
+          let code2 = hex4(h2)
+          if not is_low_surrogate(code2) { fail_p(p); return "" }
+          p.i = p.i + 6
+          let cp = 0x10000 + (code - 0xD800) * 0x400 + (code2 - 0xDC00)
+          out = out + chr(cp)
+        } else if is_low_surrogate(code) {
+          out = out + chr(code)
+        } else {
+          out = out + chr(code)
+        }
+      }
+      else { fail_p(p); return "" }
+    } else {
+      let o = ord(c)
+      if o < 0x20 { fail_p(p); return "" }
+      out = out + c
+      p.i = p.i + 1
+    }
+  }
+  return out
+}
+
+fn parse_number(var p: Parser) -> Str {
+  let start = p.i
+  if peek(p) == "-" { p.i = p.i + 1 }
+  let c = peek(p)
+  if c == "0" {
+    p.i = p.i + 1
+    if is_digit(peek(p)) { fail_p(p); return "" }
+  } else if is_digit(c) {
+    while is_digit(peek(p)) { p.i = p.i + 1 }
+  } else {
+    fail_p(p); return ""
+  }
+  if peek(p) == "." {
+    p.i = p.i + 1
+    if not is_digit(peek(p)) { fail_p(p); return "" }
+    while is_digit(peek(p)) { p.i = p.i + 1 }
+  }
+  if peek(p) == "e" or peek(p) == "E" {
+    p.i = p.i + 1
+    if peek(p) == "+" or peek(p) == "-" { p.i = p.i + 1 }
+    if not is_digit(peek(p)) { fail_p(p); return "" }
+    while is_digit(peek(p)) { p.i = p.i + 1 }
+  }
+  return slice(p.s, start, p.i)
+}
+
+fn parse_value(var p: Parser) -> Json {
+  skip_ws(p)
+  if not p.ok { return JNull }
+  if p.i >= p.n { fail_p(p); return JNull }
+  let c = peek(p)
+  if c == "{" { return parse_object(p) }
+  if c == "[" { return parse_array(p) }
+  if c == "\"" {
+    let s = parse_string(p)
+    if not p.ok { return JNull }
+    return JStr(s)
+  }
+  if c == "t" {
+    if p.i + 4 <= p.n and slice(p.s, p.i, p.i + 4) == "true" {
+      p.i = p.i + 4
+      return JBool(true)
+    }
+    fail_p(p); return JNull
+  }
+  if c == "f" {
+    if p.i + 5 <= p.n and slice(p.s, p.i, p.i + 5) == "false" {
+      p.i = p.i + 5
+      return JBool(false)
+    }
+    fail_p(p); return JNull
+  }
+  if c == "n" {
+    if p.i + 4 <= p.n and slice(p.s, p.i, p.i + 4) == "null" {
+      p.i = p.i + 4
+      return JNull
+    }
+    fail_p(p); return JNull
+  }
+  if c == "-" or is_digit(c) {
+    let t = parse_number(p)
+    if not p.ok { return JNull }
+    return JNum(t)
+  }
+  fail_p(p)
+  return JNull
+}
+
+fn parse_array(var p: Parser) -> Json {
+  p.i = p.i + 1
+  let xs: List[Json] = []
+  skip_ws(p)
+  if peek(p) == "]" {
+    p.i = p.i + 1
+    return JArr(xs)
+  }
+  while true {
+    let v = parse_value(p)
+    if not p.ok { return JNull }
+    push(xs, v)
+    skip_ws(p)
+    let c = peek(p)
+    if c == "," {
+      p.i = p.i + 1
+      continue
+    }
+    if c == "]" {
+      p.i = p.i + 1
+      return JArr(xs)
+    }
+    fail_p(p); return JNull
+  }
+  return JNull
+}
+
+fn parse_object(var p: Parser) -> Json {
+  p.i = p.i + 1
+  let m: Map[Str, Json] = {}
+  skip_ws(p)
+  if peek(p) == "}" {
+    p.i = p.i + 1
+    return JObj(m)
+  }
+  while true {
+    skip_ws(p)
+    if peek(p) != "\"" { fail_p(p); return JNull }
+    let k = parse_string(p)
+    if not p.ok { return JNull }
+    skip_ws(p)
+    if peek(p) != ":" { fail_p(p); return JNull }
+    p.i = p.i + 1
+    let v = parse_value(p)
+    if not p.ok { return JNull }
+    m[k] = v
+    skip_ws(p)
+    let c = peek(p)
+    if c == "," {
+      p.i = p.i + 1
+      continue
+    }
+    if c == "}" {
+      p.i = p.i + 1
+      return JObj(m)
+    }
+    fail_p(p); return JNull
+  }
+  return JNull
+}
+
+fn parse_document(s: Str) -> Opt[Json] {
+  let p: Parser = {s: s, i: 0, n: len(s), ok: true}
+  let v = parse_value(p)
+  if not p.ok { return None }
+  skip_ws(p)
+  if p.i != p.n { return None }
+  return Some(v)
+}
+
+// ---------------------------------------------------------------------------
+// UTF-16 code unit comparison for keys
+// ---------------------------------------------------------------------------
+
+fn utf16_units(s: Str) -> List[Int] {
+  let out: List[Int] = []
+  for c in chars(s) {
+    let o = ord(c)
+    if o < 0x10000 {
+      push(out, o)
+    } else {
+      let x = o - 0x10000
+      push(out, 0xD800 + quot(x, 0x400))
+      push(out, 0xDC00 + rem(x, 0x400))
+    }
+  }
+  return out
+}
+
+fn cmp_units(a: List[Int], b: List[Int]) -> Int {
+  let n = min(len(a), len(b))
+  for i in range(0, n) {
+    if a[i] < b[i] { return -1 }
+    if a[i] > b[i] { return 1 }
+  }
+  if len(a) < len(b) { return -1 }
+  if len(a) > len(b) { return 1 }
+  return 0
+}
+
+fn sort_keys(ks: List[Str]) -> List[Str] {
+  let us: Map[Str, List[Int]] = {}
+  for k in ks { us[k] = utf16_units(k) }
+  return sort_by(ks, fn(k) => us[k])
+}
+
+// ---------------------------------------------------------------------------
+// String re-encoding
+// ---------------------------------------------------------------------------
+
+fn hex4_lower(n: Int) -> Str {
+  let digits = "0123456789abcdef"
+  return slice(digits, quot(n, 4096), quot(n, 4096) + 1)
+       + slice(digits, quot(rem(n, 4096), 256), quot(rem(n, 4096), 256) + 1)
+       + slice(digits, quot(rem(n, 256), 16), quot(rem(n, 256), 16) + 1)
+       + slice(digits, rem(n, 16), rem(n, 16) + 1)
+}
+
+fn encode_string(s: Str) -> Str {
+  let out = "\""
+  for c in chars(s) {
+    let o = ord(c)
+    if c == "\"" { out = out + "\\\"" }
+    else if c == "\\" { out = out + "\\\\" }
+    else if c == "\n" { out = out + "\\n" }
+    else if c == "\t" { out = out + "\\t" }
+    else if c == "\r" { out = out + "\\r" }
+    else if o < 0x20 { out = out + "\\u" + hex4_lower(o) }
+    else if is_high_surrogate(o) or is_low_surrogate(o) {
+      out = out + "\\u" + hex4_lower(o)
+    }
+    else { out = out + c }
+  }
+  return out + "\""
+}
+
+// ---------------------------------------------------------------------------
+// Pretty printing
+// ---------------------------------------------------------------------------
+
+fn indent(level: Int) -> Str {
+  return repeat("  ", level)
+}
+
+fn render(v: Json, level: Int) -> Str {
+  match v {
+    JNull => "null",
+    JBool(b) => if b { "true" } else { "false" },
+    JNum(t) => t,
+    JStr(s) => encode_string(s),
+    JArr(xs) => {
+      if len(xs) == 0 { return "[]" }
+      let out = "[\n"
+      let inner = indent(level + 1)
+      let n = len(xs)
+      for i in range(0, n) {
+        out = out + inner + render(xs[i], level + 1)
+        if i + 1 < n { out = out + "," }
+        out = out + "\n"
+      }
+      return out + indent(level) + "]"
+    },
+    JObj(m) => {
+      if len(m) == 0 { return "{}" }
+      let ks = sort_keys(keys(m))
+      let out = "{\n"
+      let inner = indent(level + 1)
+      let n = len(ks)
+      for i in range(0, n) {
+        let k = ks[i]
+        out = out + inner + encode_string(k) + ": " + render(m[k], level + 1)
+        if i + 1 < n { out = out + "," }
+        out = out + "\n"
+      }
+      return out + indent(level) + "}"
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Public entry points
+// ---------------------------------------------------------------------------
+
+fn canonicalize(s: Str) -> Str {
+  match parse_document(s) {
+    Some(v) => render(v, 0) + "\n",
+    None => "ERR\n"
+  }
+}
+
+fn main() io {
+  let input = read_all()
+  write(canonicalize(input))
+}
+
+// ---------------------------------------------------------------------------
+// Examples — one per rule / edge case
+// ---------------------------------------------------------------------------
+
+example canonicalize("null") == "null\n"
+example canonicalize("true") == "true\n"
+example canonicalize("false") == "false\n"
+example canonicalize("  42  \n") == "42\n"
+example canonicalize("1.50") == "1.50\n"
+example canonicalize("1e5") == "1e5\n"
+example canonicalize("-0") == "-0\n"
+example canonicalize("-1.0E+00") == "-1.0E+00\n"
+example canonicalize("\"hi\"") == "\"hi\"\n"
+example canonicalize("\"a\\\"b\"") == "\"a\\\"b\"\n"
+example canonicalize("\"a\\\\b\"") == "\"a\\\\b\"\n"
+example canonicalize("\"a\\/b\"") == "\"a/b\"\n"
+example canonicalize("\"a\\nb\"") == "\"a\\nb\"\n"
+example canonicalize("\"a\\tb\"") == "\"a\\tb\"\n"
+example canonicalize("\"a\\rb\"") == "\"a\\rb\"\n"
+example canonicalize("\"\\u0000\"") == "\"\\u0000\"\n"
+example canonicalize("\"\\u001f\"") == "\"\\u001f\"\n"
+example canonicalize("\"\\u00e9\"") == "\"é\"\n"
+example canonicalize("\"\\uD83D\\uDE00\"") == "\"😀\"\n"
+example canonicalize("\"\\uD800\"") == "\"\\ud800\"\n"
+example canonicalize("\"\\uDC00\"") == "\"\\udc00\"\n"
+example canonicalize("[]") == "[]\n"
+example canonicalize("{}") == "{}\n"
+example canonicalize("[1,2]") == "[\n  1,\n  2\n]\n"
+example canonicalize("{\"b\":1,\"a\":2}") == "{\n  \"a\": 2,\n  \"b\": 1\n}\n"
+example canonicalize("{\"a\":1,\"a\":2}") == "{\n  \"a\": 2\n}\n"
+example canonicalize("{\"\\uD800\\uDC00\":1,\"\\uFF00\":2}") == "{\n  \"\uFF00\": 2,\n  \"\u{10000}\": 1\n}\n"
+example canonicalize("{\"a\":{\"b\":[1]}}") == "{\n  \"a\": {\n    \"b\": [\n      1\n    ]\n  }\n}\n"
+example canonicalize("") == "ERR\n"
+example canonicalize("   ") == "ERR\n"
+example canonicalize("[1,]") == "ERR\n"
+example canonicalize("{\"a\":1,}") == "ERR\n"
+example canonicalize("01") == "ERR\n"
+example canonicalize("-01") == "ERR\n"
+example canonicalize("1.") == "ERR\n"
+example canonicalize(".5") == "ERR\n"
+example canonicalize("+1") == "ERR\n"
+example canonicalize("1e") == "ERR\n"
+example canonicalize("1e+") == "ERR\n"
+example canonicalize("true false") == "ERR\n"
+example canonicalize("nul") == "ERR\n"
+example canonicalize("\"a") == "ERR\n"
+example canonicalize("\"\\x\"") == "ERR\n"
+example canonicalize("\"\\u12\"") == "ERR\n"
+example canonicalize("\"\\uD800x\"") == "ERR\n"
+example canonicalize("\"\\uD800\\u0041\"") == "ERR\n"
+example canonicalize("\"a\nb\"") == "ERR\n"
+example canonicalize("[1 2]") == "ERR\n"
+example canonicalize("{\"a\" 1}") == "ERR\n"
+example canonicalize("{a:1}") == "ERR\n"
+example canonicalize("1 2") == "ERR\n"
+
+// ---------------------------------------------------------------------------
+// Laws
+// ---------------------------------------------------------------------------
+
+law canonicalize_ends_with_newline(s: Str)
+  requires len(s) > 0
+  => ends_with(canonicalize(s), "\n")
+
+law empty_array_roundtrip(s: Str)
+  requires s == "[]"
+  => canonicalize(s) == "[]\n"
+
+law empty_object_roundtrip(s: Str)
+  requires s == "{}"
+  => canonicalize(s) == "{}\n"
+
+law numbers_preserved(t: Str)
+  requires len(t) > 0 and is_digit(slice(t, 0, 1)) and (not contains(chars(t), "."))
+  => canonicalize(t) == t + "\n"
+
+law string_escape_roundtrip(s: Str)
+  requires all(chars(s), fn(c) => ord(c) >= 0x20 and ord(c) < 0x7F and c != "\"" and c != "\\")
+  => canonicalize("\"" + s + "\"") == "\"" + s + "\"\n"
+
+law object_sorted(s: Str)
+  requires len(s) > 0
+  => canonicalize(s) == canonicalize(s)

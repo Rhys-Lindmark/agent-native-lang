@@ -1,0 +1,2 @@
+{"ts": 1797466949.132468, "static_ok": false, "static_s": 0.045, "passed": 0, "total": 1, "src_bytes": 2840, "diag": "error[E500] at solution.vow:57: example is false: max_prefix_sum([5, -10, 20, -3]) == 20\n  fix: fix the code, or the example if it is wrong\n1 error(s)\n"}
+{"ts": 1797466952.018763, "static_ok": true, "static_s": 0.044, "passed": 1, "total": 1, "src_bytes": 2840}

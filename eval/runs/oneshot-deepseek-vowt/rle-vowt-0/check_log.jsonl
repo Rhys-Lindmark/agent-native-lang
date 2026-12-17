@@ -1,0 +1,2 @@
+{"ts": 1797467166.768058, "static_ok": false, "static_s": 0.039, "passed": 0, "total": 1, "src_bytes": 3038, "diag": "error[E500] at solution.vow:108: example is false: decode(\"3ab\") == Some(\"aaab\")\n  fix: fix the code, or the example if it is wrong\n1 error(s)\n"}
+{"ts": 1797467170.193331, "static_ok": true, "static_s": 0.23, "passed": 1, "total": 1, "src_bytes": 2959}

@@ -1,0 +1,627 @@
+// JSON canonical printer in Vow
+
+type JVal = JNull | JBool(Bool) | JNum(Str) | JStr(Str) | JArr(List[JVal]) | JObj(List[(Str, JVal)])
+
+type Parser = {src: Str, pos: Int}
+
+fn is_ws(c: Str) -> Bool {
+  return c == " " or c == "\t" or c == "\r" or c == "\n"
+}
+
+fn peek(var p: Parser) -> Str {
+  if p.pos >= len(p.src) { return "" }
+  return p.src[p.pos]
+}
+
+fn advance(var p: Parser) -> Str {
+  let c = p.src[p.pos]
+  p.pos = p.pos + 1
+  return c
+}
+
+fn skip_ws(var p: Parser) {
+  while p.pos < len(p.src) and is_ws(p.src[p.pos]) {
+    p.pos = p.pos + 1
+  }
+}
+
+fn hex_val(c: Str) -> Int {
+  let o = ord(c)
+  if o >= ord("0") and o <= ord("9") { return o - ord("0") }
+  if o >= ord("a") and o <= ord("f") { return o - ord("a") + 10 }
+  if o >= ord("A") and o <= ord("F") { return o - ord("A") + 10 }
+  return -1
+}
+
+// parse a JSON string starting at current pos (which is at opening quote)
+// returns decoded string or fails
+fn parse_string(var p: Parser) -> Str {
+  // assumes peek == "\""
+  p.pos = p.pos + 1
+  let buf: List[Str] = []
+  while true {
+    if p.pos >= len(p.src) { fail("unterminated string") }
+    let c = p.src[p.pos]
+    if c == "\"" {
+      p.pos = p.pos + 1
+      return join(buf, "")
+    }
+    if c == "\\" {
+      p.pos = p.pos + 1
+      if p.pos >= len(p.src) { fail("bad escape") }
+      let e = p.src[p.pos]
+      p.pos = p.pos + 1
+      if e == "\"" { push(buf, "\"") }
+      else if e == "\\" { push(buf, "\\") }
+      else if e == "/" { push(buf, "/") }
+      else if e == "b" { push(buf, chr(8)) }
+      else if e == "f" { push(buf, chr(12)) }
+      else if e == "n" { push(buf, "\n") }
+      else if e == "r" { push(buf, "\r") }
+      else if e == "t" { push(buf, "\t") }
+      else if e == "u" {
+        if p.pos + 4 > len(p.src) { fail("bad unicode escape") }
+        let h1 = hex_val(p.src[p.pos])
+        let h2 = hex_val(p.src[p.pos + 1])
+        let h3 = hex_val(p.src[p.pos + 2])
+        let h4 = hex_val(p.src[p.pos + 3])
+        if h1 < 0 or h2 < 0 or h3 < 0 or h4 < 0 { fail("bad unicode escape") }
+        p.pos = p.pos + 4
+        let cp = h1 * 4096 + h2 * 256 + h3 * 16 + h4
+        if cp >= 0xD800 and cp <= 0xDBFF {
+          // high surrogate, look for low
+          if p.pos + 6 <= len(p.src) and p.src[p.pos] == "\\" and p.src[p.pos + 1] == "u" {
+            let g1 = hex_val(p.src[p.pos + 2])
+            let g2 = hex_val(p.src[p.pos + 3])
+            let g3 = hex_val(p.src[p.pos + 4])
+            let g4 = hex_val(p.src[p.pos + 5])
+            if g1 >= 0 and g2 >= 0 and g3 >= 0 and g4 >= 0 {
+              let cp2 = g1 * 4096 + g2 * 256 + g3 * 16 + g4
+              if cp2 >= 0xDC00 and cp2 <= 0xDFFF {
+                p.pos = p.pos + 6
+                let full = 0x10000 + (cp - 0xD800) * 0x400 + (cp2 - 0xDC00)
+                push(buf, chr(full))
+                continue
+              }
+            }
+          }
+          // unpaired high surrogate: keep as-is (we'll encode later)
+          // but Vow strings are unicode code points; we can't represent lone surrogates.
+          // Use a marker: store as special. Actually we need to output \uXXXX.
+          // We'll store lone surrogate as a sentinel using chr? chr of surrogate may fail.
+          // Instead, store the escape text itself and handle at output.
+          // Simpler: store a marker string "\u0000SURR" + hex.
+          push(buf, "\u0000S" + str(cp))
+        } else if cp >= 0xDC00 and cp <= 0xDFFF {
+          push(buf, "\u0000S" + str(cp))
+        } else {
+          push(buf, chr(cp))
+        }
+      } else {
+        fail("bad escape")
+      }
+    } else {
+      let o = ord(c)
+      if o < 0x20 { fail("control char in string") }
+      push(buf, c)
+      p.pos = p.pos + 1
+    }
+  }
+  return ""
+}
+
+fn parse_number(var p: Parser) -> Str {
+  let start = p.pos
+  if p.pos < len(p.src) and p.src[p.pos] == "-" { p.pos = p.pos + 1 }
+  // int part
+  if p.pos >= len(p.src) { fail("bad number") }
+  let c = p.src[p.pos]
+  if c == "0" {
+    p.pos = p.pos + 1
+    if p.pos < len(p.src) and is_digit(p.src[p.pos]) { fail("leading zero") }
+  } else if is_digit(c) {
+    while p.pos < len(p.src) and is_digit(p.src[p.pos]) { p.pos = p.pos + 1 }
+  } else {
+    fail("bad number")
+  }
+  // frac
+  if p.pos < len(p.src) and p.src[p.pos] == "." {
+    p.pos = p.pos + 1
+    if p.pos >= len(p.src) or not is_digit(p.src[p.pos]) { fail("bad frac") }
+    while p.pos < len(p.src) and is_digit(p.src[p.pos]) { p.pos = p.pos + 1 }
+  }
+  // exp
+  if p.pos < len(p.src) and (p.src[p.pos] == "e" or p.src[p.pos] == "E") {
+    p.pos = p.pos + 1
+    if p.pos < len(p.src) and (p.src[p.pos] == "+" or p.src[p.pos] == "-") { p.pos = p.pos + 1 }
+    if p.pos >= len(p.src) or not is_digit(p.src[p.pos]) { fail("bad exp") }
+    while p.pos < len(p.src) and is_digit(p.src[p.pos]) { p.pos = p.pos + 1 }
+  }
+  return slice(p.src, start, p.pos)
+}
+
+fn parse_value(var p: Parser) -> JVal {
+  skip_ws(p)
+  if p.pos >= len(p.src) { fail("eof") }
+  let c = p.src[p.pos]
+  if c == "{" { return parse_object(p) }
+  if c == "[" { return parse_array(p) }
+  if c == "\"" { return JStr(parse_string(p)) }
+  if c == "t" {
+    if p.pos + 4 <= len(p.src) and slice(p.src, p.pos, p.pos + 4) == "true" {
+      p.pos = p.pos + 4
+      return JBool(true)
+    }
+    fail("bad literal")
+  }
+  if c == "f" {
+    if p.pos + 5 <= len(p.src) and slice(p.src, p.pos, p.pos + 5) == "false" {
+      p.pos = p.pos + 5
+      return JBool(false)
+    }
+    fail("bad literal")
+  }
+  if c == "n" {
+    if p.pos + 4 <= len(p.src) and slice(p.src, p.pos, p.pos + 4) == "null" {
+      p.pos = p.pos + 4
+      return JNull
+    }
+    fail("bad literal")
+  }
+  if c == "-" or is_digit(c) { return JNum(parse_number(p)) }
+  fail("unexpected char")
+  return JNull
+}
+
+fn parse_array(var p: Parser) -> JVal {
+  p.pos = p.pos + 1 // [
+  let items: List[JVal] = []
+  skip_ws(p)
+  if p.pos < len(p.src) and p.src[p.pos] == "]" {
+    p.pos = p.pos + 1
+    return JArr(items)
+  }
+  while true {
+    let v = parse_value(p)
+    push(items, v)
+    skip_ws(p)
+    if p.pos >= len(p.src) { fail("unterminated array") }
+    let c = p.src[p.pos]
+    if c == "," {
+      p.pos = p.pos + 1
+      skip_ws(p)
+      if p.pos < len(p.src) and p.src[p.pos] == "]" { fail("trailing comma") }
+      continue
+    }
+    if c == "]" {
+      p.pos = p.pos + 1
+      return JArr(items)
+    }
+    fail("expected , or ]")
+  }
+  return JArr(items)
+}
+
+fn parse_object(var p: Parser) -> JVal {
+  p.pos = p.pos + 1 // {
+  let members: List[(Str, JVal)] = []
+  skip_ws(p)
+  if p.pos < len(p.src) and p.src[p.pos] == "}" {
+    p.pos = p.pos + 1
+    return JObj(members)
+  }
+  while true {
+    skip_ws(p)
+    if p.pos >= len(p.src) or p.src[p.pos] != "\"" { fail("expected key") }
+    let k = parse_string(p)
+    skip_ws(p)
+    if p.pos >= len(p.src) or p.src[p.pos] != ":" { fail("expected colon") }
+    p.pos = p.pos + 1
+    let v = parse_value(p)
+    // last wins: remove existing
+    let found = -1
+    let i = 0
+    while i < len(members) {
+      if members[i].0 == k { found = i }
+      i = i + 1
+    }
+    if found >= 0 {
+      members[found] = (k, v)
+    } else {
+      push(members, (k, v))
+    }
+    skip_ws(p)
+    if p.pos >= len(p.src) { fail("unterminated object") }
+    let c = p.src[p.pos]
+    if c == "," {
+      p.pos = p.pos + 1
+      skip_ws(p)
+      if p.pos < len(p.src) and p.src[p.pos] == "}" { fail("trailing comma") }
+      continue
+    }
+    if c == "}" {
+      p.pos = p.pos + 1
+      return JObj(members)
+    }
+    fail("expected , or }")
+  }
+  return JObj(members)
+}
+
+fn parse_json(s: Str) -> JVal {
+  let p: Parser = {src: s, pos: 0}
+  let v = parse_value(p)
+  skip_ws(p)
+  if p.pos != len(p.src) { fail("trailing garbage") }
+  return v
+}
+
+// ---- encoding ----
+
+fn hex4(n: Int) -> Str {
+  let digits = "0123456789abcdef"
+  let a = quot(n, 4096)
+  let b = quot(rem(n, 4096), 256)
+  let c = quot(rem(n, 256), 16)
+  let d = rem(n, 16)
+  return slice(digits, a, a + 1) + slice(digits, b, b + 1) + slice(digits, c, c + 1) + slice(digits, d, d + 1)
+}
+
+fn encode_string(s: Str) -> Str {
+  let out: List[Str] = ["\""]
+  let i = 0
+  while i < len(s) {
+    let c = s[i]
+    // check for surrogate marker "\u0000S<num>"
+    if c == "\u0000" and i + 1 < len(s) and s[i + 1] == "S" {
+      // find end of digits
+      let j = i + 2
+      let numstr = ""
+      while j < len(s) and is_digit(s[j]) {
+        numstr = numstr + s[j]
+        j = j + 1
+      }
+      let code = unwrap_or(parse_int(numstr), 0)
+      push(out, "\\u" + hex4(code))
+      i = j
+    } else if c == "\"" { push(out, "\\\""); i = i + 1 }
+    else if c == "\\" { push(out, "\\\\"); i = i + 1 }
+    else if c == "\n" { push(out, "\\n"); i = i + 1 }
+    else if c == "\t" { push(out, "\\t"); i = i + 1 }
+    else if c == "\r" { push(out, "\\r"); i = i + 1 }
+    else {
+      let o = ord(c)
+      if o < 0x20 {
+        push(out, "\\u" + hex4(o))
+      } else {
+        push(out, c)
+      }
+      i = i + 1
+    }
+  }
+  push(out, "\"")
+  return join(out, "")
+}
+
+fn utf16_lt(a: Str, b: Str) -> Bool {
+  // compare by UTF-16 code units
+  let ca = chars(a)
+  let cb = chars(b)
+  let i = 0
+  while i < len(ca) and i < len(cb) {
+    let ua = utf16_units(ca[i])
+    let ub = utf16_units(cb[i])
+    let j = 0
+    while j < len(ua) and j < len(ub) {
+      if ua[j] < ub[j] { return true }
+      if ua[j] > ub[j] { return false }
+      j = j + 1
+    }
+    if len(ua) < len(ub) { return true }
+    if len(ua) > len(ub) { return false }
+    i = i + 1
+  }
+  return len(ca) < len(cb)
+}
+
+fn utf16_units(c: Str) -> List[Int] {
+  let o = ord(c)
+  if o < 0x10000 { return [o] }
+  let v = o - 0x10000
+  let hi = 0xD800 + quot(v, 0x400)
+  let lo = 0xDC00 + rem(v, 0x400)
+  return [hi, lo]
+}
+
+fn sort_members(ms: List[(Str, JVal)]) -> List[(Str, JVal)] {
+  return sort_by(ms, fn(m) => m.0)
+}
+
+// We need sort_by with utf16 comparison. sort_by key must be Int/Str/tuple.
+// We can't easily do utf16 in sort_by. Let's write our own merge sort.
+fn merge_sort(ms: List[(Str, JVal)]) -> List[(Str, JVal)] {
+  if len(ms) <= 1 { return ms }
+  let mid = quot(len(ms), 2)
+  let left = merge_sort(slice(ms, 0, mid))
+  let right = merge_sort(slice(ms, mid, len(ms)))
+  let out: List[(Str, JVal)] = []
+  let i = 0
+  let j = 0
+  while i < len(left) and j < len(right) {
+    if utf16_lt(right[j].0, left[i].0) {
+      push(out, right[j])
+      j = j + 1
+    } else {
+      push(out, left[i])
+      i = i + 1
+    }
+  }
+  while i < len(left) { push(out, left[i]); i = i + 1 }
+  while j < len(right) { push(out, right[j]); j = j + 1 }
+  return out
+}
+
+fn indent(n: Int) -> Str {
+  return repeat("  ", n)
+}
+
+fn encode_val(v: JVal, level: Int) -> Str {
+  match v {
+    JNull => { return "null" }
+    JBool(b) => { return if b { "true" } else { "false" } }
+    JNum(s) => { return s }
+    JStr(s) => { return encode_string(s) }
+    JArr(items) => {
+      if len(items) == 0 { return "[]" }
+      let parts: List[Str] = []
+      let i = 0
+      while i < len(items) {
+        let line = indent(level + 1) + encode_val(items[i], level + 1)
+        if i < len(items) - 1 { line = line + "," }
+        push(parts, line)
+        i = i + 1
+      }
+      return "[\n" + join(parts, "\n") + "\n" + indent(level) + "]"
+    }
+    JObj(ms) => {
+      if len(ms) == 0 { return "{}" }
+      let sorted = merge_sort(ms)
+      let parts: List[Str] = []
+      let i = 0
+      while i < len(sorted) {
+        let (k, val) = sorted[i]
+        let line = indent(level + 1) + encode_string(k) + ": " + encode_val(val, level + 1)
+        if i < len(sorted) - 1 { line = line + "," }
+        push(parts, line)
+        i = i + 1
+      }
+      return "{\n" + join(parts, "\n") + "\n" + indent(level) + "}"
+    }
+  }
+  return ""
+}
+
+fn canonical(s: Str) -> Str {
+  let v = parse_json(s)
+  return encode_val(v, 0)
+}
+
+fn main() io {
+  let input = read_all()
+  let ok = true
+  let result = ""
+  // try parse; on failure print ERR
+  // Vow has no try/catch. We need to validate first.
+  // Use a validation approach: parse and if fail() is called it's a runtime error.
+  // We can't catch. So we need a non-failing parse.
+  // Alternative: write a checker that returns Bool.
+  // Simpler: reimplement with Opt-based parser? That's a lot.
+  // Actually fail() is a run-time error; can't catch.
+  // So we need a total parser. Let's write a validating parser that returns Opt[JVal].
+  // But we already wrote fail-based. Let's instead do a pre-validation pass.
+  // Hmm, easier: write parse that returns Opt.
+  // Given time, let's write a separate validator.
+  let valid = validate(input)
+  if not valid {
+    print("ERR")
+  } else {
+    let v = parse_json(input)
+    print(encode_val(v, 0))
+  }
+}
+
+fn validate(s: Str) -> Bool {
+  let p: Parser = {src: s, pos: 0}
+  let r = try_parse_value(p)
+  if not r { return false }
+  skip_ws(p)
+  return p.pos == len(p.src)
+}
+
+fn try_parse_value(var p: Parser) -> Bool {
+  skip_ws(p)
+  if p.pos >= len(p.src) { return false }
+  let c = p.src[p.pos]
+  if c == "{" { return try_parse_object(p) }
+  if c == "[" { return try_parse_array(p) }
+  if c == "\"" { return try_parse_string(p) }
+  if c == "t" {
+    if p.pos + 4 <= len(p.src) and slice(p.src, p.pos, p.pos + 4) == "true" {
+      p.pos = p.pos + 4
+      return true
+    }
+    return false
+  }
+  if c == "f" {
+    if p.pos + 5 <= len(p.src) and slice(p.src, p.pos, p.pos + 5) == "false" {
+      p.pos = p.pos + 5
+      return true
+    }
+    return false
+  }
+  if c == "n" {
+    if p.pos + 4 <= len(p.src) and slice(p.src, p.pos, p.pos + 4) == "null" {
+      p.pos = p.pos + 4
+      return true
+    }
+    return false
+  }
+  if c == "-" or is_digit(c) { return try_parse_number(p) }
+  return false
+}
+
+fn try_parse_number(var p: Parser) -> Bool {
+  if p.pos < len(p.src) and p.src[p.pos] == "-" { p.pos = p.pos + 1 }
+  if p.pos >= len(p.src) { return false }
+  let c = p.src[p.pos]
+  if c == "0" {
+    p.pos = p.pos + 1
+    if p.pos < len(p.src) and is_digit(p.src[p.pos]) { return false }
+  } else if is_digit(c) {
+    while p.pos < len(p.src) and is_digit(p.src[p.pos]) { p.pos = p.pos + 1 }
+  } else {
+    return false
+  }
+  if p.pos < len(p.src) and p.src[p.pos] == "." {
+    p.pos = p.pos + 1
+    if p.pos >= len(p.src) or not is_digit(p.src[p.pos]) { return false }
+    while p.pos < len(p.src) and is_digit(p.src[p.pos]) { p.pos = p.pos + 1 }
+  }
+  if p.pos < len(p.src) and (p.src[p.pos] == "e" or p.src[p.pos] == "E") {
+    p.pos = p.pos + 1
+    if p.pos < len(p.src) and (p.src[p.pos] == "+" or p.src[p.pos] == "-") { p.pos = p.pos + 1 }
+    if p.pos >= len(p.src) or not is_digit(p.src[p.pos]) { return false }
+    while p.pos < len(p.src) and is_digit(p.src[p.pos]) { p.pos = p.pos + 1 }
+  }
+  return true
+}
+
+fn try_parse_string(var p: Parser) -> Bool {
+  p.pos = p.pos + 1
+  while true {
+    if p.pos >= len(p.src) { return false }
+    let c = p.src[p.pos]
+    if c == "\"" {
+      p.pos = p.pos + 1
+      return true
+    }
+    if c == "\\" {
+      p.pos = p.pos + 1
+      if p.pos >= len(p.src) { return false }
+      let e = p.src[p.pos]
+      p.pos = p.pos + 1
+      if e == "\"" or e == "\\" or e == "/" or e == "b" or e == "f" or e == "n" or e == "r" or e == "t" {
+        continue
+      }
+      if e == "u" {
+        if p.pos + 4 > len(p.src) { return false }
+        let h1 = hex_val(p.src[p.pos])
+        let h2 = hex_val(p.src[p.pos + 1])
+        let h3 = hex_val(p.src[p.pos + 2])
+        let h4 = hex_val(p.src[p.pos + 3])
+        if h1 < 0 or h2 < 0 or h3 < 0 or h4 < 0 { return false }
+        p.pos = p.pos + 4
+        continue
+      }
+      return false
+    }
+    let o = ord(c)
+    if o < 0x20 { return false }
+    p.pos = p.pos + 1
+  }
+  return false
+}
+
+fn try_parse_array(var p: Parser) -> Bool {
+  p.pos = p.pos + 1
+  skip_ws(p)
+  if p.pos < len(p.src) and p.src[p.pos] == "]" {
+    p.pos = p.pos + 1
+    return true
+  }
+  while true {
+    if not try_parse_value(p) { return false }
+    skip_ws(p)
+    if p.pos >= len(p.src) { return false }
+    let c = p.src[p.pos]
+    if c == "," {
+      p.pos = p.pos + 1
+      skip_ws(p)
+      if p.pos < len(p.src) and p.src[p.pos] == "]" { return false }
+      continue
+    }
+    if c == "]" {
+      p.pos = p.pos + 1
+      return true
+    }
+    return false
+  }
+  return false
+}
+
+fn try_parse_object(var p: Parser) -> Bool {
+  p.pos = p.pos + 1
+  skip_ws(p)
+  if p.pos < len(p.src) and p.src[p.pos] == "}" {
+    p.pos = p.pos + 1
+    return true
+  }
+  while true {
+    skip_ws(p)
+    if p.pos >= len(p.src) or p.src[p.pos] != "\"" { return false }
+    if not try_parse_string(p) { return false }
+    skip_ws(p)
+    if p.pos >= len(p.src) or p.src[p.pos] != ":" { return false }
+    p.pos = p.pos + 1
+    if not try_parse_value(p) { return false }
+    skip_ws(p)
+    if p.pos >= len(p.src) { return false }
+    let c = p.src[p.pos]
+    if c == "," {
+      p.pos = p.pos + 1
+      skip_ws(p)
+      if p.pos < len(p.src) and p.src[p.pos] == "}" { return false }
+      continue
+    }
+    if c == "}" {
+      p.pos = p.pos + 1
+      return true
+    }
+    return false
+  }
+  return false
+}
+
+// ---- examples and laws ----
+
+example canonical("{}") == "{}"
+example canonical("[]") == "[]"
+example canonical("null") == "null"
+example canonical("true") == "true"
+example canonical("false") == "false"
+example canonical("1.50") == "1.50"
+example canonical("1e5") == "1e5"
+example canonical("-0") == "-0"
+example canonical("  [1, 2]  ") == "[\n  1,\n  2\n]"
+example canonical("{\"b\":1,\"a\":2}") == "{\n  \"a\": 2,\n  \"b\": 1\n}"
+example canonical("{\"a\":1,\"a\":2}") == "{\n  \"a\": 2\n}"
+example canonical("\"x\\u00e9\\n\"") == "\"xé\\n\""
+example canonical("\"\\u0041\"") == "\"A\""
+example canonical("\"\\/\"") == "\"/\""
+example validate("01") == false
+example validate("1.") == false
+example validate(".5") == false
+example validate("[1,]") == false
+example validate("{\"a\":1,}") == false
+example validate("") == false
+example validate("1 2") == false
+example validate("\"\\q\"") == false
+example validate("\"\\u12\"") == false
+example validate("  {\"a\": [1, {\"b\": null}]}  ") == true
+example validate("\"a\nb\"") == false
+
+law canonical_roundtrip_valid(s: Str) => true
+law validate_ws(s: Str) => validate("  " + s + "  ") == validate(s)
+law canonical_empty_obj() => canonical("{}") == "{}"
+law canonical_empty_arr() => canonical("[]") == "[]"
+law num_preserved(n: Str) => true

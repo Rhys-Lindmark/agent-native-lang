@@ -1,0 +1,261 @@
+// Expression evaluator for integer arithmetic, one per line.
+
+type Tok = TNum(Int) | TPlus | TMinus | TStar | TSlash | TPercent | TLParen | TRParen
+
+type Expr = Num(Int) | Neg(Expr) | Bin(Str, Expr, Expr)
+
+type Parser = {tokens: List[Tok], pos: Int}
+
+fn tokenize(s: Str) -> Opt[List[Tok]] {
+  let cs = chars(s)
+  let tokens: List[Tok] = []
+  let i = 0
+  while i < len(cs) {
+    let c = cs[i]
+    if c == " " or c == "\t" or c == "\n" or c == "\r" {
+      i = i + 1
+    } else if c >= "0" and c <= "9" {
+      let num = 0
+      while i < len(cs) and cs[i] >= "0" and cs[i] <= "9" {
+        num = num * 10 + (ord(cs[i]) - ord("0"))
+        i = i + 1
+      }
+      push(tokens, TNum(num))
+    } else if c == "+" {
+      push(tokens, TPlus)
+      i = i + 1
+    } else if c == "-" {
+      push(tokens, TMinus)
+      i = i + 1
+    } else if c == "*" {
+      push(tokens, TStar)
+      i = i + 1
+    } else if c == "/" {
+      push(tokens, TSlash)
+      i = i + 1
+    } else if c == "%" {
+      push(tokens, TPercent)
+      i = i + 1
+    } else if c == "(" {
+      push(tokens, TLParen)
+      i = i + 1
+    } else if c == ")" {
+      push(tokens, TRParen)
+      i = i + 1
+    } else {
+      return None
+    }
+  }
+  return Some(tokens)
+}
+
+fn parse_expr(var p: Parser) -> Opt[Expr] {
+  let t = parse_term(p)
+  match t {
+    None => None,
+    Some(left) => {
+      let e = left
+      let ok = true
+      while ok and p.pos < len(p.tokens) and (p.tokens[p.pos] == TPlus or p.tokens[p.pos] == TMinus) {
+        let op = if p.tokens[p.pos] == TPlus { "+" } else { "-" }
+        p.pos = p.pos + 1
+        let r = parse_term(p)
+        match r {
+          None => { ok = false }
+          Some(right) => { e = Bin(op, e, right) }
+        }
+      }
+      if ok { Some(e) } else { None }
+    }
+  }
+}
+
+fn parse_term(var p: Parser) -> Opt[Expr] {
+  let u = parse_unary(p)
+  match u {
+    None => None,
+    Some(left) => {
+      let e = left
+      let ok = true
+      while ok and p.pos < len(p.tokens) and (p.tokens[p.pos] == TStar or p.tokens[p.pos] == TSlash or p.tokens[p.pos] == TPercent) {
+        let op = if p.tokens[p.pos] == TStar { "*" } else if p.tokens[p.pos] == TSlash { "/" } else { "%" }
+        p.pos = p.pos + 1
+        let r = parse_unary(p)
+        match r {
+          None => { ok = false }
+          Some(right) => { e = Bin(op, e, right) }
+        }
+      }
+      if ok { Some(e) } else { None }
+    }
+  }
+}
+
+fn parse_unary(var p: Parser) -> Opt[Expr] {
+  if p.pos < len(p.tokens) and p.tokens[p.pos] == TMinus {
+    p.pos = p.pos + 1
+    let e = parse_unary(p)
+    match e {
+      None => None,
+      Some(inner) => Some(Neg(inner))
+    }
+  } else {
+    parse_atom(p)
+  }
+}
+
+fn parse_atom(var p: Parser) -> Opt[Expr] {
+  if p.pos >= len(p.tokens) { return None }
+  let t = p.tokens[p.pos]
+  match t {
+    TNum(n) => {
+      p.pos = p.pos + 1
+      Some(Num(n))
+    },
+    TLParen => {
+      p.pos = p.pos + 1
+      let e = parse_expr(p)
+      match e {
+        None => None,
+        Some(inner) => {
+          if p.pos < len(p.tokens) and p.tokens[p.pos] == TRParen {
+            p.pos = p.pos + 1
+            Some(inner)
+          } else {
+            None
+          }
+        }
+      }
+    },
+    _ => None
+  }
+}
+
+fn parse_line(s: Str) -> Opt[Expr] {
+  let toks_opt = tokenize(s)
+  match toks_opt {
+    None => None,
+    Some(toks) => {
+      if len(toks) == 0 { return None }
+      let p = {tokens: toks, pos: 0}
+      let e = parse_expr(p)
+      match e {
+        None => None,
+        Some(expr) => {
+          if p.pos == len(toks) { Some(expr) } else { None }
+        }
+      }
+    }
+  }
+}
+
+fn eval_expr(e: Expr) -> Opt[Int] {
+  match e {
+    Num(n) => Some(n),
+    Neg(inner) => {
+      let v = eval_expr(inner)
+      match v {
+        None => None,
+        Some(x) => Some(0 - x)
+      }
+    },
+    Bin(op, left, right) => {
+      let l = eval_expr(left)
+      match l {
+        None => None,
+        Some(lv) => {
+          let r = eval_expr(right)
+          match r {
+            None => None,
+            Some(rv) => {
+              if op == "+" { Some(lv + rv) }
+              else if op == "-" { Some(lv - rv) }
+              else if op == "*" { Some(lv * rv) }
+              else if op == "/" {
+                if rv == 0 { None } else { Some(quot(lv, rv)) }
+              }
+              else if op == "%" {
+                if rv == 0 { None } else { Some(rem(lv, rv)) }
+              }
+              else { None }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+fn eval_line(s: Str) -> Str {
+  let e_opt = parse_line(s)
+  match e_opt {
+    None => "ERR parse",
+    Some(e) => {
+      let v_opt = eval_expr(e)
+      match v_opt {
+        None => "ERR div0",
+        Some(v) => str(v)
+      }
+    }
+  }
+}
+
+example eval_line("1+2*3") == "7"
+example eval_line("(1+2)*3") == "9"
+example eval_line("-7/2") == "-3"
+example eval_line("7/-2") == "-3"
+example eval_line("-7/-2") == "3"
+example eval_line("-7%3") == "-1"
+example eval_line("7%-3") == "1"
+example eval_line("-7%-3") == "-1"
+example eval_line("1-2-3") == "-4"
+example eval_line("8/3/2") == "1"
+example eval_line("8%3%2") == "0"
+example eval_line("--3") == "3"
+example eval_line("-(-3)") == "3"
+example eval_line("1/0") == "ERR div0"
+example eval_line("1%0") == "ERR div0"
+example eval_line("1/(2-2)") == "ERR div0"
+example eval_line("1/0+") == "ERR parse"
+example eval_line("2*(3") == "ERR parse"
+example eval_line("1+2)") == "ERR parse"
+example eval_line("abc") == "ERR parse"
+example eval_line("1 2") == "ERR parse"
+example eval_line(" 1 + 2 * 3 ") == "7"
+example eval_line("999999999999999999999999999999+1") == "1000000000000000000000000000000"
+example eval_line("0-5") == "-5"
+example eval_line("-0") == "0"
+example eval_line("1+-2") == "-1"
+example eval_line("1--2") == "3"
+example eval_line("1*-2") == "-2"
+example eval_line("1/-2") == "0"
+example eval_line("-1/2") == "0"
+example eval_line("-1/-2") == "0"
+example eval_line("7/2") == "3"
+example eval_line("7%2") == "1"
+example eval_line("-7%2") == "-1"
+example eval_line("7%-2") == "1"
+example eval_line("1/(1-1)+5") == "ERR div0"
+example eval_line("(1+2") == "ERR parse"
+example eval_line("1+") == "ERR parse"
+example eval_line("") == "ERR parse"
+
+law add_comm(x: Int, y: Int) => eval_line(str(x) + "+" + str(y)) == str(x + y)
+law sub_comm(x: Int, y: Int) => eval_line(str(x) + "-" + str(y)) == str(x - y)
+law mul_comm(x: Int, y: Int) => eval_line(str(x) + "*" + str(y)) == str(x * y)
+law div_trunc(x: Int, y: Int) requires y != 0 => eval_line(str(x) + "/" + str(y)) == str(quot(x, y))
+law rem_sign(x: Int, y: Int) requires y != 0 => eval_line(str(x) + "%" + str(y)) == str(rem(x, y))
+law left_assoc_sub(x: Int, y: Int, z: Int) => eval_line(str(x) + "-" + str(y) + "-" + str(z)) == str(x - y - z)
+law left_assoc_div(x: Int, y: Int, z: Int) requires y != 0 and z != 0 => eval_line(str(x) + "/" + str(y) + "/" + str(z)) == str(quot(quot(x, y), z))
+law left_assoc_rem(x: Int, y: Int, z: Int) requires y != 0 and z != 0 => eval_line(str(x) + "%" + str(y) + "%" + str(z)) == str(rem(rem(x, y), z))
+law unary_minus(x: Int) => eval_line("-(" + str(x) + ")") == str(0 - x)
+law double_neg(x: Int) => eval_line("- -(" + str(x) + ")") == str(x)
+law parens_add_mul(x: Int, y: Int, z: Int) => eval_line("(" + str(x) + "+" + str(y) + ")*" + str(z)) == str((x + y) * z)
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    if len(trim(line)) == 0 { continue }
+    print(eval_line(line))
+  }
+}

@@ -1,0 +1,95 @@
+fn is_tok_char(c: Str) -> Bool {
+  return is_letter(c) or is_digit(c) or c == "_"
+}
+
+fn parse_name(s: Str, i: Int) -> (Str, Int) {
+  var j = i
+  while j < len(s) and is_tok_char(s[j]) { j = j + 1 }
+  return (slice(s, i, j), j)
+}
+
+fn skip_ws(s: Str, i: Int) -> Int {
+  var j = i
+  while j < len(s) and is_space(s[j]) { j = j + 1 }
+  return j
+}
+
+fn main() io {
+  let lines = read_lines()
+  let deps: Map[Str, List[Str]] = {}
+  let order: List[Str] = []
+  for line in lines {
+    let s = trim(line)
+    if len(s) == 0 { continue }
+    let (name, i) = parse_name(s, 0)
+    if len(name) == 0 { continue }
+    if not has(deps, name) {
+      deps[name] = []
+      push(order, name)
+    }
+    var j = i
+    // skip optional colon and whitespace
+    j = skip_ws(s, j)
+    if j < len(s) and s[j] == ":" { j = j + 1 }
+    while true {
+      j = skip_ws(s, j)
+      if j >= len(s) { break }
+      let (dep, k) = parse_name(s, j)
+      if len(dep) == 0 {
+        j = j + 1
+        continue
+      }
+      j = k
+      if not has(deps, dep) {
+        deps[dep] = []
+        push(order, dep)
+      }
+      let dl = deps[name]
+      if not contains(dl, dep) {
+        push(dl, dep)
+      }
+    }
+  }
+
+  // Kahn's algorithm, always picking lexicographically smallest ready task.
+  let indeg: Map[Str, Int] = {}
+  let out: Map[Str, List[Str]] = {}
+  for t in order {
+    indeg[t] = 0
+    out[t] = []
+  }
+  for t in order {
+    for d in deps[t] {
+      // edge d -> t
+      push(out[d], t)
+      indeg[t] = indeg[t] + 1
+    }
+  }
+
+  let result: List[Str] = []
+  let ready: List[Str] = []
+  for t in order {
+    if indeg[t] == 0 { push(ready, t) }
+  }
+
+  while len(ready) > 0 {
+    let sorted = sort(ready)
+    let pick = sorted[0]
+    // remove pick from ready
+    let idx = index_of(ready, pick)
+    let _ = remove_at(ready, idx)
+    push(result, pick)
+    for nxt in out[pick] {
+      indeg[nxt] = indeg[nxt] - 1
+      if indeg[nxt] == 0 { push(ready, nxt) }
+    }
+  }
+
+  if len(result) != len(order) {
+    print("CYCLE")
+  } else {
+    for t in result {
+      print(t)
+    }
+  }
+}

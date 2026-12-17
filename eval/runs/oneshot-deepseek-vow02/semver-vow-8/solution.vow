@@ -1,0 +1,195 @@
+type Version = {
+  major: Str,
+  minor: Str,
+  patch: Str,
+  pre: List[Str],
+  has_pre: Bool,
+  raw: Str,
+  idx: Int
+}
+
+fn is_alnum_dash(c: Str) -> Bool {
+  return is_letter(c) or is_digit(c) or c == "-"
+}
+
+fn is_alnum_dash_str(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  return all(chars(s), fn(c) => is_alnum_dash(c))
+}
+
+fn is_digits(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  return all(chars(s), fn(c) => is_digit(c))
+}
+
+fn no_leading_zero(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  if len(s) == 1 { return true }
+  return s[0] != "0"
+}
+
+fn valid_numeric_id(s: Str) -> Bool {
+  return is_digits(s) and no_leading_zero(s)
+}
+
+fn valid_pre_id(s: Str) -> Bool {
+  if not is_alnum_dash_str(s) { return false }
+  if is_digits(s) {
+    return no_leading_zero(s)
+  }
+  return true
+}
+
+fn valid_build_id(s: Str) -> Bool {
+  return is_alnum_dash_str(s)
+}
+
+fn split_dot(s: Str) -> List[Str] {
+  return split(s, ".")
+}
+
+fn all_valid(xs: List[Str], f: fn(Str) -> Bool) -> Bool {
+  return all(xs, f)
+}
+
+// Parse a version string. Returns None if invalid.
+fn parse_version(s: Str) -> Opt[Version] {
+  // Split off build metadata on first '+'
+  let plus = find(s, "+")
+  let core_with_pre: Str = if plus >= 0 { slice(s, 0, plus) } else { s }
+  let build_part: Str = if plus >= 0 { slice(s, plus + 1, len(s)) } else { "" }
+  // Validate build part if present
+  if plus >= 0 {
+    let bids = split_dot(build_part)
+    if not all_valid(bids, fn(x) => valid_build_id(x)) {
+      return None
+    }
+  }
+  // Split off prerelease on first '-'
+  let dash = find(core_with_pre, "-")
+  let core: Str = if dash >= 0 { slice(core_with_pre, 0, dash) } else { core_with_pre }
+  let pre_str: Str = if dash >= 0 { slice(core_with_pre, dash + 1, len(core_with_pre)) } else { "" }
+  let has_pre = dash >= 0
+  if has_pre {
+    let pids = split_dot(pre_str)
+    if not all_valid(pids, fn(x) => valid_pre_id(x)) {
+      return None
+    }
+  }
+  // Parse core: MAJOR.MINOR.PATCH
+  let parts = split_dot(core)
+  if len(parts) != 3 {
+    return None
+  }
+  let maj = parts[0]
+  let mnr = parts[1]
+  let pat = parts[2]
+  if not (valid_numeric_id(maj) and valid_numeric_id(mnr) and valid_numeric_id(pat)) {
+    return None
+  }
+  let pre_list: List[Str] = if has_pre { split_dot(pre_str) } else { [] }
+  return Some({major: maj, minor: mnr, patch: pat, pre: pre_list, has_pre: has_pre, raw: s, idx: 0})
+}
+
+fn strip_leading_zeros(s: Str) -> Str {
+  // Compare numeric strings by length then lexicographically after stripping zeros.
+  // Since valid numeric ids have no leading zeros (except "0"), we can just compare.
+  return s
+}
+
+// Compare two numeric identifier strings (both valid, no leading zeros).
+// Returns -1, 0, 1.
+fn cmp_numeric_str(a: Str, b: Str) -> Int {
+  if len(a) < len(b) { return 0 - 1 }
+  if len(a) > len(b) { return 1 }
+  if a < b { return 0 - 1 }
+  if a > b { return 1 }
+  return 0
+}
+
+fn cmp_pre_id(a: Str, b: Str) -> Int {
+  let a_num = is_digits(a)
+  let b_num = is_digits(b)
+  if a_num and b_num {
+    return cmp_numeric_str(a, b)
+  }
+  if a_num and not b_num { return 0 - 1 }
+  if not a_num and b_num { return 1 }
+  // both non-numeric: ASCII order
+  if a < b { return 0 - 1 }
+  if a > b { return 1 }
+  return 0
+}
+
+fn cmp_pre(a: List[Str], b: List[Str]) -> Int {
+  let n = min(len(a), len(b))
+  let mut i = 0
+  while i < n {
+    let c = cmp_pre_id(a[i], b[i])
+    if c != 0 { return c }
+    i = i + 1
+  }
+  if len(a) < len(b) { return 0 - 1 }
+  if len(a) > len(b) { return 1 }
+  return 0
+}
+
+fn cmp_version(a: Version, b: Version) -> Int {
+  let c = cmp_numeric_str(a.major, b.major)
+  if c != 0 { return c }
+  c = cmp_numeric_str(a.minor, b.minor)
+  if c != 0 { return c }
+  c = cmp_numeric_str(a.patch, b.patch)
+  if c != 0 { return c }
+  // prerelease: version with pre is lower than without
+  if a.has_pre and not b.has_pre { return 0 - 1 }
+  if not a.has_pre and b.has_pre { return 1 }
+  if not a.has_pre and not b.has_pre { return 0 }
+  return cmp_pre(a.pre, b.pre)
+}
+
+fn main() io {
+  let lines = read_lines()
+  let mut valid: List[Version] = []
+  let mut invalid = 0
+  let mut idx = 0
+  for line in lines {
+    if len(line) == 0 {
+      // skip empty lines
+    } else {
+      let p = parse_version(line)
+      match p {
+        Some(v) => {
+          let vv = {major: v.major, minor: v.minor, patch: v.patch, pre: v.pre, has_pre: v.has_pre, raw: v.raw, idx: idx}
+          push(valid, vv)
+        }
+        None => { invalid = invalid + 1 }
+      }
+    }
+    idx = idx + 1
+  }
+  // stable sort by precedence
+  let sorted = sort_by(valid, fn(v) => v.idx)
+  // Now do a stable sort by precedence: since sort_by is stable, sort by precedence
+  // We need a key that captures precedence. But precedence isn't a single value.
+  // Instead, do insertion sort manually to keep stability.
+  let mut result: List[Version] = []
+  for v in sorted {
+    // find insertion point: first element greater than v
+    let mut pos = len(result)
+    let mut j = 0
+    while j < len(result) {
+      if cmp_version(result[j], v) > 0 {
+        pos = j
+        j = len(result)
+      } else {
+        j = j + 1
+      }
+    }
+    insert(result, pos, v)
+  }
+  for v in result {
+    print(v.raw)
+  }
+  print("invalid " + str(invalid))
+}

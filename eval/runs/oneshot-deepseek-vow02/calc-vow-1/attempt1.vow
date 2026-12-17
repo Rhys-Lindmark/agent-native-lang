@@ -1,0 +1,180 @@
+type Tok = Num(Int) | Op(Str) | LParen | RParen | Bad
+
+type PState = {toks: List[Tok], pos: Int, parse_err: Bool, div0: Bool}
+
+fn tokenize(s: Str) -> List[Tok] {
+  let toks: List[Tok] = []
+  let i = 0
+  let n = len(s)
+  while i < n {
+    let c = s[i]
+    if c == " " || c == "\t" || c == "\r" {
+      i = i + 1
+    } else if c == "+" || c == "-" || c == "*" || c == "/" || c == "%" {
+      push(toks, Op(c))
+      i = i + 1
+    } else if c == "(" {
+      push(toks, LParen())
+      i = i + 1
+    } else if c == ")" {
+      push(toks, RParen())
+      i = i + 1
+    } else if is_digit(c) {
+      let j = i
+      while j < n && is_digit(s[j]) {
+        j = j + 1
+      }
+      let v = parse_int(slice(s, i, j))
+      match v {
+        Some(x) => { push(toks, Num(x)) }
+        None => { push(toks, Bad()) }
+      }
+      i = j
+    } else {
+      push(toks, Bad())
+      i = i + 1
+    }
+  }
+  toks
+}
+
+fn peek(p: PState) -> Tok {
+  if p.pos < len(p.toks) {
+    p.toks[p.pos]
+  } else {
+    Bad()
+  }
+}
+
+fn parse_expr(var p: PState) -> Int {
+  var acc = parse_term(p)
+  var go = true
+  while go {
+    let t = peek(p)
+    match t {
+      Op(o) => {
+        if o == "+" {
+          p.pos = p.pos + 1
+          let r = parse_term(p)
+          acc = acc + r
+        } else if o == "-" {
+          p.pos = p.pos + 1
+          let r = parse_term(p)
+          acc = acc - r
+        } else {
+          go = false
+        }
+      }
+      _ => { go = false }
+    }
+  }
+  acc
+}
+
+fn parse_term(var p: PState) -> Int {
+  var acc = parse_unary(p)
+  var go = true
+  while go {
+    let t = peek(p)
+    match t {
+      Op(o) => {
+        if o == "*" {
+          p.pos = p.pos + 1
+          let r = parse_unary(p)
+          acc = acc * r
+        } else if o == "/" {
+          p.pos = p.pos + 1
+          let r = parse_unary(p)
+          if r == 0 {
+            p.div0 = true
+            acc = 0
+          } else {
+            acc = quot(acc, r)
+          }
+        } else if o == "%" {
+          p.pos = p.pos + 1
+          let r = parse_unary(p)
+          if r == 0 {
+            p.div0 = true
+            acc = 0
+          } else {
+            acc = rem(acc, r)
+          }
+        } else {
+          go = false
+        }
+      }
+      _ => { go = false }
+    }
+  }
+  acc
+}
+
+fn parse_unary(var p: PState) -> Int {
+  let t = peek(p)
+  match t {
+    Op(o) => {
+      if o == "-" {
+        p.pos = p.pos + 1
+        let v = parse_unary(p)
+        0 - v
+      } else {
+        p.parse_err = true
+        0
+      }
+    }
+    _ => { parse_atom(p) }
+  }
+}
+
+fn parse_atom(var p: PState) -> Int {
+  let t = peek(p)
+  match t {
+    Num(x) => {
+      p.pos = p.pos + 1
+      x
+    }
+    LParen() => {
+      p.pos = p.pos + 1
+      let v = parse_expr(p)
+      let t2 = peek(p)
+      match t2 {
+        RParen() => {
+          p.pos = p.pos + 1
+          v
+        }
+        _ => {
+          p.parse_err = true
+          0
+        }
+      }
+    }
+    _ => {
+      p.parse_err = true
+      0
+    }
+  }
+}
+
+fn evaluate(line: Str) -> Str {
+  let toks = tokenize(line)
+  let p: PState = {toks: toks, pos: 0, parse_err: false, div0: false}
+  let v = parse_expr(p)
+  if p.parse_err || p.pos != len(p.toks) {
+    "ERR parse"
+  } else if p.div0 {
+    "ERR div0"
+  } else {
+    str(v)
+  }
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    if trim(line) == "" {
+      continue
+    }
+    print(evaluate(line))
+  }
+}

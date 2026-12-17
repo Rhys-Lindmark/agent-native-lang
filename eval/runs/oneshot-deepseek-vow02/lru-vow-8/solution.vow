@@ -1,0 +1,100 @@
+type Cache = {
+  cap: Int,
+  keys: List[Str],
+  vals: Map[Str, Str]
+}
+
+fn new_cache(cap: Int) -> Cache {
+  return {cap: cap, keys: [], vals: {}}
+}
+
+fn touch(var c: Cache, k: Str) {
+  let idx = index_of(c.keys, k)
+  if idx >= 0 {
+    remove_at(c.keys, idx)
+  }
+  push(c.keys, k)
+}
+
+fn do_get(var c: Cache, k: Str) -> Str {
+  match get(c.vals, k) {
+    Some(v) => {
+      touch(c, k)
+      return v
+    }
+    None => {
+      return "-1"
+    }
+  }
+}
+
+fn do_put(var c: Cache, k: Str, v: Str) {
+  if c.cap == 0 {
+    return
+  }
+  if has(c.vals, k) {
+    c.vals[k] = v
+    touch(c, k)
+  } else {
+    c.vals[k] = v
+    push(c.keys, k)
+    if len(c.keys) > c.cap {
+      let old = c.keys[0]
+      remove_at(c.keys, 0)
+      delete(c.vals, old)
+    }
+  }
+}
+
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 {
+    return
+  }
+  let cap = unwrap_or(parse_int(lines[0]), 0)
+  let c = new_cache(cap)
+  let i = 1
+  while i < len(lines) {
+    let line = lines[i]
+    let parts = words(line)
+    if len(parts) >= 2 {
+      let op = parts[0]
+      if op == "GET" {
+        let v = do_get(c, parts[1])
+        print(v)
+      } else if op == "PUT" {
+        if len(parts) >= 3 {
+          do_put(c, parts[1], parts[2])
+        }
+      }
+    }
+    i = i + 1
+  }
+}
+
+example do_get(new_cache(2), "a") == "-1"
+
+law put_then_get(x: Str, y: Str) requires len(x) > 0 and len(y) > 0
+  => {
+    let c = new_cache(2)
+    do_put(c, x, y)
+    do_get(c, x) == y
+  }
+
+law cap_zero_never_stores(x: Str, y: Str) requires len(x) > 0
+  => {
+    let c = new_cache(0)
+    do_put(c, x, y)
+    do_get(c, x) == "-1"
+  }
+
+law evicts_lru(a: Str, b: Str, cc: Str) requires len(a) > 0 and len(b) > 0 and len(cc) > 0
+  and a != b and a != cc and b != cc
+  => {
+    let c = new_cache(2)
+    do_put(c, a, "1")
+    do_put(c, b, "2")
+    let _ = do_get(c, a)
+    do_put(c, cc, "3")
+    do_get(c, b) == "-1"
+  }

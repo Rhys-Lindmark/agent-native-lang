@@ -1,0 +1,87 @@
+fn main() io {
+  let lines = read_lines()
+  let deps: Map[Str, List[Str]] = {}
+  let all_tasks: Map[Str, Bool] = {}
+
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 { continue }
+    let ci = find(t, ":")
+    if ci < 0 { continue }
+    let name = trim(slice(t, 0, ci))
+    let rest = trim(slice(t, ci + 1, len(t)))
+    if !has(all_tasks, name) { all_tasks[name] = true }
+    if !has(deps, name) { deps[name] = [] }
+    if len(rest) > 0 {
+      let toks = words(rest)
+      for d in toks {
+        push(deps[name], d)
+        if !has(all_tasks, d) { all_tasks[d] = true }
+        if !has(deps, d) { deps[d] = [] }
+      }
+    }
+  }
+
+  // Deduplicate deps for each task
+  let ddeps: Map[Str, List[Str]] = {}
+  for name in keys(deps) {
+    let seen: Map[Str, Bool] = {}
+    let out: List[Str] = []
+    for d in deps[name] {
+      if !has(seen, d) {
+        seen[d] = true
+        push(out, d)
+      }
+    }
+    ddeps[name] = out
+  }
+
+  // Kahn's algorithm
+  let indeg: Map[Str, Int] = {}
+  for name in keys(all_tasks) {
+    indeg[name] = 0
+  }
+  // reverse adjacency: for each task, which tasks depend on it
+  let rdeps: Map[Str, List[Str]] = {}
+  for name in keys(all_tasks) {
+    rdeps[name] = []
+  }
+  for name in keys(ddeps) {
+    for d in ddeps[name] {
+      indeg[name] = indeg[name] + 1
+      push(rdeps[d], name)
+    }
+  }
+
+  // collect ready set (indeg 0), sorted each step
+  let result: List[Str] = []
+  let remaining = len(all_tasks)
+  let done: Map[Str, Bool] = {}
+
+  while len(result) < remaining {
+    // find smallest indeg-0 not done
+    let best = ""
+    let found = false
+    for name in keys(indeg) {
+      if !has(done, name) && indeg[name] == 0 {
+        if !found || name < best {
+          best = name
+          found = true
+        }
+      }
+    }
+    if !found {
+      print("CYCLE")
+      return
+    }
+    done[best] = true
+    push(result, best)
+    for r in rdeps[best] {
+      indeg[r] = indeg[r] - 1
+    }
+  }
+
+  for name in result {
+    print(name)
+  }
+}

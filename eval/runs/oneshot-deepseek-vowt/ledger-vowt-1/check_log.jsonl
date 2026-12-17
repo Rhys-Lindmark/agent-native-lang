@@ -1,0 +1,2 @@
+{"ts": 1797467108.256424, "static_ok": false, "static_s": 0.028, "passed": 0, "total": 1, "src_bytes": 7311, "diag": "error[E260] at solution.vow:54:9: assignment changes 'ledger', which is a parameter not declared var\n  fix: declare the parameter as var to let this function change the caller's value: fn apply_cmd(var ledger: ...)\n1 error; nothing was run\n"}
+{"ts": 1797467115.5046668, "static_ok": true, "static_s": 0.065, "passed": 1, "total": 1, "src_bytes": 7141}

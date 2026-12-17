@@ -1,0 +1,60 @@
+fn is_word_char(c: Str) -> Bool {
+  return is_digit(c) or (c >= "a" and c <= "z")
+}
+
+fn tokenize(s: Str) -> List[Str] {
+  let words: List[Str] = []
+  let cur = ""
+  for c in chars(s) {
+    let lc = lower(c)
+    if is_word_char(lc) {
+      cur = cur + lc
+    } else {
+      if len(cur) > 0 {
+        push(words, cur)
+        cur = ""
+      }
+    }
+  }
+  if len(cur) > 0 {
+    push(words, cur)
+  }
+  return words
+}
+
+fn count_words(ws: List[Str]) -> Map[Str, Int] {
+  let m: Map[Str, Int] = {}
+  for w in ws {
+    m[w] = get_or(m, w, 0) + 1
+  }
+  return m
+}
+
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 {
+    return
+  }
+  let k = unwrap_or(parse_int(trim(lines[0])), 0)
+  let text = join(slice(lines, 1, len(lines)), "\n")
+  let ws = tokenize(text)
+  let counts = count_words(ws)
+  let entries: List[(Str, Int)] = []
+  for w in keys(counts) {
+    push(entries, (w, counts[w]))
+  }
+  let sorted = sort_by(entries, fn(e) => (0 - e.1, e.0))
+  let n = min(k, len(sorted))
+  let i = 0
+  while i < n {
+    let e = sorted[i]
+    print(e.0 + " " + str(e.1))
+    i = i + 1
+  }
+}
+
+example tokenize("the cat and the hat\nThe end") == ["the", "cat", "and", "the", "hat", "the", "end"]
+example tokenize("a-b'c") == ["a", "b", "c"]
+example tokenize("") == []
+example tokenize("ABC") == ["abc"]
+example tokenize("x1 y2") == ["x1", "y2"]

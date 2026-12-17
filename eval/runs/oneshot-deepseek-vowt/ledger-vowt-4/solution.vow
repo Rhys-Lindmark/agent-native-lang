@@ -1,0 +1,201 @@
+// Bank ledger simulation in Vow.
+
+type Cmd = Open(Str) | Deposit(Str, Int) | Withdraw(Str, Int) | Transfer(Str, Str, Int) | Balance(Str) | Bad
+
+fn parse_amount(s: Str) -> Opt[Int] {
+  return parse_int(s)
+}
+
+fn parse_cmd(line: Str) -> Cmd {
+  let parts = words(line)
+  if len(parts) == 0 { return Bad }
+  let name = parts[0]
+  if name == "OPEN" and len(parts) == 2 {
+    return Open(parts[1])
+  }
+  if name == "DEPOSIT" and len(parts) == 3 {
+    match parse_amount(parts[2]) {
+      Some(a) => return Deposit(parts[1], a),
+      None => return Bad
+    }
+  }
+  if name == "WITHDRAW" and len(parts) == 3 {
+    match parse_amount(parts[2]) {
+      Some(a) => return Withdraw(parts[1], a),
+      None => return Bad
+    }
+  }
+  if name == "TRANSFER" and len(parts) == 4 {
+    match parse_amount(parts[3]) {
+      Some(a) => return Transfer(parts[1], parts[2], a),
+      None => return Bad
+    }
+  }
+  if name == "BALANCE" and len(parts) == 2 {
+    return Balance(parts[1])
+  }
+  return Bad
+}
+
+// Apply a command to the ledger. Returns the output line to print.
+fn apply(var ledger: Map[Str, Int], cmd: Cmd) -> Str {
+  match cmd {
+    Open(n) => {
+      if has(ledger, n) { return "ERR exists" }
+      ledger[n] = 0
+      return "OK"
+    },
+    Deposit(n, a) => {
+      if not has(ledger, n) { return "ERR unknown" }
+      if a <= 0 { return "ERR amount" }
+      ledger[n] = ledger[n] + a
+      return "OK"
+    },
+    Withdraw(n, a) => {
+      if not has(ledger, n) { return "ERR unknown" }
+      if a <= 0 { return "ERR amount" }
+      if ledger[n] < a { return "ERR insufficient" }
+      ledger[n] = ledger[n] - a
+      return "OK"
+    },
+    Transfer(f, t, a) => {
+      if not has(ledger, f) or not has(ledger, t) { return "ERR unknown" }
+      if f == t { return "ERR self" }
+      if a <= 0 { return "ERR amount" }
+      if ledger[f] < a { return "ERR insufficient" }
+      ledger[f] = ledger[f] - a
+      ledger[t] = ledger[t] + a
+      return "OK"
+    },
+    Balance(n) => {
+      if not has(ledger, n) { return "ERR unknown" }
+      return str(ledger[n])
+    },
+    Bad => {
+      return "ERR unknown"
+    }
+  }
+}
+
+fn total(ledger: Map[Str, Int]) -> Int {
+  return sum(values(ledger))
+}
+
+// ---- Examples covering the rules ----
+
+example apply({}, Open("a")) == "OK"
+example apply({"a": 0}, Open("a")) == "ERR exists"
+example apply({}, Deposit("a", 10)) == "ERR unknown"
+example apply({}, Withdraw("a", 10)) == "ERR unknown"
+example apply({}, Balance("a")) == "ERR unknown"
+example apply({"a": 0}, Deposit("a", 0)) == "ERR amount"
+example apply({"a": 0}, Deposit("a", -5)) == "ERR amount"
+example apply({"a": 0}, Withdraw("a", 0)) == "ERR amount"
+example apply({"a": 0}, Withdraw("a", -1)) == "ERR amount"
+example apply({"a": 5}, Withdraw("a", 10)) == "ERR insufficient"
+example apply({"a": 5}, Withdraw("a", 5)) == "OK"
+example apply({"a": 5, "b": 0}, Transfer("a", "b", 0)) == "ERR amount"
+example apply({"a": 5, "b": 0}, Transfer("a", "b", 10)) == "ERR insufficient"
+example apply({"a": 5, "b": 0}, Transfer("a", "a", 1)) == "ERR self"
+example apply({"a": 5}, Transfer("a", "b", 1)) == "ERR unknown"
+example apply({"a": 5}, Transfer("b", "a", 1)) == "ERR unknown"
+example apply({"a": 5, "b": 0}, Transfer("a", "b", 5)) == "OK"
+example apply({"a": 5}, Balance("a")) == "5"
+example apply({"a": 5}, Balance("b")) == "ERR unknown"
+example total({}) == 0
+example total({"a": 3, "b": 4}) == 7
+
+// ---- Laws ----
+// Laws are written as expressions; use helper functions that return Bool.
+
+fn law_deposit_fail_keeps(ledger: Map[Str, Int], n: Str, a: Int) -> Bool {
+  let before = values(ledger) + []
+  let _ = apply(ledger, Deposit(n, a))
+  return values(ledger) == before
+}
+
+law deposit_fail_keeps_ledger(ledger: Map[Str, Int], n: Str, a: Int)
+  requires a <= 0 or not has(ledger, n)
+  => law_deposit_fail_keeps(ledger, n, a)
+
+fn law_deposit_adds(ledger: Map[Str, Int], n: Str, a: Int) -> Bool {
+  let old = ledger[n]
+  let r = apply(ledger, Deposit(n, a))
+  return r == "OK" and ledger[n] == old + a
+}
+
+law deposit_adds(ledger: Map[Str, Int], n: Str, a: Int)
+  requires has(ledger, n) and a > 0
+  => law_deposit_adds(ledger, n, a)
+
+fn law_withdraw_subtracts(ledger: Map[Str, Int], n: Str, a: Int) -> Bool {
+  let old = ledger[n]
+  let r = apply(ledger, Withdraw(n, a))
+  return r == "OK" and ledger[n] == old - a
+}
+
+law withdraw_subtracts(ledger: Map[Str, Int], n: Str, a: Int)
+  requires has(ledger, n) and a > 0 and ledger[n] >= a
+  => law_withdraw_subtracts(ledger, n, a)
+
+fn law_transfer_preserves_total(ledger: Map[Str, Int], f: Str, t: Str, a: Int) -> Bool {
+  let before = total(ledger)
+  let r = apply(ledger, Transfer(f, t, a))
+  return r == "OK" and total(ledger) == before
+}
+
+law transfer_preserves_total(ledger: Map[Str, Int], f: Str, t: Str, a: Int)
+  requires has(ledger, f) and has(ledger, t) and f != t and a > 0 and ledger[f] >= a
+  => law_transfer_preserves_total(ledger, f, t, a)
+
+fn law_withdraw_nonneg(ledger: Map[Str, Int], n: Str, a: Int) -> Bool {
+  let _ = apply(ledger, Withdraw(n, a))
+  return ledger[n] >= 0
+}
+
+law withdraw_nonneg(ledger: Map[Str, Int], n: Str, a: Int)
+  requires has(ledger, n) and a > 0
+  => law_withdraw_nonneg(ledger, n, a)
+
+fn law_open_zero(ledger: Map[Str, Int], n: Str) -> Bool {
+  let r = apply(ledger, Open(n))
+  return r == "OK" and ledger[n] == 0
+}
+
+law open_zero(ledger: Map[Str, Int], n: Str)
+  requires not has(ledger, n)
+  => law_open_zero(ledger, n)
+
+fn law_balance_matches(ledger: Map[Str, Int], n: Str) -> Bool {
+  return apply(ledger, Balance(n)) == str(ledger[n])
+}
+
+law balance_matches(ledger: Map[Str, Int], n: Str)
+  requires has(ledger, n)
+  => law_balance_matches(ledger, n)
+
+law total_is_sum(ledger: Map[Str, Int]) => total(ledger) == sum(values(ledger))
+
+fn law_self_transfer(ledger: Map[Str, Int], n: Str, a: Int) -> Bool {
+  return apply(ledger, Transfer(n, n, a)) == "ERR self"
+}
+
+law self_transfer_rejected(ledger: Map[Str, Int], n: Str, a: Int)
+  requires has(ledger, n) and a > 0
+  => law_self_transfer(ledger, n, a)
+
+// ---- Main ----
+
+fn main() io {
+  let lines = read_lines()
+  let ledger: Map[Str, Int] = {}
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 {
+      continue
+    }
+    let cmd = parse_cmd(t)
+    print(apply(ledger, cmd))
+  }
+  print("TOTAL " + str(total(ledger)))
+}

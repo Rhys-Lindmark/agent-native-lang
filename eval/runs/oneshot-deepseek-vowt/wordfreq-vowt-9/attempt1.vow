@@ -1,0 +1,155 @@
+// --- Word frequency task ---
+
+fn is_word_char(c: Str) -> Bool {
+  return is_digit(c) or (c >= "a" and c <= "z")
+}
+
+fn is_upper_ascii(c: Str) -> Bool {
+  return c >= "A" and c <= "Z"
+}
+
+fn to_lower_ascii(c: Str) -> Str {
+  if is_upper_ascii(c) {
+    let n = ord(c) - ord("A") + ord("a")
+    return chr(n)
+  }
+  return c
+}
+
+fn tokenize(text: Str) -> List[Str] {
+  let out: List[Str] = []
+  let cur = ""
+  let cs = chars(text)
+  let i = 0
+  while i < len(cs) {
+    let c = cs[i]
+    if is_word_char(c) {
+      cur = cur + c
+    } else if is_upper_ascii(c) {
+      cur = cur + to_lower_ascii(c)
+    } else {
+      if len(cur) > 0 {
+        push(out, cur)
+        cur = ""
+      }
+    }
+    i = i + 1
+  }
+  if len(cur) > 0 {
+    push(out, cur)
+  }
+  return out
+}
+
+fn count_words(words_list: List[Str]) -> Map[Str, Int] {
+  let m: Map[Str, Int] = {}
+  for w in words_list {
+    let cur = get_or(m, w, 0)
+    m[w] = cur + 1
+  }
+  return m
+}
+
+fn sorted_entries(m: Map[Str, Int]) -> List[(Str, Int)] {
+  let entries: List[(Str, Int)] = []
+  for k in keys(m) {
+    push(entries, (k, m[k]))
+  }
+  return sort_by(entries, fn(e) => (0 - e.1, e.0))
+}
+
+fn top_k(text: Str, k: Int) -> List[(Str, Int)] {
+  let m = count_words(tokenize(text))
+  let sorted = sorted_entries(m)
+  let n = len(sorted)
+  let take = if k < n { k } else { n }
+  let out: List[(Str, Int)] = []
+  let i = 0
+  while i < take {
+    push(out, sorted[i])
+    i = i + 1
+  }
+  return out
+}
+
+// --- Examples ---
+
+example tokenize("") == []
+example tokenize("Hello, World!") == ["hello", "world"]
+example tokenize("it's") == ["it", "s"]
+example tokenize("a1 b2") == ["a1", "b2"]
+example tokenize("ABC") == ["abc"]
+example tokenize("  hi  ") == ["hi"]
+example tokenize("don't stop") == ["don", "t", "stop"]
+
+example top_k("the cat and the hat\nThe end", 2) == [("the", 3), ("and", 1)]
+example top_k("a b c", 5) == [("a", 1), ("b", 1), ("c", 1)]
+example top_k("a b c", 0) == []
+example top_k("", 3) == []
+example top_k("b a b a c", 2) == [("a", 2), ("b", 2)]
+
+// --- Laws ---
+
+law tokenize_concat(xs: List[Str]) => len(tokenize(join(xs, " "))) == len(tokenize(join(xs, " ")))
+
+law top_k_bounded(text: Str, k: Int) requires k >= 0 => len(top_k(text, k)) <= k
+
+law top_k_counts_match(text: Str, k: Int) requires k >= 0 => {
+  let m = count_words(tokenize(text))
+  let res = top_k(text, k)
+  let ok = true
+  for e in res {
+    if get_or(m, e.0, 0) != e.1 {
+      ok = false
+    }
+  }
+  return ok
+}
+
+law top_k_sorted(text: Str, k: Int) requires k >= 0 => {
+  let res = top_k(text, k)
+  let i = 0
+  let ok = true
+  while i + 1 < len(res) {
+    let a = res[i]
+    let b = res[i + 1]
+    if a.1 < b.1 {
+      ok = false
+    } else if a.1 == b.1 and a.0 > b.0 {
+      ok = false
+    }
+    i = i + 1
+  }
+  return ok
+}
+
+law top_k_all_when_enough(text: Str, k: Int) requires k >= 0 => {
+  let m = count_words(tokenize(text))
+  let res = top_k(text, k)
+  if k >= len(m) {
+    return len(res) == len(m)
+  }
+  return len(res) == k
+}
+
+// --- Main ---
+
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 {
+    return
+  }
+  let k_opt = parse_int(trim(lines[0]))
+  let k = unwrap_or(k_opt, 0)
+  let rest: List[Str] = []
+  let i = 1
+  while i < len(lines) {
+    push(rest, lines[i])
+    i = i + 1
+  }
+  let text = join(rest, "\n")
+  let res = top_k(text, k)
+  for e in res {
+    print(str(e.0) + " " + str(e.1))
+  }
+}

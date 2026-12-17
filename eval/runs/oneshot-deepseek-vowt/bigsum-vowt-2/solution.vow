@@ -1,0 +1,55 @@
+fn parse_ints(lines: List[Str]) -> List[Int] {
+  let out: List[Int] = []
+  for line in lines {
+    let t = trim(line)
+    if len(t) > 0 {
+      match parse_int(t) {
+        Some(n) => push(out, n),
+        None => fail("bad integer: " + t)
+      }
+    }
+  }
+  return out
+}
+
+fn total(xs: List[Int]) -> Int {
+  return fold(xs, 0, fn(acc, x) => acc + x)
+}
+
+fn max_prefix(xs: List[Int]) -> Int {
+  let best = 0
+  let cur = 0
+  for x in xs {
+    cur = cur + x
+    if cur > best { best = cur }
+  }
+  return best
+}
+
+example parse_ints(["3", "-10", "", "4"]) == [3, -10, 4]
+example parse_ints([]) == []
+example parse_ints(["", "  ", "5"]) == [5]
+example total([]) == 0
+example total([3, -10, 4]) == -3
+example max_prefix([]) == 0
+example max_prefix([3, -10, 4]) == 3
+example max_prefix([-1, -2, -3]) == 0
+example max_prefix([1, 2, 3]) == 6
+example max_prefix([-5, 10, -3, 4]) == 11
+example max_prefix([1000000000000000000, 1000000000000000000]) == 2000000000000000000
+
+law total_empty(xs: List[Int]) requires len(xs) == 0 => total(xs) == 0
+law max_prefix_nonneg(xs: List[Int]) => max_prefix(xs) >= 0
+law total_single(x: Int) => total([x]) == x
+law max_prefix_single(x: Int) => max_prefix([x]) == max(0, x)
+law total_concat(xs: List[Int], ys: List[Int]) => total(xs + ys) == total(xs) + total(ys)
+law max_prefix_neg_all(xs: List[Int]) requires all(xs, fn(x) => x < 0) => max_prefix(xs) == 0
+law max_prefix_pos_all(xs: List[Int]) requires all(xs, fn(x) => x >= 0) => max_prefix(xs) == total(xs)
+law max_prefix_at_least_first(xs: List[Int]) requires len(xs) > 0 => max_prefix(xs) >= xs[0]
+
+fn main() io {
+  let lines = read_lines()
+  let xs = parse_ints(lines)
+  print(total(xs))
+  print(max_prefix(xs))
+}

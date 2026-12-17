@@ -1,0 +1,78 @@
+type Entry = {key: Str, val: Str}
+
+fn lru_sim(cap: Int, ops: List[Str]) -> List[Str]
+  requires cap >= 0
+  requires all(ops, fn(line) => len(words(line)) >= 2)
+{
+  let order: List[Str] = []
+  let vals: Map[Str, Str] = {}
+  let out: List[Str] = []
+  for line in ops {
+    let ws = words(line)
+    if len(ws) == 0 {
+      continue
+    }
+    let cmd = ws[0]
+    if cmd == "GET" {
+      let k = ws[1]
+      if has(vals, k) {
+        push(out, vals[k])
+        let new_order: List[Str] = []
+        for x in order {
+          if x != k {
+            push(new_order, x)
+          }
+        }
+        push(new_order, k)
+        order = new_order
+      } else {
+        push(out, "-1")
+      }
+    } else {
+      if len(ws) < 3 {
+        continue
+      }
+      let k = ws[1]
+      let v = ws[2]
+      if cap == 0 {
+        continue
+      }
+      vals[k] = v
+      let new_order: List[Str] = []
+      for x in order {
+        if x != k {
+          push(new_order, x)
+        }
+      }
+      push(new_order, k)
+      order = new_order
+      while len(order) > cap {
+        let victim = order[0]
+        delete(vals, victim)
+        order = slice(order, 1, len(order))
+      }
+    }
+  }
+  return out
+}
+
+example lru_sim(2, ["PUT a 1", "PUT b 2", "GET a", "PUT c 3", "GET b", "GET c"]) == ["1", "-1", "3"]
+example lru_sim(0, ["PUT a 1", "GET a"]) == ["-1"]
+example lru_sim(1, ["PUT a 1", "PUT b 2", "GET a", "GET b"]) == ["-1", "2"]
+example lru_sim(2, ["PUT a 1", "GET a", "PUT b 2", "PUT c 3", "GET a", "GET b", "GET c"]) == ["1", "-1", "2", "3"]
+
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 {
+    return
+  }
+  let cap = unwrap_or(parse_int(trim(lines[0])), 0)
+  let ops: List[Str] = []
+  for i in range(1, len(lines)) {
+    push(ops, lines[i])
+  }
+  let results = lru_sim(cap, ops)
+  for r in results {
+    print(r)
+  }
+}

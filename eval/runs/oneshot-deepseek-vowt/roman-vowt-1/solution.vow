@@ -1,0 +1,191 @@
+// Roman numeral conversion, 1..3999
+
+type Num = {value: Int, sym: Str}
+
+fn symbols() -> List[Num] {
+  return [
+    {value: 1000, sym: "M"},
+    {value: 900, sym: "CM"},
+    {value: 500, sym: "D"},
+    {value: 400, sym: "CD"},
+    {value: 100, sym: "C"},
+    {value: 90, sym: "XC"},
+    {value: 50, sym: "L"},
+    {value: 40, sym: "XL"},
+    {value: 10, sym: "X"},
+    {value: 9, sym: "IX"},
+    {value: 5, sym: "V"},
+    {value: 4, sym: "IV"},
+    {value: 1, sym: "I"}
+  ]
+}
+
+fn to_roman(n: Int) -> Str
+  requires n >= 1 and n <= 3999
+{
+  let syms = symbols()
+  let mut result = ""
+  let mut rem = n
+  for s in syms {
+    while rem >= s.value {
+      result = result + s.sym
+      rem = rem - s.value
+    }
+  }
+  return result
+}
+
+fn digit_value(c: Str) -> Int {
+  if c == "I" { return 1 }
+  if c == "V" { return 5 }
+  if c == "X" { return 10 }
+  if c == "L" { return 50 }
+  if c == "C" { return 100 }
+  if c == "D" { return 500 }
+  if c == "M" { return 1000 }
+  return 0
+}
+
+fn from_roman(s: Str) -> Opt[Int] {
+  if len(s) == 0 { return None }
+  let cs = chars(s)
+  let mut total = 0
+  let mut i = 0
+  let n = len(cs)
+  while i < n {
+    let c = cs[i]
+    let v = digit_value(c)
+    if v == 0 { return None }
+    if i + 1 < n {
+      let v2 = digit_value(cs[i + 1])
+      if v2 == 0 { return None }
+      if v < v2 {
+        total = total + (v2 - v)
+        i = i + 2
+        continue
+      }
+    }
+    total = total + v
+    i = i + 1
+  }
+  // Canonical check: re-render and compare
+  if total < 1 or total > 3999 { return None }
+  if to_roman(total) != s { return None }
+  return Some(total)
+}
+
+fn is_canonical(s: Str) -> Bool {
+  return is_some(from_roman(s))
+}
+
+fn parse_positive(s: Str) -> Opt[Int] {
+  if len(s) == 0 { return None }
+  let cs = chars(s)
+  for c in cs {
+    if not is_digit(c) { return None }
+  }
+  if cs[0] == "0" { return None }
+  let o = parse_int(s)
+  if not is_some(o) { return None }
+  let v = unwrap_or(o, 0)
+  if v < 1 or v > 3999 { return None }
+  return Some(v)
+}
+
+fn process_line(line: Str) -> Str {
+  let toks = split(line, " ")
+  if len(toks) == 0 { return "ERR" }
+  let cmd = toks[0]
+  if cmd == "toroman" {
+    if len(toks) != 2 { return "ERR" }
+    let o = parse_positive(toks[1])
+    if not is_some(o) { return "ERR" }
+    return to_roman(unwrap_or(o, 0))
+  }
+  if cmd == "fromroman" {
+    if len(toks) != 2 { return "ERR" }
+    let o = from_roman(toks[1])
+    if not is_some(o) { return "ERR" }
+    return str(unwrap_or(o, 0))
+  }
+  if cmd == "add" {
+    if len(toks) != 3 { return "ERR" }
+    let a = from_roman(toks[1])
+    let b = from_roman(toks[2])
+    if not is_some(a) or not is_some(b) { return "ERR" }
+    let total = unwrap_or(a, 0) + unwrap_or(b, 0)
+    if total < 1 or total > 3999 { return "ERR" }
+    return to_roman(total)
+  }
+  return "ERR"
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 { continue }
+    print(process_line(t))
+  }
+}
+
+// ---- Examples ----
+
+example to_roman(1) == "I"
+example to_roman(4) == "IV"
+example to_roman(9) == "IX"
+example to_roman(14) == "XIV"
+example to_roman(40) == "XL"
+example to_roman(90) == "XC"
+example to_roman(400) == "CD"
+example to_roman(900) == "CM"
+example to_roman(1994) == "MCMXCIV"
+example to_roman(3999) == "MMMCMXCIX"
+example to_roman(3888) == "MMMDCCCLXXXVIII"
+
+example from_roman("I") == Some(1)
+example from_roman("XIV") == Some(14)
+example from_roman("MCMXCIV") == Some(1994)
+example from_roman("MMMCMXCIX") == Some(3999)
+example from_roman("IIII") == None
+example from_roman("IC") == None
+example from_roman("VX") == None
+example from_roman("MMMM") == None
+example from_roman("xiv") == None
+example from_roman("") == None
+example from_roman("ABC") == None
+example from_roman("IIV") == None
+example from_roman("VV") == None
+
+example process_line("toroman 1994") == "MCMXCIV"
+example process_line("fromroman XIV") == "14"
+example process_line("fromroman IIII") == "ERR"
+example process_line("add X V") == "XV"
+example process_line("add MMM MMM") == "ERR"
+example process_line("toroman 0") == "ERR"
+example process_line("toroman 4000") == "ERR"
+example process_line("toroman 01") == "ERR"
+example process_line("toroman -1") == "ERR"
+example process_line("toroman") == "ERR"
+example process_line("toroman 1 2") == "ERR"
+example process_line("fromroman") == "ERR"
+example process_line("add I") == "ERR"
+example process_line("add I II III") == "ERR"
+example process_line("foo 1") == "ERR"
+example process_line("") == "ERR"
+
+// ---- Laws ----
+
+law roundtrip(n: Int) requires n >= 1 and n <= 3999
+  => from_roman(to_roman(n)) == Some(n)
+
+law add_result(a: Int, b: Int)
+  requires a >= 1 and a <= 3999 and b >= 1 and b <= 3999 and a + b <= 3999
+  => process_line("add " + to_roman(a) + " " + to_roman(b)) == to_roman(a + b)
+
+law add_overflow(a: Int, b: Int)
+  requires a >= 1 and a <= 3999 and b >= 1 and b <= 3999 and a + b > 3999
+  => process_line("add " + to_roman(a) + " " + to_roman(b)) == "ERR"
+
+law toroman_parse(n: Int) requires n >= 1 and n <= 3999
+  => process_line("toroman " + str(n)) == to_roman(n)

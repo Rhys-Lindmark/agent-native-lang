@@ -1,0 +1,115 @@
+type Task = Map[Str, List[Str]]
+
+fn parse(input: List[Str]) -> Task {
+  let m: Map[Str, List[Str]] = {}
+  for line in input {
+    let t = trim(line)
+    if len(t) == 0 { continue }
+    let parts = split(t, ":")
+    let name = trim(parts[0])
+    let deps: List[Str] = []
+    if len(parts) > 1 {
+      let rest = trim(parts[1])
+      if len(rest) > 0 {
+        for d in words(rest) {
+          push(deps, d)
+        }
+      }
+    }
+    if has(m, name) {
+      let existing = m[name]
+      for d in deps {
+        if !contains(existing, d) {
+          push(existing, d)
+        }
+      }
+    } else {
+      m[name] = deps
+    }
+    for d in deps {
+      if !has(m, d) {
+        m[d] = []
+      }
+    }
+  }
+  return m
+}
+
+fn order(m: Task) -> Opt[List[Str]] {
+  let indeg: Map[Str, Int] = {}
+  let adj: Map[Str, List[Str]] = {}
+  let all_names: List[Str] = []
+  for k in keys(m) {
+    indeg[k] = 0
+    adj[k] = []
+    push(all_names, k)
+  }
+  for k in keys(m) {
+    for d in m[k] {
+      push(adj[d], k)
+      indeg[k] = indeg[k] + 1
+    }
+  }
+  let ready: List[Str] = []
+  for k in keys(indeg) {
+    if indeg[k] == 0 {
+      push(ready, k)
+    }
+  }
+  let result: List[Str] = []
+  while len(ready) > 0 {
+    let s = sort(ready)
+    let next = s[0]
+    let idx = index_of(ready, next)
+    remove_at(ready, idx)
+    push(result, next)
+    for n in adj[next] {
+      indeg[n] = indeg[n] - 1
+      if indeg[n] == 0 {
+        push(ready, n)
+      }
+    }
+  }
+  if len(result) != len(all_names) {
+    return None
+  }
+  return Some(result)
+}
+
+fn solve(input: List[Str]) -> List[Str] {
+  let m = parse(input)
+  let o = order(m)
+  match o {
+    None => { return ["CYCLE"] }
+    Some(r) => { return r }
+  }
+}
+
+example solve(["build: compile test", "test: compile", "compile:"]) == ["compile", "test", "build"]
+example solve(["a: b", "b: a"]) == ["CYCLE"]
+example solve(["a: a"]) == ["CYCLE"]
+example solve([]) == []
+example solve(["x:"]) == ["x"]
+example solve(["b:", "a:"]) == ["a", "b"]
+example solve(["c: a b", "a:", "b:"]) == ["a", "b", "c"]
+example solve(["a: b", "b:"]) == ["b", "a"]
+example solve(["x: y", "y: z", "z:"]) == ["z", "y", "x"]
+example solve(["a:", "a: b", "b:"]) == ["b", "a"]
+example solve(["", "a:", ""]) == ["a"]
+
+law parse_has_all_names(xs: List[Str]) requires all(xs, fn(l) => len(trim(l)) > 0 and find(l, ":") >= 0)
+  => all(keys(parse(xs)), fn(k) => has(parse(xs), k))
+
+law order_length(xs: List[Str]) requires all(xs, fn(l) => len(trim(l)) > 0 and find(l, ":") >= 0)
+  => match order(parse(xs)) {
+    None => true
+    Some(r) => len(r) == len(keys(parse(xs)))
+  }
+
+fn main() io {
+  let lines = read_lines()
+  let out = solve(lines)
+  for line in out {
+    print(line)
+  }
+}

@@ -1,0 +1,81 @@
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 { return }
+  let w = parse_int(lines[0])
+  if not is_some(w) { print("ERR"); return }
+  let width = unwrap_or(w, 0)
+  if width < 1 or width > 200 or str(width) != lines[0] { print("ERR"); return }
+
+  // Build paragraphs: a paragraph is a run of lines containing at least one word.
+  // Collect words per paragraph (in order), skipping empty lines between paragraphs.
+  let paragraphs: List[List[Str]] = []
+  let cur: List[Str] = []
+  let started = false
+  let i = 1
+  while i < len(lines) {
+    let ws = words(lines[i])
+    if len(ws) == 0 {
+      if started {
+        push(paragraphs, cur)
+        cur = []
+        started = false
+      }
+    } else {
+      for x in ws { push(cur, x) }
+      started = true
+    }
+    i = i + 1
+  }
+  if started { push(paragraphs, cur) }
+
+  // Wrap each paragraph greedily.
+  let out: List[Str] = []
+  let p = 0
+  while p < len(paragraphs) {
+    let wrapped = wrap(paragraphs[p], width)
+    for l in wrapped { push(out, l) }
+    p = p + 1
+    if p < len(paragraphs) { push(out, "") }
+  }
+  for l in out { print(l) }
+}
+
+fn wrap(ws: List[Str], width: Int) -> List[Str] {
+  let res: List[Str] = []
+  let line = ""
+  let have_line = false
+  let i = 0
+  while i < len(ws) {
+    let word = ws[i]
+    if len(word) > width {
+      // Long word: flush current line (if any), then cut word into pieces.
+      if have_line { push(res, line); line = ""; have_line = false }
+      let rest = cut(word, width, res)
+      line = rest
+      have_line = len(rest) > 0
+    } else {
+      if have_line and len(line) + 1 + len(word) <= width {
+        line = line + " " + word
+      } else {
+        if have_line { push(res, line) }
+        line = word
+        have_line = true
+      }
+    }
+    i = i + 1
+  }
+  if have_line { push(res, line) }
+  return res
+}
+
+// Cut a word into pieces of exactly `width` characters, pushing full pieces to res.
+// Returns the remainder (shorter than width, possibly empty).
+fn cut(word: Str, width: Int, var res: List[Str]) -> Str {
+  let n = len(word)
+  let k = 0
+  while (k + 1) * width <= n {
+    push(res, slice(word, k * width, (k + 1) * width))
+    k = k + 1
+  }
+  return slice(word, k * width, n)
+}

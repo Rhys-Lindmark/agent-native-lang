@@ -1,0 +1,2 @@
+{"ts": 1797466825.450537, "static_ok": false, "static_s": 0.032, "passed": 0, "total": 1, "src_bytes": 5559, "diag": "error[E260] at solution.vow:80:5: cannot assign to 'core_and_pre', declared with let\n  fix: declare it with var core_and_pre = ...\nerror[E260] at solution.vow:176:3: cannot assign to 'c', declared with let\n  fix: declare it with var c = ...\n2 errors; nothing was run\n"}
+{"ts": 1797466828.95172, "static_ok": true, "static_s": 0.052, "passed": 1, "total": 1, "src_bytes": 4541}

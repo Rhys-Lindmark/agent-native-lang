@@ -1,0 +1,2 @@
+{"ts": 1797467280.4172711, "static_ok": false, "static_s": 0.055, "passed": 0, "total": 1, "src_bytes": 7750, "diag": "error[E282] at solution.vow:246:3: return outside a function\nerror[E282] at solution.vow:253:28: return outside a function\nerror[E282] at solution.vow:260:18: return outside a function\nerror[E282] at solution.vow:270:3: return outside a function\n4 errors; nothing was run\n"}
+{"ts": 1797467286.211838, "static_ok": true, "static_s": 0.086, "passed": 1, "total": 1, "src_bytes": 7148}

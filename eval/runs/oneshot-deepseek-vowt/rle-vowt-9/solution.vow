@@ -1,0 +1,150 @@
+// Run-length encoding / decoding for ASCII letters.
+
+fn is_letter_char(c: Str) -> Bool {
+  return is_letter(c)
+}
+
+fn encode(s: Str) -> Str {
+  let cs = chars(s)
+  let out = ""
+  let i = 0
+  let n = len(cs)
+  while i < n {
+    let c = cs[i]
+    let j = i
+    while j < n and cs[j] == c {
+      j = j + 1
+    }
+    out = out + str(j - i) + c
+    i = j
+  }
+  return out
+}
+
+fn is_digit_char(c: Str) -> Bool {
+  return is_digit(c)
+}
+
+fn decode(s: Str) -> Opt[Str] {
+  let cs = chars(s)
+  let n = len(cs)
+  let i = 0
+  let out = ""
+  while i < n {
+    // must have at least one digit
+    if not is_digit_char(cs[i]) {
+      return None
+    }
+    // no leading zero
+    if cs[i] == "0" {
+      return None
+    }
+    let start = i
+    while i < n and is_digit_char(cs[i]) {
+      i = i + 1
+    }
+    let count_str = join(slice(cs, start, i), "")
+    let cnt_opt = parse_int(count_str)
+    match cnt_opt {
+      None => { return None }
+      Some(cnt) => {
+        if cnt < 1 {
+          return None
+        }
+        // must have a letter next
+        if i >= n {
+          return None
+        }
+        let c = cs[i]
+        if not is_letter(c) {
+          return None
+        }
+        out = out + repeat(c, cnt)
+        i = i + 1
+      }
+    }
+  }
+  return Some(out)
+}
+
+fn process_line(line: Str) -> Opt[Str] {
+  // line is "E s" or "D s"; returns None if line is empty (skip)
+  if len(line) == 0 {
+    return None
+  }
+  let cs = chars(line)
+  let cmd = cs[0]
+  if len(line) >= 2 and cs[1] == " " {
+    let rest = slice(cs, 2, len(cs))
+    let body = join(rest, "")
+    if cmd == "E" {
+      return Some(encode(body))
+    } else {
+      if cmd == "D" {
+        match decode(body) {
+          None => { return Some("ERR") }
+          Some(dec) => { return Some(dec) }
+        }
+      } else {
+        return Some("ERR")
+      }
+    }
+  } else {
+    // malformed line
+    if cmd == "E" {
+      return Some(encode(""))
+    } else {
+      if cmd == "D" {
+        match decode("") {
+          None => { return Some("ERR") }
+          Some(dec) => { return Some(dec) }
+        }
+      } else {
+        return Some("ERR")
+      }
+    }
+  }
+}
+
+// ---- examples ----
+
+example encode("") == ""
+example encode("aaab") == "3a1b"
+example encode("zzzzzzzzzzzz") == "12z"
+example encode("a") == "1a"
+example encode("abc") == "1a1b1c"
+example encode("aabb") == "2a2b"
+example decode("3a1b") == Some("aaab")
+example decode("12z") == Some("zzzzzzzzzzzz")
+example decode("0a") == None
+example decode("") == Some("")
+example decode("2a2a") == Some("aaaa")
+example decode("10a") == Some("aaaaaaaaaa")
+example decode("a") == None
+example decode("1") == None
+example decode("1A") == Some("A")
+example decode("01a") == None
+
+// ---- laws ----
+
+law encode_nonempty(s: Str) requires len(s) > 0 and all(chars(s), fn(c) => is_letter(c))
+  => len(encode(s)) > 0
+
+law encode_letters_only(s: Str) requires all(chars(s), fn(c) => is_letter(c))
+  => all(chars(encode(s)), fn(c) => is_letter(c) or is_digit(c))
+
+law decode_encode_roundtrip(s: Str) requires all(chars(s), fn(c) => is_letter(c))
+  => decode(encode(s)) == Some(s)
+
+law encode_at_least_two_per_run(s: Str) requires len(s) > 0 and all(chars(s), fn(c) => is_letter(c))
+  => len(encode(s)) >= 2
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    match process_line(line) {
+      None => { }
+      Some(out) => { print(out) }
+    }
+  }
+}

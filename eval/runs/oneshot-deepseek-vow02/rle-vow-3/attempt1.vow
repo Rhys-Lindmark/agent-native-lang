@@ -1,0 +1,96 @@
+fn is_letter(c: Str) -> Bool {
+  return is_letter(c)
+}
+
+fn encode(s: Str) -> Str {
+  let cs = chars(s)
+  let n = len(cs)
+  let out: List[Str] = []
+  let i = 0
+  while i < n {
+    let c = cs[i]
+    let j = i
+    while j < n and cs[j] == c {
+      j = j + 1
+    }
+    push(out, str(j - i))
+    push(out, c)
+    i = j
+  }
+  return join(out, "")
+}
+
+fn is_letter_char(c: Str) -> Bool {
+  if len(c) != 1 { return false }
+  let o = ord(c)
+  return (o >= 65 and o <= 90) or (o >= 97 and o <= 122)
+}
+
+fn decode(s: Str) -> Opt[Str] {
+  let cs = chars(s)
+  let n = len(cs)
+  let out: List[Str] = []
+  let i = 0
+  while i < n {
+    // parse count: must start with digit 1-9
+    let d = ord(cs[i])
+    if d < 48 or d > 57 { return None }
+    if d == 48 { return None }  // leading zero not allowed
+    let j = i
+    let count = 0
+    while j < n {
+      let dj = ord(cs[j])
+      if dj < 48 or dj > 57 { break }
+      count = count * 10 + (dj - 48)
+      j = j + 1
+    }
+    if j >= n { return None }  // no letter after digits
+    let letter = cs[j]
+    if not is_letter_char(letter) { return None }
+    push(out, repeat(letter, count))
+    i = j + 1
+  }
+  return Some(join(out, ""))
+}
+
+fn process_line(line: Str) -> Str {
+  if len(line) < 2 {
+    // could be "E " or "D " with empty rest, or invalid
+    if len(line) == 2 and (line[0] == "E" or line[0] == "D") and line[1] == " " {
+      if line[0] == "E" { return "" }
+      // D with empty => valid empty encoding
+      let r = decode("")
+      return unwrap_or(r, "ERR")
+    }
+    return "ERR"
+  }
+  let cmd = line[0]
+  let sp = line[1]
+  if sp != " " { return "ERR" }
+  let rest = slice(line, 2, len(line))
+  if cmd == "E" {
+    // validate: rest must be only letters
+    let ok = all(chars(rest), fn(c) => is_letter_char(c))
+    if not ok { return "ERR" }
+    return encode(rest)
+  } else if cmd == "D" {
+    let r = decode(rest)
+    match r {
+      Some(x) => return x,
+      None => return "ERR"
+    }
+  }
+  return "ERR"
+}
+
+fn main() io {
+  let lines = read_lines()
+  let out: List[Str] = []
+  for line in lines {
+    if len(line) == 0 { continue }
+    push(out, process_line(line))
+  }
+  for o in out {
+    print(o)
+  }
+}

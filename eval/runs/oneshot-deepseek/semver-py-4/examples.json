@@ -1,0 +1,6 @@
+[
+ {
+  "input": "1.0.0\n1.0.0-alpha\n1.0.0-alpha.1\n1.0.0-beta.11\n1.0.0-beta.2\n01.0.0\n2.0.0+build.5\n",
+  "output": "1.0.0-alpha\n1.0.0-alpha.1\n1.0.0-beta.2\n1.0.0-beta.11\n1.0.0\n2.0.0+build.5\ninvalid 1\n"
+ }
+]

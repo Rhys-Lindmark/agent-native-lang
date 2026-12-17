@@ -1,0 +1,2 @@
+{"ts": 1797466869.668704, "static_ok": false, "static_s": 0.067, "passed": 0, "total": 1, "src_bytes": 3157, "diag": "Traceback (most recent call last):\n  File \"<string>\", line 6, in <module>\n  File \"/Users/rhyslindmark/Documents/Code/agent-native-lang/eval/runs/oneshot-deepseek-pyt/paths-pyt-0/solution.py\", line 100, in selftest\n    assert count[3] == 2  # two direct edges of weight 2\n           ^^^^^^^^^^^^^\nAssertionError\n"}
+{"ts": 1797466873.8836899, "static_ok": true, "static_s": 0.161, "passed": 1, "total": 1, "src_bytes": 3119}

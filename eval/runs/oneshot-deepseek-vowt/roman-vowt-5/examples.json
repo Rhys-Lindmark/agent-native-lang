@@ -1,0 +1,6 @@
+[
+ {
+  "input": "toroman 1994\nfromroman XIV\nfromroman IIII\nadd X V\n",
+  "output": "MCMXCIV\n14\nERR\nXV\n"
+ }
+]

@@ -1,0 +1,35 @@
+fn main() io {
+  let lines = read_lines()
+  let xs: List[Int] = []
+  for line in lines {
+    let t = trim(line)
+    if len(t) > 0 {
+      match parse_int(t) {
+        Some(v) => push(xs, v),
+        None => {}
+      }
+    }
+  }
+  let total = sum(xs)
+  let best = max_prefix(xs)
+  print(total)
+  print(best)
+}
+
+fn max_prefix(xs: List[Int]) -> Int {
+  let best = 0
+  let cur = 0
+  for x in xs {
+    cur = cur + x
+    if cur > best {
+      best = cur
+    }
+  }
+  return best
+}
+
+example max_prefix([]) == 0
+example max_prefix([3, -10, 4]) == 3
+example max_prefix([-1, -2]) == 0
+example sum([]) == 0
+example sum([3, -10, 4]) == -3

@@ -1,0 +1,2 @@
+{"ts": 1797466963.579922, "static_ok": false, "static_s": 0.022, "passed": 0, "total": 2, "src_bytes": 1684, "diag": "error[E222] at solution.vow:65:9: unknown function 'main_ok'\n1 error; nothing was run\n"}
+{"ts": 1797466965.8898501, "static_ok": true, "static_s": 0.027, "passed": 2, "total": 2, "src_bytes": 1482}

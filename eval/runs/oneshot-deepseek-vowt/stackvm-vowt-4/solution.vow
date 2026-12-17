@@ -1,0 +1,311 @@
+// Stack machine interpreter
+
+type Inst = Push(Int) | Add | Sub | Mul | Div | Mod | Lt | Eq | Dup | Swap
+          | Over | Drop | Print | Jmp(Str) | Jz(Str) | Call(Str) | Ret | Halt
+
+type Prog = {insts: List[Inst], labels: Map[Str, Int]}
+
+type BuildResult = Bad(Str) | Good(Prog)
+
+// ---- Parsing helpers ----
+
+fn is_name_start(c: Str) -> Bool {
+  return is_letter(c) || c == "_"
+}
+
+fn is_name_char(c: Str) -> Bool {
+  return is_letter(c) || is_digit(c) || c == "_"
+}
+
+fn valid_name(s: Str) -> Bool {
+  let cs = chars(s)
+  if len(cs) == 0 { return false }
+  if !is_name_start(cs[0]) { return false }
+  for i in range(1, len(cs)) {
+    if !is_name_char(cs[i]) { return false }
+  }
+  return true
+}
+
+fn strip_comment(line: Str) -> Str {
+  let idx = find(line, "#")
+  if idx < 0 { return line }
+  return slice(line, 0, idx)
+}
+
+fn parse_inst(line: Str) -> Opt[Inst] {
+  let toks = words(line)
+  if len(toks) == 0 { return None }
+  let op = toks[0]
+  if op == "push" {
+    if len(toks) != 2 { return None }
+    match parse_int(toks[1]) {
+      Some(n) => return Some(Push(n)),
+      None => return None
+    }
+  }
+  if op == "add" { if len(toks) != 1 { return None } return Some(Add) }
+  if op == "sub" { if len(toks) != 1 { return None } return Some(Sub) }
+  if op == "mul" { if len(toks) != 1 { return None } return Some(Mul) }
+  if op == "div" { if len(toks) != 1 { return None } return Some(Div) }
+  if op == "mod" { if len(toks) != 1 { return None } return Some(Mod) }
+  if op == "lt"  { if len(toks) != 1 { return None } return Some(Lt) }
+  if op == "eq"  { if len(toks) != 1 { return None } return Some(Eq) }
+  if op == "dup" { if len(toks) != 1 { return None } return Some(Dup) }
+  if op == "swap"{ if len(toks) != 1 { return None } return Some(Swap) }
+  if op == "over"{ if len(toks) != 1 { return None } return Some(Over) }
+  if op == "drop"{ if len(toks) != 1 { return None } return Some(Drop) }
+  if op == "print"{ if len(toks) != 1 { return None } return Some(Print) }
+  if op == "ret" { if len(toks) != 1 { return None } return Some(Ret) }
+  if op == "halt"{ if len(toks) != 1 { return None } return Some(Halt) }
+  if op == "jmp" {
+    if len(toks) != 2 { return None }
+    return Some(Jmp(toks[1]))
+  }
+  if op == "jz" {
+    if len(toks) != 2 { return None }
+    return Some(Jz(toks[1]))
+  }
+  if op == "call" {
+    if len(toks) != 2 { return None }
+    return Some(Call(toks[1]))
+  }
+  return None
+}
+
+fn label_of(line: Str) -> Opt[Str] {
+  if !ends_with(line, ":") { return None }
+  let name = slice(line, 0, len(line) - 1)
+  if valid_name(name) { return Some(name) }
+  return None
+}
+
+type Item = Lbl(Str) | I(Inst)
+
+fn build(lines: List[Str]) -> BuildResult {
+  let items: List[Item] = []
+  let bad = false
+  for line in lines {
+    let s = trim(strip_comment(line))
+    if s == "" { continue }
+    match label_of(s) {
+      Some(name) => push(items, Lbl(name)),
+      None => {
+        match parse_inst(s) {
+          Some(inst) => push(items, I(inst)),
+          None => { bad = true; push(items, I(Halt)) }
+        }
+      }
+    }
+  }
+  let label_pos: Map[Str, Int] = {}
+  let dup = false
+  let inst_count = 0
+  for it in items {
+    match it {
+      Lbl(name) => {
+        if has(label_pos, name) { dup = true }
+        else { label_pos[name] = inst_count }
+      },
+      I(_) => { inst_count = inst_count + 1 }
+    }
+  }
+  if dup { return Bad("ERR duplicate label") }
+  if bad { return Bad("ERR bad instruction") }
+  let insts: List[Inst] = []
+  for it in items {
+    match it {
+      Lbl(_) => {},
+      I(inst) => push(insts, inst)
+    }
+  }
+  for inst in insts {
+    let target = match inst {
+      Jmp(l) => Some(l),
+      Jz(l) => Some(l),
+      Call(l) => Some(l),
+      _ => None
+    }
+    match target {
+      Some(l) => {
+        if !has(label_pos, l) { return Bad("ERR unknown label") }
+      },
+      None => {}
+    }
+  }
+  return Good({insts: insts, labels: label_pos})
+}
+
+// ---- Execution ----
+
+fn run(prog: Prog) io {
+  let insts = prog.insts
+  let labels = prog.labels
+  let stack: List[Int] = []
+  let calls: List[Int] = []
+  let pc = 0
+  let steps = 0
+  let n = len(insts)
+  while pc < n {
+    steps = steps + 1
+    if steps > 100000 {
+      print("ERR step limit")
+      return
+    }
+    let inst = insts[pc]
+    match inst {
+      Push(v) => { push(stack, v); pc = pc + 1 },
+      Add => {
+        if len(stack) < 2 { print("ERR stack underflow"); return }
+        let b = pop(stack)
+        let a = pop(stack)
+        push(stack, a + b)
+        pc = pc + 1
+      },
+      Sub => {
+        if len(stack) < 2 { print("ERR stack underflow"); return }
+        let b = pop(stack)
+        let a = pop(stack)
+        push(stack, a - b)
+        pc = pc + 1
+      },
+      Mul => {
+        if len(stack) < 2 { print("ERR stack underflow"); return }
+        let b = pop(stack)
+        let a = pop(stack)
+        push(stack, a * b)
+        pc = pc + 1
+      },
+      Div => {
+        if len(stack) < 2 { print("ERR stack underflow"); return }
+        let b = pop(stack)
+        let a = pop(stack)
+        if b == 0 { print("ERR division by zero"); return }
+        push(stack, quot(a, b))
+        pc = pc + 1
+      },
+      Mod => {
+        if len(stack) < 2 { print("ERR stack underflow"); return }
+        let b = pop(stack)
+        let a = pop(stack)
+        if b == 0 { print("ERR division by zero"); return }
+        push(stack, rem(a, b))
+        pc = pc + 1
+      },
+      Lt => {
+        if len(stack) < 2 { print("ERR stack underflow"); return }
+        let b = pop(stack)
+        let a = pop(stack)
+        push(stack, if a < b { 1 } else { 0 })
+        pc = pc + 1
+      },
+      Eq => {
+        if len(stack) < 2 { print("ERR stack underflow"); return }
+        let b = pop(stack)
+        let a = pop(stack)
+        push(stack, if a == b { 1 } else { 0 })
+        pc = pc + 1
+      },
+      Dup => {
+        if len(stack) < 1 { print("ERR stack underflow"); return }
+        push(stack, stack[len(stack) - 1])
+        pc = pc + 1
+      },
+      Swap => {
+        if len(stack) < 2 { print("ERR stack underflow"); return }
+        let b = pop(stack)
+        let a = pop(stack)
+        push(stack, b)
+        push(stack, a)
+        pc = pc + 1
+      },
+      Over => {
+        if len(stack) < 2 { print("ERR stack underflow"); return }
+        push(stack, stack[len(stack) - 2])
+        pc = pc + 1
+      },
+      Drop => {
+        if len(stack) < 1 { print("ERR stack underflow"); return }
+        let _ = pop(stack)
+        pc = pc + 1
+      },
+      Print => {
+        if len(stack) < 1 { print("ERR stack underflow"); return }
+        let v = pop(stack)
+        print(v)
+        pc = pc + 1
+      },
+      Jmp(l) => { pc = labels[l] },
+      Jz(l) => {
+        if len(stack) < 1 { print("ERR stack underflow"); return }
+        let v = pop(stack)
+        if v == 0 { pc = labels[l] } else { pc = pc + 1 }
+      },
+      Call(l) => {
+        if len(calls) >= 1000 { print("ERR call depth"); return }
+        push(calls, pc + 1)
+        pc = labels[l]
+      },
+      Ret => {
+        if len(calls) == 0 { print("ERR return without call"); return }
+        let ret = pop(calls)
+        pc = ret
+      },
+      Halt => { return }
+    }
+  }
+}
+
+fn main() io {
+  let lines = read_lines()
+  match build(lines) {
+    Bad(msg) => print(msg),
+    Good(prog) => run(prog)
+  }
+}
+
+// ---- Helpers for examples ----
+
+fn insts_of(r: BuildResult) -> List[Inst] {
+  match r {
+    Good(p) => p.insts,
+    Bad(_) => []
+  }
+}
+
+fn err_of(r: BuildResult) -> Str {
+  match r {
+    Bad(m) => m,
+    Good(_) => ""
+  }
+}
+
+// ---- Examples ----
+
+example insts_of(build(["push 2", "push 3", "add"])) == [Push(2), Push(3), Add]
+example err_of(build(["a:", "b:", "a:", "halt"])) == "ERR duplicate label"
+example err_of(build(["push x"])) == "ERR bad instruction"
+example err_of(build(["add extra"])) == "ERR bad instruction"
+example err_of(build(["jmp nowhere"])) == "ERR unknown label"
+example err_of(build(["push 1", "jz nowhere"])) == "ERR unknown label"
+example err_of(build(["call nowhere"])) == "ERR unknown label"
+example insts_of(build(["# comment", "", "  push 5  # trailing"])) == [Push(5)]
+example insts_of(build(["loop:", "push 1", "jmp loop"])) == [Push(1), Jmp("loop")]
+example insts_of(build(["push -3"])) == [Push(-3)]
+example err_of(build(["push 0xFF"])) == "ERR bad instruction"
+example err_of(build(["push 1", "bogus"])) == "ERR bad instruction"
+example err_of(build(["halt", "jmp nowhere"])) == "ERR unknown label"
+example insts_of(build(["my_label:", "halt"])) == [Halt]
+
+// ---- Laws ----
+
+// Trimming/comment stripping is idempotent.
+law strip_idempotent(s: Str) => strip_comment(strip_comment(s)) == strip_comment(s)
+
+// valid_name rejects strings starting with a digit or other non-name char.
+law name_needs_letter(s: Str) requires len(chars(s)) > 0 && !is_name_start(chars(s)[0])
+  => !valid_name(s)
+
+// A valid name parses back to itself through label_of.
+law label_roundtrip(s: Str) requires valid_name(s)
+  => label_of(s + ":") == Some(s)

@@ -1,0 +1,89 @@
+fn parse_amount(s: Str) -> Opt[Int] {
+  let n = parse_int(s)
+  match n {
+    None => None
+    Some(v) => if v > 0 { Some(v) } else { None }
+  }
+}
+
+fn main() io {
+  let lines = read_lines()
+  let accounts: Map[Str, Int] = {}
+  for line in lines {
+    let t = words(line)
+    if len(t) == 0 { continue }
+    let cmd = t[0]
+    if cmd == "OPEN" {
+      let name = t[1]
+      if has(accounts, name) {
+        print("ERR exists")
+      } else {
+        accounts[name] = 0
+        print("OK")
+      }
+    } else if cmd == "DEPOSIT" {
+      let name = t[1]
+      if not has(accounts, name) {
+        print("ERR unknown")
+      } else {
+        let amt = parse_amount(t[2])
+        match amt {
+          None => print("ERR amount")
+          Some(v) => {
+            accounts[name] = accounts[name] + v
+            print("OK")
+          }
+        }
+      }
+    } else if cmd == "WITHDRAW" {
+      let name = t[1]
+      if not has(accounts, name) {
+        print("ERR unknown")
+      } else {
+        let amt = parse_amount(t[2])
+        match amt {
+          None => print("ERR amount")
+          Some(v) => {
+            if v > accounts[name] {
+              print("ERR insufficient")
+            } else {
+              accounts[name] = accounts[name] - v
+              print("OK")
+            }
+          }
+        }
+      }
+    } else if cmd == "TRANSFER" {
+      let from = t[1]
+      let to = t[2]
+      if not has(accounts, from) or not has(accounts, to) {
+        print("ERR unknown")
+      } else if from == to {
+        print("ERR self")
+      } else {
+        let amt = parse_amount(t[3])
+        match amt {
+          None => print("ERR amount")
+          Some(v) => {
+            if v > accounts[from] {
+              print("ERR insufficient")
+            } else {
+              accounts[from] = accounts[from] - v
+              accounts[to] = accounts[to] + v
+              print("OK")
+            }
+          }
+        }
+      }
+    } else if cmd == "BALANCE" {
+      let name = t[1]
+      if not has(accounts, name) {
+        print("ERR unknown")
+      } else {
+        print(str(accounts[name]))
+      }
+    }
+  }
+  let total = fold(values(accounts), 0, fn(acc, v) => acc + v)
+  print("TOTAL " + str(total))
+}

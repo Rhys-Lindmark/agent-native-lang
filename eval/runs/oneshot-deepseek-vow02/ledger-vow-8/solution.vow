@@ -1,0 +1,80 @@
+type Account = {bal: Int}
+
+fn parse_amt(s: Str) -> Opt[Int] {
+  return parse_int(s)
+}
+
+fn main() io {
+  let lines = read_lines()
+  let accounts: Map[Str, Int] = {}
+  let order: List[Str] = []
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 { continue }
+    let parts = words(t)
+    let cmd = parts[0]
+    if cmd == "OPEN" {
+      let name = parts[1]
+      if has(accounts, name) {
+        print("ERR exists")
+      } else {
+        accounts[name] = 0
+        push(order, name)
+        print("OK")
+      }
+    } else if cmd == "DEPOSIT" {
+      let name = parts[1]
+      let amt = parse_amt(parts[2])
+      if not has(accounts, name) {
+        print("ERR unknown")
+      } else if not is_some(amt) or unwrap_or(amt, 0) <= 0 {
+        print("ERR amount")
+      } else {
+        accounts[name] = accounts[name] + unwrap_or(amt, 0)
+        print("OK")
+      }
+    } else if cmd == "WITHDRAW" {
+      let name = parts[1]
+      let amt = parse_amt(parts[2])
+      if not has(accounts, name) {
+        print("ERR unknown")
+      } else if not is_some(amt) or unwrap_or(amt, 0) <= 0 {
+        print("ERR amount")
+      } else if unwrap_or(amt, 0) > accounts[name] {
+        print("ERR insufficient")
+      } else {
+        accounts[name] = accounts[name] - unwrap_or(amt, 0)
+        print("OK")
+      }
+    } else if cmd == "TRANSFER" {
+      let from = parts[1]
+      let to = parts[2]
+      let amt = parse_amt(parts[3])
+      if not has(accounts, from) or not has(accounts, to) {
+        print("ERR unknown")
+      } else if from == to {
+        print("ERR self")
+      } else if not is_some(amt) or unwrap_or(amt, 0) <= 0 {
+        print("ERR amount")
+      } else if unwrap_or(amt, 0) > accounts[from] {
+        print("ERR insufficient")
+      } else {
+        accounts[from] = accounts[from] - unwrap_or(amt, 0)
+        accounts[to] = accounts[to] + unwrap_or(amt, 0)
+        print("OK")
+      }
+    } else if cmd == "BALANCE" {
+      let name = parts[1]
+      if not has(accounts, name) {
+        print("ERR unknown")
+      } else {
+        print(accounts[name])
+      }
+    }
+  }
+  let total = 0
+  for name in order {
+    total = total + accounts[name]
+  }
+  print("TOTAL " + str(total))
+}

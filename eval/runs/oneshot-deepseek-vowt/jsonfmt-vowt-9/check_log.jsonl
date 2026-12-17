@@ -1,0 +1,2 @@
+{"ts": 1797467102.731668, "static_ok": false, "static_s": 0.023, "passed": 0, "total": 2, "src_bytes": 12399, "diag": "error[E112] at solution.vow:154:39: expected end of line but found '|'\n  fix: put each statement on its own line\n1 error; nothing was run\n"}
+{"ts": 1797467110.9501529, "static_ok": false, "static_s": 0.025, "passed": 0, "total": 2, "src_bytes": 11522, "diag": "error[E124] at solution.vow:391:3: expected fn, type, law or example at top level but found 'requires'\n  fix: statements go inside fn main() io { ... }\n1 error; nothing was run\n"}

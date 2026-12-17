@@ -1,0 +1,165 @@
+// Bank ledger simulation
+
+type Cmd = Open(Str) | Deposit(Str, Int) | Withdraw(Str, Int) | Transfer(Str, Str, Int) | Balance(Str) | Bad
+
+fn parse_cmd(line: Str) -> Cmd {
+  let toks = words(line)
+  if len(toks) == 0 { return Bad }
+  let name = toks[0]
+  if name == "OPEN" && len(toks) == 2 { return Open(toks[1]) }
+  if name == "DEPOSIT" && len(toks) == 3 {
+    match parse_int(toks[2]) {
+      Some(n) => return Deposit(toks[1], n),
+      None => return Bad
+    }
+  }
+  if name == "WITHDRAW" && len(toks) == 3 {
+    match parse_int(toks[2]) {
+      Some(n) => return Withdraw(toks[1], n),
+      None => return Bad
+    }
+  }
+  if name == "TRANSFER" && len(toks) == 4 {
+    match parse_int(toks[3]) {
+      Some(n) => return Transfer(toks[1], toks[2], n),
+      None => return Bad
+    }
+  }
+  if name == "BALANCE" && len(toks) == 2 { return Balance(toks[1]) }
+  return Bad
+}
+
+// Apply one command to the ledger. Returns the output line.
+fn apply(var accounts: Map[Str, Int], cmd: Cmd) -> Str {
+  match cmd {
+    Open(name) => {
+      if has(accounts, name) { return "ERR exists" }
+      accounts[name] = 0
+      return "OK"
+    },
+    Deposit(name, amt) => {
+      if !has(accounts, name) { return "ERR unknown" }
+      if amt <= 0 { return "ERR amount" }
+      accounts[name] = accounts[name] + amt
+      return "OK"
+    },
+    Withdraw(name, amt) => {
+      if !has(accounts, name) { return "ERR unknown" }
+      if amt <= 0 { return "ERR amount" }
+      if amt > accounts[name] { return "ERR insufficient" }
+      accounts[name] = accounts[name] - amt
+      return "OK"
+    },
+    Transfer(from, to, amt) => {
+      if !has(accounts, from) { return "ERR unknown" }
+      if !has(accounts, to) { return "ERR unknown" }
+      if from == to { return "ERR self" }
+      if amt <= 0 { return "ERR amount" }
+      if amt > accounts[from] { return "ERR insufficient" }
+      accounts[from] = accounts[from] - amt
+      accounts[to] = accounts[to] + amt
+      return "OK"
+    },
+    Balance(name) => {
+      if !has(accounts, name) { return "ERR unknown" }
+      return str(accounts[name])
+    },
+    Bad => return "ERR unknown"
+  }
+}
+
+fn total(accounts: Map[Str, Int]) -> Int {
+  return fold(values(accounts), 0, fn(acc, v) => acc + v)
+}
+
+fn main() io {
+  let lines = read_lines()
+  let accounts: Map[Str, Int] = {}
+  for line in lines {
+    if trim(line) == "" { continue }
+    let cmd = parse_cmd(line)
+    let out = apply(accounts, cmd)
+    print(out)
+  }
+  print("TOTAL " + str(total(accounts)))
+}
+
+// ---- Rules as examples ----
+
+example parse_cmd("OPEN a") == Open("a")
+example parse_cmd("DEPOSIT a 100") == Deposit("a", 100)
+example parse_cmd("WITHDRAW b 50") == Withdraw("b", 50)
+example parse_cmd("TRANSFER a b 30") == Transfer("a", "b", 30)
+example parse_cmd("BALANCE b") == Balance("b")
+
+example apply({}, Open("a")) == "OK"
+example apply({"a": 0}, Open("a")) == "ERR exists"
+example apply({}, Deposit("a", 10)) == "ERR unknown"
+example apply({"a": 0}, Deposit("a", 10)) == "OK"
+example apply({"a": 0}, Deposit("a", 0)) == "ERR amount"
+example apply({"a": 0}, Deposit("a", -5)) == "ERR amount"
+example apply({"a": 100}, Withdraw("a", 50)) == "OK"
+example apply({"a": 100}, Withdraw("a", 150)) == "ERR insufficient"
+example apply({"a": 100}, Withdraw("a", 0)) == "ERR amount"
+example apply({}, Withdraw("a", 10)) == "ERR unknown"
+example apply({"a": 100, "b": 0}, Transfer("a", "b", 30)) == "OK"
+example apply({"a": 100, "b": 0}, Transfer("a", "b", 200)) == "ERR insufficient"
+example apply({"a": 100, "b": 0}, Transfer("a", "b", 0)) == "ERR amount"
+example apply({"a": 100, "b": 0}, Transfer("a", "a", 10)) == "ERR self"
+example apply({"a": 100}, Transfer("a", "z", 10)) == "ERR unknown"
+example apply({"a": 100}, Transfer("z", "a", 10)) == "ERR unknown"
+example apply({"a": 42}, Balance("a")) == "42"
+example apply({}, Balance("a")) == "ERR unknown"
+
+// ---- Laws ----
+
+// A successful deposit increases the balance by exactly amt.
+law deposit_adds(name: Str, amt: Int, bal: Int)
+  requires amt > 0 && bal >= 0
+  => {
+    let m: Map[Str, Int] = {name: bal}
+    let r = apply(m, Deposit(name, amt))
+    r == "OK" && m[name] == bal + amt
+  }
+
+// A successful withdrawal decreases the balance by exactly amt.
+law withdraw_subtracts(name: Str, amt: Int, bal: Int)
+  requires amt > 0 && bal >= amt
+  => {
+    let m: Map[Str, Int] = {name: bal}
+    let r = apply(m, Withdraw(name, amt))
+    r == "OK" && m[name] == bal - amt
+  }
+
+// Failed commands change nothing: insufficient withdraw.
+law failed_withdraw_unchanged(name: Str, amt: Int, bal: Int)
+  requires amt > bal && amt > 0 && bal >= 0
+  => {
+    let m: Map[Str, Int] = {name: bal}
+    let r = apply(m, Withdraw(name, amt))
+    r == "ERR insufficient" && m[name] == bal
+  }
+
+// A successful transfer conserves total and moves amt.
+law transfer_conserves(from: Str, to: Str, amt: Int, fb: Int, tb: Int)
+  requires from != to && amt > 0 && fb >= amt && tb >= 0
+  => {
+    let m: Map[Str, Int] = {from: fb, to: tb}
+    let r = apply(m, Transfer(from, to, amt))
+    r == "OK" && m[from] == fb - amt && m[to] == tb + amt
+  }
+
+// OPEN of a fresh name yields OK and sets balance 0.
+law open_fresh(name: Str)
+  => {
+    let m: Map[Str, Int] = {}
+    let r = apply(m, Open(name))
+    r == "OK" && m[name] == 0
+  }
+
+// Total of an empty ledger is 0.
+law total_empty()
+  => {
+    let m: Map[Str, Int] = {}
+    total(m) == 0
+  }

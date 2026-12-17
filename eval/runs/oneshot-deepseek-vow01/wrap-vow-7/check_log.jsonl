@@ -1,0 +1,2 @@
+{"ts": 1797466855.8391302, "static_ok": false, "static_s": 0.028, "passed": 0, "total": 1, "src_bytes": 3779, "diag": "error[E260] at solution.vow:25:9: cannot assign to 'current_word', declared with let\n  fix: declare it with var current_word = ...\n1 error; nothing was run\n"}
+{"ts": 1797466859.482205, "static_ok": true, "static_s": 0.128, "passed": 1, "total": 1, "src_bytes": 3180}

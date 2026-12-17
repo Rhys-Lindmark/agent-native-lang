@@ -1,0 +1,108 @@
+fn valid_width(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  if len(s) > 3 { return false }
+  if s == "0" { return false }
+  if len(s) > 1 and s[0] == "0" { return false }
+  for c in chars(s) {
+    if not is_digit(c) { return false }
+  }
+  let n = unwrap_or(parse_int(s), -1)
+  return n >= 1 and n <= 200
+}
+
+fn is_word_char(c: Str) -> Bool {
+  return c != " " and c != "\n"
+}
+
+fn split_paragraphs(lines: List[Str]) -> List[List[Str]] {
+  var paras: List[List[Str]] = []
+  var cur: List[Str] = []
+  for line in lines {
+    let ws = words(line)
+    if len(ws) == 0 {
+      if len(cur) > 0 {
+        push(paras, cur)
+        cur = []
+      }
+    } else {
+      for w in ws { push(cur, w) }
+    }
+  }
+  if len(cur) > 0 { push(paras, cur) }
+  return paras
+}
+
+fn wrap_paragraph(ws: List[Str], w: Int) -> List[Str] {
+  var out: List[Str] = []
+  var cur = ""
+  for word in ws {
+    if len(word) > w {
+      // flush current line if nonempty
+      if len(cur) > 0 {
+        push(out, cur)
+        cur = ""
+      }
+      // cut into pieces of exactly w
+      var i = 0
+      while i < len(word) {
+        let piece = slice(word, i, min(i + w, len(word)))
+        if len(piece) == w {
+          push(out, piece)
+          i = i + w
+        } else {
+          // remainder begins next line
+          cur = piece
+          i = len(word)
+        }
+      }
+    } else {
+      if len(cur) == 0 {
+        cur = word
+      } else if len(cur) + 1 + len(word) <= w {
+        cur = cur + " " + word
+      } else {
+        push(out, cur)
+        cur = word
+      }
+    }
+  }
+  if len(cur) > 0 { push(out, cur) }
+  return out
+}
+
+fn main() io {
+  let all = read_all()
+  // split first line
+  let nl = find(all, "\n")
+  var first = ""
+  var rest = ""
+  if nl == -1 {
+    first = all
+    rest = ""
+  } else {
+    first = slice(all, 0, nl)
+    rest = slice(all, nl + 1, len(all))
+  }
+  // strip trailing \r from first line if present
+  if len(first) > 0 and first[len(first) - 1] == "\r" {
+    first = slice(first, 0, len(first) - 1)
+  }
+  if not valid_width(first) {
+    print("ERR")
+    return
+  }
+  let w = unwrap_or(parse_int(first), 1)
+  let lines = split(rest, "\n")
+  let paras = split_paragraphs(lines)
+  var first_para = true
+  for p in paras {
+    if not first_para {
+      print("")
+    }
+    first_para = false
+    let wrapped = wrap_paragraph(p, w)
+    for l in wrapped {
+      print(l)
+    }
+  }
+}

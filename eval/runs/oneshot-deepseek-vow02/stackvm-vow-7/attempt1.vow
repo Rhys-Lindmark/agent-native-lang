@@ -1,0 +1,212 @@
+type Instr = Push(Int) | Op(Str) | Jmp(Str) | Jz(Str) | Call(Str) | Ret | Halt
+
+type Prog = {instrs: List[Instr], labels: Map[Str, Int]}
+
+fn is_alpha(c: Str) -> Bool { return is_letter(c) || c == "_" }
+
+fn is_alnum(c: Str) -> Bool { return is_letter(c) || is_digit(c) || c == "_" }
+
+fn valid_label(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  let cs = chars(s)
+  if not is_alpha(cs[0]) { return false }
+  var i = 1
+  while i < len(cs) {
+    if not is_alnum(cs[i]) { return false }
+    i = i + 1
+  }
+  return true
+}
+
+fn strip_comment(line: Str) -> Str {
+  let idx = find(line, "#")
+  if idx < 0 { return line }
+  return slice(line, 0, idx)
+}
+
+fn parse_int_full(s: Str) -> Opt[Int] {
+  let cs = chars(s)
+  if len(cs) == 0 { return None }
+  var start = 0
+  if cs[0] == "-" {
+    if len(cs) == 1 { return None }
+    start = 1
+  }
+  var i = start
+  while i < len(cs) {
+    if not is_digit(cs[i]) { return None }
+    i = i + 1
+  }
+  return parse_int(s)
+}
+
+fn parse_instr(toks: List[Str]) -> Opt[Instr] {
+  if len(toks) == 0 { return None }
+  let op = toks[0]
+  if op == "push" {
+    if len(toks) != 2 { return None }
+    let v = parse_int_full(toks[1])
+    if is_some(v) { return Some(Push(unwrap_or(v, 0))) }
+    return None
+  }
+  if op == "add" || op == "sub" || op == "mul" || op == "div" || op == "mod"
+    || op == "lt" || op == "eq" || op == "dup" || op == "swap"
+    || op == "over" || op == "drop" || op == "print" || op == "ret" || op == "halt" {
+    if len(toks) != 1 { return None }
+    if op == "ret" { return Some(Ret) }
+    if op == "halt" { return Some(Halt) }
+    return Some(Op(op))
+  }
+  if op == "jmp" || op == "jz" || op == "call" {
+    if len(toks) != 2 { return None }
+    if op == "jmp" { return Some(Jmp(toks[1])) }
+    if op == "jz" { return Some(Jz(toks[1])) }
+    return Some(Call(toks[1]))
+  }
+  return None
+}
+
+fn label_of(name: Str) -> Str {
+  return slice(name, 0, len(name) - 1)
+}
+
+type BuildResult = Ok(Prog) | Duplicate | BadInstr | UnknownLabel
+
+fn build(lines: List[Str]) -> BuildResult {
+  var labels: Map[Str, Int] = {}
+  var instrs: List[Instr] = []
+  var label_names: List[Str] = []
+  for raw in lines {
+    let stripped = trim(strip_comment(raw))
+    if len(stripped) == 0 { continue }
+    if ends_with(stripped, ":") {
+      let name = label_of(stripped)
+      if valid_label(name) {
+        if has(labels, name) { return Duplicate }
+        labels[name] = len(instrs)
+        label_names = label_names + [name]
+        continue
+      }
+    }
+    let toks = words(stripped)
+    let ins = parse_instr(toks)
+    match ins {
+      Some(x) => { instrs = instrs + [x] }
+      None => { return BadInstr }
+    }
+  }
+  for ins in instrs {
+    match ins {
+      Jmp(l) => { if not has(labels, l) { return UnknownLabel } }
+      Jz(l) => { if not has(labels, l) { return UnknownLabel } }
+      Call(l) => { if not has(labels, l) { return UnknownLabel } }
+      _ => {}
+    }
+  }
+  return Ok({instrs: instrs, labels: labels})
+}
+
+type StepResult = Halt | Error(Str)
+
+fn run_prog(p: Prog) -> StepResult {
+  var stack: List[Int] = []
+  var calls: List[Int] = []
+  var pc = 0
+  var steps = 0
+  let n = len(p.instrs)
+  while pc < n {
+    if steps >= 100000 { return Error("ERR step limit") }
+    steps = steps + 1
+    let ins = p.instrs[pc]
+    match ins {
+      Push(v) => { stack = stack + [v]; pc = pc + 1 }
+      Halt => { return Halt }
+      Ret => {
+        if len(calls) == 0 { return Error("ERR return without call") }
+        pc = calls[len(calls) - 1]
+        calls = slice(calls, 0, len(calls) - 1)
+      }
+      Jmp(l) => { pc = get_or(p.labels, l, 0) }
+      Jz(l) => {
+        if len(stack) < 1 { return Error("ERR stack underflow") }
+        let v = stack[len(stack) - 1]
+        stack = slice(stack, 0, len(stack) - 1)
+        if v == 0 { pc = get_or(p.labels, l, 0) } else { pc = pc + 1 }
+      }
+      Call(l) => {
+        if len(calls) >= 1000 { return Error("ERR call depth") }
+        calls = calls + [pc + 1]
+        pc = get_or(p.labels, l, 0)
+      }
+      Op(o) => {
+        if o == "dup" {
+          if len(stack) < 1 { return Error("ERR stack underflow") }
+          stack = stack + [stack[len(stack) - 1]]
+          pc = pc + 1
+        } else if o == "drop" {
+          if len(stack) < 1 { return Error("ERR stack underflow") }
+          stack = slice(stack, 0, len(stack) - 1)
+          pc = pc + 1
+        } else if o == "swap" {
+          if len(stack) < 2 { return Error("ERR stack underflow") }
+          let a = stack[len(stack) - 2]
+          let b = stack[len(stack) - 1]
+          stack[len(stack) - 2] = b
+          stack[len(stack) - 1] = a
+          pc = pc + 1
+        } else if o == "over" {
+          if len(stack) < 2 { return Error("ERR stack underflow") }
+          stack = stack + [stack[len(stack) - 2]]
+          pc = pc + 1
+        } else if o == "print" {
+          if len(stack) < 1 { return Error("ERR stack underflow") }
+          let v = stack[len(stack) - 1]
+          stack = slice(stack, 0, len(stack) - 1)
+          print(v)
+          pc = pc + 1
+        } else {
+          if len(stack) < 2 { return Error("ERR stack underflow") }
+          let b = stack[len(stack) - 1]
+          let a = stack[len(stack) - 2]
+          stack = slice(stack, 0, len(stack) - 2)
+          if o == "add" { stack = stack + [a + b] }
+          else if o == "sub" { stack = stack + [a - b] }
+          else if o == "mul" { stack = stack + [a * b] }
+          else if o == "div" {
+            if b == 0 { return Error("ERR division by zero") }
+            stack = stack + [quot(a, b)]
+          }
+          else if o == "mod" {
+            if b == 0 { return Error("ERR division by zero") }
+            stack = stack + [rem(a, b)]
+          }
+          else if o == "lt" {
+            if a < b { stack = stack + [1] } else { stack = stack + [0] }
+          }
+          else if o == "eq" {
+            if a == b { stack = stack + [1] } else { stack = stack + [0] }
+          }
+          pc = pc + 1
+        }
+      }
+    }
+  }
+  return Halt
+}
+
+fn main() io {
+  let lines = read_lines()
+  let res = build(lines)
+  match res {
+    Duplicate => { print("ERR duplicate label") }
+    BadInstr => { print("ERR bad instruction") }
+    UnknownLabel => { print("ERR unknown label") }
+    Ok(p) => {
+      let r = run_prog(p)
+      match r {
+        Halt => {}
+        Error(msg) => { print(msg) }
+      }
+    }
+  }
+}

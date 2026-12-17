@@ -33,13 +33,14 @@ def own_check_failure(lang: str, src: Path, bd: Path) -> str | None:
         # compile errors are not the agent's own checks
         r = subprocess.run(["python3", "-m", "py_compile", str(src)], capture_output=True)
         return None if r.returncode else "selftest"
-    m = re.search(r"error\[(E5\d\d)\]", d)
+    m = re.search(r"error\[(E5\d\d)\]", d)  # vow / vowt
     return m.group(1) if m else None
 
 
 def run_skipping_checks(lang: str, src: Path, bd: Path, hidden: list) -> tuple[int, int]:
     if lang == "pyt":
         exe_lang = "py"
+
     else:
         # build without running examples/laws: `vow build` only type-checks and emits JS
         exe_lang = "vow"

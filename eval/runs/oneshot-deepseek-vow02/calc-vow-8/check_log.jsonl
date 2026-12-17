@@ -1,0 +1,2 @@
+{"ts": 1797466835.86795, "static_ok": false, "static_s": 0.029, "passed": 0, "total": 1, "src_bytes": 8677, "diag": "error[E110] at solution.vow:54:18: expected ',' but found '('\n  fix: insert ','\n1 error; nothing was run\n"}
+{"ts": 1797466861.918519, "static_ok": false, "static_s": 0.08, "passed": 0, "total": 1, "src_bytes": 2093, "diag": "error[E207]: missing fn main() io\n  fix: add: fn main() io { ... }\n1 error; nothing was run\n"}

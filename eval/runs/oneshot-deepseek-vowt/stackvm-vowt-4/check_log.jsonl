@@ -1,0 +1,2 @@
+{"ts": 1797467386.162682, "static_ok": false, "static_s": 0.034, "passed": 0, "total": 1, "src_bytes": 9861, "diag": "error[E225] at solution.vow:306:9: BuildResult has no field 'insts'\n  fix: only records have fields; BuildResult does not\n1 error; nothing was run\n"}
+{"ts": 1797467392.685448, "static_ok": true, "static_s": 0.082, "passed": 1, "total": 1, "src_bytes": 8978}

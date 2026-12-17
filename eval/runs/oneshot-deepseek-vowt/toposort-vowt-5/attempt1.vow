@@ -1,0 +1,263 @@
+// Topological sort with lexicographically smallest tie-breaking.
+
+type Graph = {nodes: List[Str], deps: Map[Str, List[Str]]}
+
+fn parse(lines: List[Str]) -> Graph
+  requires true
+  ensures true
+{
+  let deps: Map[Str, List[Str]] = {}
+  let order: List[Str] = []
+  let seen: Map[Str, Bool] = {}
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 { continue }
+    let colon = find(t, ":")
+    if colon < 0 { continue }
+    let name = trim(slice(t, 0, colon))
+    let rest = trim(slice(t, colon + 1, len(t)))
+    let depstrs = words(rest)
+    if !has(seen, name) {
+      seen[name] = true
+      push(order, name)
+      deps[name] = []
+    }
+    let cur = deps[name]
+    for d in depstrs {
+      if !has(seen, d) {
+        seen[d] = true
+        push(order, d)
+        deps[d] = []
+      }
+      if !contains(cur, d) {
+        push(cur, d)
+      }
+    }
+    deps[name] = cur
+  }
+  return {nodes: order, deps: deps}
+}
+
+fn compute_cycle(g: Graph) -> Bool
+  requires true
+  ensures true
+{
+  // Kahn's algorithm: if we can't remove all nodes, there's a cycle.
+  let indeg: Map[Str, Int] = {}
+  for n in g.nodes {
+    indeg[n] = 0
+  }
+  for n in g.nodes {
+    for d in g.deps[n] {
+      indeg[d] = get_or(indeg, d, 0) + 1
+    }
+  }
+  // indeg counts number of dependents (nodes that depend on d).
+  // Wait: edge n -> d means n depends on d. For topological order we want
+  // to emit d before n. So d must have indeg 0 (nothing depends on it that
+  // hasn't been emitted). Let's use: indeg[d] = number of nodes that depend on d.
+  // Start with nodes that nothing depends on.
+  let remaining: Map[Str, Bool] = {}
+  for n in g.nodes { remaining[n] = true }
+  let count = len(g.nodes)
+  let emitted = 0
+  // Use a simple loop: repeatedly find a node with indeg 0.
+  // But we need to be careful: g.deps[n] is the list of deps of n.
+  // Edge: n depends on d. For topological order, d comes first.
+  // So when we emit d, we decrement indeg of nodes that depend on d.
+  // Actually let's define: indeg[n] = number of deps of n that haven't been emitted.
+  // Then we emit the node with indeg 0.
+  let indeg2: Map[Str, Int] = {}
+  for n in g.nodes {
+    indeg2[n] = len(g.deps[n])
+  }
+  // Build reverse: who depends on whom.
+  let rev: Map[Str, List[Str]] = {}
+  for n in g.nodes { rev[n] = [] }
+  for n in g.nodes {
+    for d in g.deps[n] {
+      let r = rev[d]
+      push(r, n)
+      rev[d] = r
+    }
+  }
+  let done: Map[Str, Bool] = {}
+  let progress = true
+  while progress {
+    progress = false
+    for n in g.nodes {
+      if has(done, n) { continue }
+      if indeg2[n] == 0 {
+        done[n] = true
+        emitted = emitted + 1
+        progress = true
+        for m in rev[n] {
+          indeg2[m] = indeg2[m] - 1
+        }
+      }
+    }
+  }
+  return emitted < count
+}
+
+fn topo(g: Graph) -> List[Str]
+  requires true
+  ensures true
+{
+  let indeg: Map[Str, Int] = {}
+  for n in g.nodes { indeg[n] = len(g.deps[n]) }
+  let rev: Map[Str, List[Str]] = {}
+  for n in g.nodes { rev[n] = [] }
+  for n in g.nodes {
+    for d in g.deps[n] {
+      let r = rev[d]
+      push(r, n)
+      rev[d] = r
+    }
+  }
+  let done: Map[Str, Bool] = {}
+  let result: List[Str] = []
+  let remaining = len(g.nodes)
+  while remaining > 0 {
+    // find lexicographically smallest node with indeg 0 among undone
+    let best: Opt[Str] = None
+    for n in g.nodes {
+      if has(done, n) { continue }
+      if indeg[n] == 0 {
+        match best {
+          None => { best = Some(n) }
+          Some(b) => { if n < b { best = Some(n) } }
+        }
+      }
+    }
+    match best {
+      None => { return result }  // cycle
+      Some(b) => {
+        done[b] = true
+        push(result, b)
+        remaining = remaining - 1
+        for m in rev[b] {
+          indeg[m] = indeg[m] - 1
+        }
+      }
+    }
+  }
+  return result
+}
+
+fn solve(lines: List[Str]) -> List[Str]
+  requires true
+  ensures true
+{
+  let g = parse(lines)
+  if compute_cycle(g) {
+    return ["CYCLE"]
+  }
+  return topo(g)
+}
+
+fn main() io {
+  let lines = read_lines()
+  let result = solve(lines)
+  for r in result {
+    print(r)
+  }
+}
+
+// ---- Examples (rules and edge cases) ----
+
+example solve([]) == []
+example solve([""]) == []
+example solve(["compile:"]) == ["compile"]
+example solve(["build: compile test", "test: compile", "compile:"]) == ["compile", "test", "build"]
+example solve(["a: b", "b: a"]) == ["CYCLE"]
+example solve(["a: a"]) == ["CYCLE"]
+example solve(["b:", "a:"]) == ["a", "b"]
+example solve(["a: c", "b: c", "c:"]) == ["c", "a", "b"]
+example solve(["a: b", "b: c", "c:"]) == ["c", "b", "a"]
+example solve(["a:", "b: a"]) == ["a", "b"]
+example solve(["z: y", "y: x", "x:"]) == ["x", "y", "z"]
+// dependency-only names still count
+example solve(["a: b"]) == ["b", "a"]
+// duplicate dependency lines union
+example solve(["a: b", "a: c", "b:", "c:"]) == ["b", "c", "a"]
+example solve(["a: b", "a: b", "b:"]) == ["b", "a"]
+// blank lines ignored
+example solve(["", "a:", "", "b:", ""]) == ["a", "b"]
+// cycle reachable but not at start
+example solve(["a: b", "b: c", "c: b"]) == ["CYCLE"]
+example solve(["x:", "a: b", "b: a"]) == ["CYCLE"]
+// lexicographic tie-breaking by byte value
+example solve(["m:", "a:", "z:"]) == ["a", "m", "z"]
+example solve(["b: d", "a: d", "c: d", "d:"]) == ["d", "a", "b", "c"]
+// self-dependency
+example solve(["a: a", "b:"]) == ["CYCLE"]
+// multiple ready at each step
+example solve(["d: b c", "b: a", "c: a", "a:"]) == ["a", "b", "c", "d"]
+// underscores and digits in names
+example solve(["x_1: y_2", "y_2:"]) == ["y_2", "x_1"]
+// chain with multiple roots ready
+example solve(["c: a", "b:", "a:"]) == ["a", "b", "c"]
+
+// ---- Laws ----
+
+// Every input name appears exactly once in output (unless cycle).
+law topo_has_all_names(lines: List[Str])
+  requires !compute_cycle(parse(lines))
+  => {
+    let g = parse(lines)
+    let r = topo(g)
+    len(r) == len(g.nodes) and all(g.nodes, fn(n) => contains(r, n))
+  }
+
+// No duplicates in output.
+law topo_no_duplicates(lines: List[Str])
+  requires !compute_cycle(parse(lines))
+  => {
+    let g = parse(lines)
+    let r = topo(g)
+    all(range(0, len(r)), fn(i) => !contains(slice(r, i + 1, len(r)), r[i]))
+  }
+
+// Every dependency appears before its dependent.
+law topo_respects_deps(lines: List[Str])
+  requires !compute_cycle(parse(lines))
+  => {
+    let g = parse(lines)
+    let r = topo(g)
+    all(g.nodes, fn(n) => all(g.deps[n], fn(d) => index_of(r, d) < index_of(r, n)))
+  }
+
+// Lexicographic minimality: at each step, the chosen node is the smallest
+// among those whose deps are all already emitted.
+law topo_greedy(lines: List[Str])
+  requires !compute_cycle(parse(lines))
+  => {
+    let g = parse(lines)
+    let r = topo(g)
+    all(range(0, len(r)), fn(i) => {
+      let prefix = slice(r, 0, i)
+      let ready = filter(g.nodes, fn(n) => {
+        !contains(prefix, n) and all(g.deps[n], fn(d) => contains(prefix, d))
+      })
+      len(ready) > 0 and r[i] == fold(ready, ready[0], fn(acc, x) => if x < acc { x } else { acc })
+    })
+  }
+
+// Cycle detection matches: cycle iff topo returns fewer than all nodes.
+law cycle_consistent(lines: List[Str])
+  => compute_cycle(parse(lines)) == (len(topo(parse(lines))) < len(parse(lines).nodes))
+
+// solve returns CYCLE exactly when there's a cycle.
+law solve_cycle_exact(lines: List[Str])
+  => (solve(lines) == ["CYCLE"]) == compute_cycle(parse(lines))
+
+// Empty input gives empty output.
+law empty_gives_empty(lines: List[Str])
+  requires all(lines, fn(l) => len(trim(l)) == 0)
+  => solve(lines) == []
+
+// solve output equals topo when no cycle.
+law solve_is_topo(lines: List[Str])
+  requires !compute_cycle(parse(lines))
+  => solve(lines) == topo(parse(lines))

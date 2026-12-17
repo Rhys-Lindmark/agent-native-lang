@@ -1,0 +1,152 @@
+type RomanError = Bad
+
+fn digit_val(c: Str) -> Int {
+  if c == "I" { return 1 }
+  if c == "V" { return 5 }
+  if c == "X" { return 10 }
+  if c == "L" { return 50 }
+  if c == "C" { return 100 }
+  if c == "D" { return 500 }
+  if c == "M" { return 1000 }
+  return 0
+}
+
+fn to_roman(n: Int) -> Str {
+  let vals = [1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1]
+  let syms = ["M", "CM", "D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I"]
+  let out = ""
+  let mut rem = n
+  let mut i = 0
+  while i < 13 {
+    while rem >= vals[i] {
+      out = out + syms[i]
+      rem = rem - vals[i]
+    }
+    i = i + 1
+  }
+  return out
+}
+
+fn from_roman(s: Str) -> Opt[Int] {
+  if len(s) == 0 { return None }
+  let cs = chars(s)
+  let mut total = 0
+  let mut i = 0
+  while i < len(cs) {
+    let c = cs[i]
+    let v = digit_val(c)
+    if v == 0 { return None }
+    if i + 1 < len(cs) {
+      let v2 = digit_val(cs[i + 1])
+      if v2 == 0 { return None }
+      if v < v2 {
+        total = total + v2 - v
+        i = i + 2
+        continue
+      }
+    }
+    total = total + v
+    i = i + 1
+  }
+  if total < 1 or total > 3999 { return None }
+  if to_roman(total) != s { return None }
+  return Some(total)
+}
+
+fn is_digits(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  let cs = chars(s)
+  let mut i = 0
+  while i < len(cs) {
+    if not is_digit(cs[i]) { return false }
+    i = i + 1
+  }
+  return true
+}
+
+fn parse_num(s: Str) -> Opt[Int] {
+  if not is_digits(s) { return None }
+  if len(s) > 1 and chars(s)[0] == "0" { return None }
+  return parse_int(s)
+}
+
+fn process_line(line: Str) -> Str {
+  let toks = split(line, " ")
+  if len(toks) == 0 { return "ERR" }
+  let cmd = toks[0]
+  if cmd == "toroman" {
+    if len(toks) != 2 { return "ERR" }
+    let n = parse_num(toks[1])
+    match n {
+      None => { return "ERR" }
+      Some(v) => {
+        if v < 1 or v > 3999 { return "ERR" }
+        return to_roman(v)
+      }
+    }
+  }
+  if cmd == "fromroman" {
+    if len(toks) != 2 { return "ERR" }
+    let r = from_roman(toks[1])
+    match r {
+      None => { return "ERR" }
+      Some(v) => { return str(v) }
+    }
+  }
+  if cmd == "add" {
+    if len(toks) != 3 { return "ERR" }
+    let a = from_roman(toks[1])
+    let b = from_roman(toks[2])
+    match a {
+      None => { return "ERR" }
+      Some(x) => {
+        match b {
+          None => { return "ERR" }
+          Some(y) => {
+            let s = x + y
+            if s < 1 or s > 3999 { return "ERR" }
+            return to_roman(s)
+          }
+        }
+      }
+    }
+  }
+  return "ERR"
+}
+
+fn main() io {
+  let lines = read_lines()
+  let mut i = 0
+  while i < len(lines) {
+    let line = lines[i]
+    if trim(line) != "" {
+      print(process_line(line))
+    }
+    i = i + 1
+  }
+}
+
+example process_line("toroman 1994") == "MCMXCIV"
+example process_line("fromroman XIV") == "14"
+example process_line("fromroman IIII") == "ERR"
+example process_line("add X V") == "XV"
+example process_line("toroman 4") == "IV"
+example process_line("toroman 9") == "IX"
+example process_line("toroman 40") == "XL"
+example process_line("toroman 90") == "XC"
+example process_line("toroman 400") == "CD"
+example process_line("toroman 900") == "CM"
+example process_line("toroman 3999") == "MMMCMXCIX"
+example process_line("toroman 4000") == "ERR"
+example process_line("toroman 0") == "ERR"
+example process_line("fromroman MMMCMXCIX") == "3999"
+example process_line("fromroman xiv") == "ERR"
+example process_line("fromroman IC") == "ERR"
+example process_line("fromroman VX") == "ERR"
+example process_line("fromroman MMMM") == "ERR"
+example process_line("add MMMCMXCIX I") == "ERR"
+example process_line("bogus 1") == "ERR"
+example process_line("toroman 007") == "ERR"
+
+law roundtrip_toroman(n: Int) requires n >= 1 and n <= 3999
+  => from_roman(to_roman(n)) == Some(n)

@@ -1,0 +1,142 @@
+type Cmd = ToRoman(Int) | FromRoman(Str) | Add(Str, Str) | Bad
+
+fn digit_value(c: Str) -> Int {
+  if c == "I" { return 1 }
+  if c == "V" { return 5 }
+  if c == "X" { return 10 }
+  if c == "L" { return 50 }
+  if c == "C" { return 100 }
+  if c == "D" { return 500 }
+  if c == "M" { return 1000 }
+  return 0
+}
+
+fn numerals() -> List[(Int, Str)] {
+  return [
+    (1000, "M"), (900, "CM"), (500, "D"), (400, "CD"),
+    (100, "C"), (90, "XC"), (50, "L"), (40, "XL"),
+    (10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I")
+  ]
+}
+
+fn to_roman(n: Int) -> Str {
+  if n < 1 or n > 3999 { return "ERR" }
+  var out = ""
+  var rest = n
+  for pair in numerals() {
+    let (v, s) = pair
+    while rest >= v {
+      out = out + s
+      rest = rest - v
+    }
+  }
+  return out
+}
+
+fn from_roman(s: Str) -> Int {
+  if len(s) == 0 { return 0 }
+  var total = 0
+  var i = 0
+  while i < len(s) {
+    let c = s[i]
+    let v = digit_value(c)
+    if v == 0 { return 0 }
+    if i + 1 < len(s) {
+      let next_v = digit_value(s[i + 1])
+      if next_v == 0 { return 0 }
+      if v < next_v {
+        total = total + (next_v - v)
+        i = i + 2
+        continue
+      }
+    }
+    total = total + v
+    i = i + 1
+  }
+  if total < 1 or total > 3999 { return 0 }
+  if to_roman(total) != s { return 0 }
+  return total
+}
+
+fn parse_unsigned(s: Str) -> Opt[Int] {
+  if len(s) == 0 { return None }
+  if s[0] == "0" and len(s) > 1 { return None }
+  for c in chars(s) {
+    if not is_digit(c) { return None }
+  }
+  let o = parse_int(s)
+  if not is_some(o) { return None }
+  let n = unwrap_or(o, 0)
+  if n < 1 or n > 3999 { return None }
+  return Some(n)
+}
+
+fn parse_cmd(line: Str) -> Cmd {
+  let parts = split(line, " ")
+  if len(parts) == 2 and parts[0] == "toroman" {
+    let o = parse_unsigned(parts[1])
+    if is_some(o) { return ToRoman(unwrap_or(o, 0)) }
+    return Bad
+  }
+  if len(parts) == 2 and parts[0] == "fromroman" {
+    return FromRoman(parts[1])
+  }
+  if len(parts) == 3 and parts[0] == "add" {
+    return Add(parts[1], parts[2])
+  }
+  return Bad
+}
+
+fn handle(line: Str) -> Str {
+  let cmd = parse_cmd(line)
+  match cmd {
+    ToRoman(n) => to_roman(n),
+    FromRoman(s) => {
+      let v = from_roman(s)
+      if v == 0 { "ERR" } else { str(v) }
+    },
+    Add(s, t) => {
+      let a = from_roman(s)
+      let b = from_roman(t)
+      if a == 0 or b == 0 { "ERR" }
+      else { to_roman(a + b) }
+    },
+    Bad => "ERR"
+  }
+}
+
+example to_roman(1994) == "MCMXCIV"
+example to_roman(4) == "IV"
+example to_roman(9) == "IX"
+example to_roman(40) == "XL"
+example to_roman(90) == "XC"
+example to_roman(400) == "CD"
+example to_roman(900) == "CM"
+example to_roman(3999) == "MMMCMXCIX"
+example from_roman("XIV") == 14
+example from_roman("IIII") == 0
+example from_roman("IC") == 0
+example from_roman("VX") == 0
+example from_roman("MMMM") == 0
+example from_roman("xiv") == 0
+example handle("toroman 1994") == "MCMXCIV"
+example handle("fromroman XIV") == "14"
+example handle("fromroman IIII") == "ERR"
+example handle("add X V") == "XV"
+example handle("add MMMM I") == "ERR"
+example handle("toroman 0") == "ERR"
+example handle("toroman 4000") == "ERR"
+example handle("toroman 01") == "ERR"
+example handle("bogus 1") == "ERR"
+
+law to_roman_roundtrip(n: Int) requires n >= 1 and n <= 3999
+  => from_roman(to_roman(n)) == n
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    if trim(line) != "" {
+      print(handle(line))
+    }
+  }
+}

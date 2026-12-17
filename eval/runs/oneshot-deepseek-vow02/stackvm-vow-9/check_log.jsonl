@@ -1,0 +1,2 @@
+{"ts": 1797466965.760077, "static_ok": false, "static_s": 0.027, "passed": 0, "total": 1, "src_bytes": 7001, "diag": "error[E301] at solution.vow:242:5: 'print' does I/O but is called from pure function 'run_program'\n  fix: mark 'run_program' as io (fn run_program(...) io), or move the I/O into main\n1 error; nothing was run\n"}
+{"ts": 1797466972.0230138, "static_ok": true, "static_s": 0.034, "passed": 1, "total": 1, "src_bytes": 7075}

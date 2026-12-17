@@ -1,0 +1,188 @@
+type Field = Str
+type Row = List[Str]
+
+fn is_digit_char(c: Str) -> Bool {
+  return len(c) == 1 and ord(c) >= ord("0") and ord(c) <= ord("9")
+}
+
+fn parse_i64(s: Str) -> Opt[Int] {
+  if len(s) == 0 { return None }
+  let start = 0
+  if s[0] == "-" {
+    if len(s) == 1 { return None }
+    start = 1
+  }
+  for i in range(start, len(s)) {
+    if not is_digit_char(s[i]) { return None }
+  }
+  return parse_int(s)
+}
+
+// Parse one CSV record starting at pos in text.
+// Returns None on invalid syntax, otherwise Some((fields, next_pos)).
+// next_pos points just after the record terminator (or end of text).
+fn parse_record(text: Str, pos: Int) -> Opt[(List[Str], Int)] {
+  let n = len(text)
+  if pos >= n { return None }
+  let fields: List[Str] = []
+  let i = pos
+  loop {
+    // parse one field
+    if i < n and text[i] == "\"" {
+      // quoted field
+      i = i + 1
+      let buf = ""
+      let closed = false
+      while i < n {
+        if text[i] == "\"" {
+          if i + 1 < n and text[i + 1] == "\"" {
+            buf = buf + "\""
+            i = i + 2
+          } else {
+            i = i + 1
+            closed = true
+            break
+          }
+        } else {
+          buf = buf + text[i]
+          i = i + 1
+        }
+      }
+      if not closed { return None }
+      push(fields, buf)
+      // after closing quote must be comma, newline, or end
+      if i >= n {
+        return Some((fields, i))
+      }
+      if text[i] == "," {
+        i = i + 1
+        continue
+      }
+      if text[i] == "\n" {
+        return Some((fields, i + 1))
+      }
+      return None
+    } else {
+      // unquoted field
+      let buf = ""
+      while i < n and text[i] != "," and text[i] != "\n" {
+        if text[i] == "\"" { return None }
+        buf = buf + text[i]
+        i = i + 1
+      }
+      push(fields, buf)
+      if i >= n {
+        return Some((fields, i))
+      }
+      if text[i] == "," {
+        i = i + 1
+        continue
+      }
+      if text[i] == "\n" {
+        return Some((fields, i + 1))
+      }
+      return None
+    }
+  }
+}
+
+fn is_empty_record(fields: List[Str]) -> Bool {
+  return len(fields) == 1 and fields[0] == ""
+}
+
+fn parse_all(text: Str) -> Opt[List[Row]] {
+  let rows: List[Row] = []
+  let pos = 0
+  let n = len(text)
+  while pos < n {
+    let r = parse_record(text, pos)
+    match r {
+      None => { return None }
+      Some(pair) => {
+        let (fields, next) = pair
+        if not is_empty_record(fields) {
+          push(rows, fields)
+        }
+        pos = next
+      }
+    }
+  }
+  return Some(rows)
+}
+
+fn find_col(header: List[Str], name: Str) -> Int {
+  for i in range(0, len(header)) {
+    if header[i] == name { return i }
+  }
+  return -1
+}
+
+fn all_distinct(xs: List[Str]) -> Bool {
+  for i in range(0, len(xs)) {
+    for j in range(i + 1, len(xs)) {
+      if xs[i] == xs[j] { return false }
+    }
+  }
+  return true
+}
+
+fn process(text: Str) -> Opt[Str] {
+  // First line: "G V"
+  let nl = find(text, "\n")
+  let first_line = if nl == -1 { text } else { slice(text, 0, nl) }
+  let rest_start = if nl == -1 { len(text) } else { nl + 1 }
+  let header_parts = split(first_line, " ")
+  if len(header_parts) != 2 { return None }
+  let gname = header_parts[0]
+  let vname = header_parts[1]
+  if len(gname) == 0 or len(vname) == 0 { return None }
+
+  let rest = slice(text, rest_start, len(text))
+  let parsed = parse_all(rest)
+  match parsed {
+    None => { return None }
+    Some(rows) => {
+      if len(rows) == 0 { return None }
+      let header = rows[0]
+      if not all_distinct(header) { return None }
+      let gi = find_col(header, gname)
+      let vi = find_col(header, vname)
+      if gi == -1 or vi == -1 { return None }
+      let ncols = len(header)
+
+      let sums: Map[Str, Int] = {}
+      for r in range(1, len(rows)) {
+        let row = rows[r]
+        if len(row) != ncols { return None }
+        let vopt = parse_i64(row[vi])
+        match vopt {
+          None => { return None }
+          Some(v) => {
+            let g = row[gi]
+            let cur = get_or(sums, g, 0)
+            sums[g] = cur + v
+          }
+        }
+      }
+
+      if len(sums) == 0 { return Some("") }
+      let ks = sort(keys(sums))
+      let out = ""
+      for k in ks {
+        out = out + k + "\t" + str(sums[k]) + "\n"
+      }
+      return Some(out)
+    }
+  }
+}
+
+fn main() io {
+  let text = read_all()
+  let res = process(text)
+  match res {
+    None => { print("ERR") }
+    Some(out) => {
+      if len(out) > 0 { write(out) }
+    }
+  }
+}

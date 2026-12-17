@@ -1,0 +1,130 @@
+type Edge = {u: Int, v: Int, w: Int}
+
+const MOD = 1000000007
+
+fn shortest_paths(n: Int, edges: List[Edge], s: Int, t: Int) -> (Int, Int) {
+  let dist: List[Int] = []
+  let cnt: List[Int] = []
+  let done: List[Bool] = []
+  let i = 0
+  while i <= n {
+    push(dist, 1000000000000000000)
+    push(cnt, 0)
+    push(done, false)
+    i = i + 1
+  }
+  dist[s] = 0
+  cnt[s] = 1
+  let iter = 0
+  while iter < n {
+    let best = -1
+    let bestd = 1000000000000000000
+    let j = 1
+    while j <= n {
+      if not done[j] and dist[j] < bestd {
+        bestd = dist[j]
+        best = j
+      }
+      j = j + 1
+    }
+    if best == -1 { break }
+    done[best] = true
+    for e in edges {
+      if e.u == best and not done[e.v] {
+        let nd = dist[best] + e.w
+        if nd < dist[e.v] {
+          dist[e.v] = nd
+          cnt[e.v] = cnt[best]
+        } else if nd == dist[e.v] {
+          cnt[e.v] = rem(cnt[e.v] + cnt[best], 1000000007)
+        }
+      }
+    }
+    iter = iter + 1
+  }
+  if dist[t] == 1000000000000000000 {
+    return (0 - 1, 0)
+  }
+  return (dist[t], cnt[t])
+}
+
+fn solve(input: Str) -> Str {
+  let toks = words(input)
+  let pos = 0
+  let n = unwrap_or(parse_int(toks[pos]), 0)
+  pos = pos + 1
+  let m = unwrap_or(parse_int(toks[pos]), 0)
+  pos = pos + 1
+  let edges: List[Edge] = []
+  let k = 0
+  while k < m {
+    let u = unwrap_or(parse_int(toks[pos]), 0)
+    let v = unwrap_or(parse_int(toks[pos + 1]), 0)
+    let w = unwrap_or(parse_int(toks[pos + 2]), 0)
+    push(edges, {u: u, v: v, w: w})
+    pos = pos + 3
+    k = k + 1
+  }
+  let q = unwrap_or(parse_int(toks[pos]), 0)
+  pos = pos + 1
+  let out: List[Str] = []
+  let qi = 0
+  while qi < q {
+    let s = unwrap_or(parse_int(toks[pos]), 0)
+    let t = unwrap_or(parse_int(toks[pos + 1]), 0)
+    pos = pos + 2
+    let (d, c) = shortest_paths(n, edges, s, t)
+    push(out, str(d) + " " + str(c))
+    qi = qi + 1
+  }
+  return join(out, "\n")
+}
+
+fn main() io {
+  let input = read_all()
+  let result = solve(input)
+  print(result)
+}
+
+// ---- Examples ----
+
+example solve("4 5\n1 2 1\n1 3 1\n2 4 1\n3 4 1\n1 4 3\n2\n1 4\n4 1\n") == "2 2\n-1 0"
+example solve("1 0\n1\n1 1\n") == "0 1"
+example solve("2 1\n1 2 5\n1\n1 2\n") == "5 1"
+example solve("3 2\n1 2 1\n1 2 1\n1\n1 2\n") == "1 2"
+example solve("2 1\n1 2 3\n1\n2 1\n") == "-1 0"
+example solve("1 1\n1 1 7\n1\n1 1\n") == "0 1"
+example solve("3 3\n1 2 1\n2 3 1\n1 3 5\n1\n1 3\n") == "2 1"
+example solve("3 3\n1 2 1\n2 3 1\n1 3 2\n1\n1 3\n") == "2 2"
+
+// ---- Laws ----
+
+law self_dist_zero(n: Int) requires n >= 1 and n <= 10
+  => {
+    let (d, c) = shortest_paths(n, [], 1, 1)
+    d == 0 and c == 1
+  }
+
+law unreachable_gives_minus_one(n: Int) requires n >= 2 and n <= 10
+  => {
+    let (d, c) = shortest_paths(n, [], 1, 2)
+    d == (0 - 1) and c == 0
+  }
+
+law direct_edge(n: Int, w: Int) requires n >= 2 and n <= 10 and w >= 1 and w <= 100
+  => {
+    let (d, c) = shortest_paths(n, [{u: 1, v: 2, w: w}], 1, 2)
+    d == w and c == 1
+  }
+
+law parallel_edges_count(n: Int, w: Int, k: Int) requires n >= 2 and n <= 10 and w >= 1 and w <= 100 and k >= 1 and k <= 5
+  => {
+    let edges: List[Edge] = []
+    let i = 0
+    while i < k {
+      push(edges, {u: 1, v: 2, w: w})
+      i = i + 1
+    }
+    let (d, c) = shortest_paths(n, edges, 1, 2)
+    d == w and c == rem(k, 1000000007)
+  }

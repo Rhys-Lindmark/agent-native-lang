@@ -1,0 +1,2 @@
+{"ts": 1797466866.443446, "static_ok": false, "static_s": 0.022, "passed": 0, "total": 2, "src_bytes": 2395, "diag": "error[E111] at solution.vow:9:5: expected a pattern (Constructor, Constructor(x), literal or _) but found '('\n1 error; nothing was run\n"}
+{"ts": 1797466869.236327, "static_ok": false, "static_s": 0.029, "passed": 0, "total": 2, "src_bytes": 2410, "diag": "error[E282] at solution.vow:56:3: return outside a function\nerror[E282] at solution.vow:69:3: return outside a function\n2 errors; nothing was run\n"}

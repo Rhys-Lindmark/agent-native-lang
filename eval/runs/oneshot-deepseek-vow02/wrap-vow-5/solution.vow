@@ -1,0 +1,106 @@
+fn parse_width(s: Str) -> Opt[Int] {
+  if len(s) == 0 { return None }
+  if len(s) > 1 && s[0] == "0" { return None }
+  let mut ok = true
+  for c in chars(s) {
+    if not is_digit(c) { ok = false }
+  }
+  if not ok { return None }
+  let o = parse_int(s)
+  match o {
+    None => None,
+    Some(w) => {
+      if w < 1 || w > 200 { None } else { Some(w) }
+    }
+  }
+}
+
+fn is_word_char(c: Str) -> Bool {
+  c != " " && c != "\n"
+}
+
+fn split_paragraphs(lines: List[Str]) -> List[List[Str]] {
+  let mut paras: List[List[Str]] = []
+  let mut cur: List[Str] = []
+  for line in lines {
+    let ws = words(line)
+    if len(ws) == 0 {
+      if len(cur) > 0 {
+        push(paras, cur)
+        cur = []
+      }
+    } else {
+      for w in ws { push(cur, w) }
+    }
+  }
+  if len(cur) > 0 { push(paras, cur) }
+  return paras
+}
+
+fn wrap_paragraph(ws: List[Str], W: Int) -> List[Str] {
+  let mut out: List[Str] = []
+  let mut cur = ""
+  let mut cur_len = 0
+  let mut i = 0
+  while i < len(ws) {
+    let w = ws[i]
+    let wl = len(w)
+    if wl > W {
+      if cur_len > 0 {
+        push(out, cur)
+        cur = ""
+        cur_len = 0
+      }
+      let mut pos = 0
+      while pos + W <= wl {
+        push(out, slice(w, pos, pos + W))
+        pos = pos + W
+      }
+      if pos < wl {
+        cur = slice(w, pos, wl)
+        cur_len = wl - pos
+      }
+      i = i + 1
+    } else {
+      if cur_len == 0 {
+        cur = w
+        cur_len = wl
+      } else if cur_len + 1 + wl <= W {
+        cur = cur + " " + w
+        cur_len = cur_len + 1 + wl
+      } else {
+        push(out, cur)
+        cur = w
+        cur_len = wl
+      }
+      i = i + 1
+    }
+  }
+  if cur_len > 0 { push(out, cur) }
+  return out
+}
+
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 {
+    print("ERR")
+    return
+  }
+  let wopt = parse_width(lines[0])
+  match wopt {
+    None => { print("ERR") }
+    Some(W) => {
+      let rest = slice(lines, 1, len(lines))
+      let paras = split_paragraphs(rest)
+      let mut all_out: List[Str] = []
+      let mut first = true
+      for p in paras {
+        if not first { push(all_out, "") }
+        first = false
+        let wrapped = wrap_paragraph(p, W)
+        for l in wrapped { push(all_out, l) }
+      }
+      for l in all_out { print(l) }
+    }
+  }
+}

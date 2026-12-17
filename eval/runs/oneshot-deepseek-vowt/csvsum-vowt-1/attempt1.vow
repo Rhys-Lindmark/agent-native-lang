@@ -1,0 +1,261 @@
+// CSV parsing and grouped-sum program.
+
+type Field = {text: Str, quoted: Bool}
+type ParseResult = Ok(List[List[Field]]) | Bad
+
+fn is_digit_char(c: Str) -> Bool {
+  return is_digit(c)
+}
+
+// Parse one field starting at position i in s. Returns (field_text, next_index)
+// or None on error. `stop` is the set of terminators allowed after a field.
+fn parse_field(s: Str, i: Int) -> Opt[(Str, Int)] {
+  let n = len(s)
+  if i < n and s[i] == "\"" {
+    // quoted field
+    let j = i + 1
+    let buf = ""
+    while j < n {
+      if s[j] == "\"" {
+        if j + 1 < n and s[j + 1] == "\"" {
+          buf = buf + "\""
+          j = j + 2
+        } else {
+          // closing quote
+          let k = j + 1
+          if k == n or s[k] == "," or s[k] == "\n" {
+            return Some((buf, k))
+          } else {
+            return None
+          }
+        }
+      } else {
+        buf = buf + s[j]
+        j = j + 1
+      }
+    }
+    return None
+  } else {
+    // unquoted field: read until , or \n or end
+    let j = i
+    let buf = ""
+    while j < n and s[j] != "," and s[j] != "\n" {
+      if s[j] == "\"" {
+        return None
+      }
+      buf = buf + s[j]
+      j = j + 1
+    }
+    return Some((buf, j))
+  }
+}
+
+// Parse a whole record starting at index i. Returns (fields, next_index_after_newline)
+fn parse_record(s: Str, i: Int) -> Opt[(List[Field], Int)] {
+  let n = len(s)
+  let fields: List[Field] = []
+  let pos = i
+  let done = false
+  while !done {
+    let r = parse_field(s, pos)
+    match r {
+      None => return None,
+      Some(p) => {
+        let (text, next) = p
+        let quoted = pos < n and s[pos] == "\""
+        push(fields, {text: text, quoted: quoted})
+        if next >= n {
+          done = true
+          pos = next
+        } else if s[next] == "," {
+          pos = next + 1
+        } else {
+          // newline
+          done = true
+          pos = next + 1
+        }
+      }
+    }
+  }
+  return Some((fields, pos))
+}
+
+// Check if record is a single empty unquoted field (empty line).
+fn is_empty_record(fields: List[Field]) -> Bool {
+  return len(fields) == 1 and fields[0].text == "" and !fields[0].quoted
+}
+
+fn parse_csv(s: Str) -> ParseResult {
+  let n = len(s)
+  let records: List[List[Field]] = []
+  let i = 0
+  while i < n {
+    let r = parse_record(s, i)
+    match r {
+      None => return Bad,
+      Some(p) => {
+        let (fields, next) = p
+        if !is_empty_record(fields) {
+          push(records, fields)
+        }
+        i = next
+      }
+    }
+  }
+  return Ok(records)
+}
+
+fn valid_int(s: Str) -> Bool {
+  let n = len(s)
+  if n == 0 { return false }
+  let start = 0
+  if s[0] == "-" {
+    if n == 1 { return false }
+    start = 1
+  }
+  let k = start
+  while k < n {
+    if !is_digit(s[k]) { return false }
+    k = k + 1
+  }
+  return true
+}
+
+fn index_of_field(header: List[Field], name: Str) -> Int {
+  let i = 0
+  while i < len(header) {
+    if header[i].text == name { return i }
+    i = i + 1
+  }
+  return -1
+}
+
+fn header_distinct(header: List[Field]) -> Bool {
+  let i = 0
+  while i < len(header) {
+    let j = i + 1
+    while j < len(header) {
+      if header[i].text == header[j].text { return false }
+      j = j + 1
+    }
+    i = i + 1
+  }
+  return true
+}
+
+fn solve(input: Str) -> Str {
+  // First line: "G V"
+  let nl = find(input, "\n")
+  let first_line = if nl == -1 { input } else { slice(input, 0, nl) }
+  let rest_start = if nl == -1 { len(input) } else { nl + 1 }
+  let parts = split(first_line, " ")
+  if len(parts) != 2 { return "ERR" }
+  let gname = parts[0]
+  let vname = parts[1]
+  if gname == "" or vname == "" { return "ERR" }
+  let rest = slice(input, rest_start, len(input))
+  let pr = parse_csv(rest)
+  match pr {
+    Bad => return "ERR",
+    Ok(records) => {
+      if len(records) == 0 { return "" }
+      let header = records[0]
+      if !header_distinct(header) { return "ERR" }
+      let gi = index_of_field(header, gname)
+      let vi = index_of_field(header, vname)
+      if gi == -1 or vi == -1 { return "ERR" }
+      let ncols = len(header)
+      let sums: Map[Str, Int] = {}
+      let i = 1
+      while i < len(records) {
+        let rec = records[i]
+        if len(rec) != ncols { return "ERR" }
+        let vtext = rec[vi].text
+        if !valid_int(vtext) { return "ERR" }
+        let v = unwrap_or(parse_int(vtext), 0)
+        let g = rec[gi].text
+        let cur = get_or(sums, g, 0)
+        sums[g] = cur + v
+        i = i + 1
+      }
+      let ks = sort(keys(sums))
+      let out = ""
+      let first = true
+      for k in ks {
+        if !first { out = out + "\n" }
+        first = false
+        out = out + k + "\t" + str(sums[k])
+      }
+      return out
+    }
+  }
+}
+
+fn main() io {
+  let input = read_all()
+  let result = solve(input)
+  if result != "" {
+    write(result)
+    write("\n")
+  }
+}
+
+// ---- Examples ----
+
+example solve("city amount\ncity,amount\nParis,3\n\"Rome, IT\",4\nParis,-1\n") == "Paris\t2\nRome, IT\t4"
+
+example solve("g v\ng,v\n") == ""
+
+example solve("g v\ng,v\na,1\nb,2\na,3\n") == "a\t4\nb\t2"
+
+example solve("g v\ng,v\n\n\na,1\n\n") == "a\t1"
+
+example solve("g v\ng,v\na,-5\nb,10\na,5\n") == "a\t0\nb\t10"
+
+example solve("g v\ng,v\n\"a,b\",1\n\"a,b\",2\n") == "a,b\t3"
+
+example solve("g v\ng,v\n\"he said \"\"hi\"\"\",1\n") == "he said \"hi\"\t1"
+
+example solve("g v\ng,v\na,1\nb\n") == "ERR"
+
+example solve("g v\ng,v\na,1\nb,x\n") == "ERR"
+
+example solve("g v\ng,g\na,1\n") == "ERR"
+
+example solve("g v\nx,y\na,1\n") == "ERR"
+
+example solve("g v\ng,v\na,\"1\"\n") == "ERR"
+
+example solve("g v\ng,v\na,1\"\n") == "ERR"
+
+example solve("g v\ng,v\n\"a,1\n") == "ERR"
+
+example solve("g v\ng,v\n\"a\"x,1\n") == "ERR"
+
+example solve("g v\ng,v\n\"\",1\n") == "\t1"
+
+example solve("g v\ng,v\na,007\n") == "a\t7"
+
+example solve("g v\ng,v\na,-0\n") == "a\t0"
+
+example solve("g v\ng,v\na,\n") == "ERR"
+
+example solve("g v\ng,v\na,-\n") == "ERR"
+
+example solve("g v\ng,v\na,+\n") == "ERR"
+
+example solve("g v\ng,v\nb,1\na,2\n") == "a\t2\nb\t1"
+
+// ---- Laws ----
+
+law valid_int_neg(s: Str) requires valid_int(s) and len(s) > 0 and s[0] == "-"
+  => valid_int(slice(s, 1, len(s)))
+
+law valid_int_ok(s: Str) requires valid_int(s) => is_some(parse_int(s))
+
+law empty_record_single(fs: List[Field]) requires is_empty_record(fs) => len(fs) == 1
+
+law header_distinct_single(h: List[Field]) requires len(h) == 1 => header_distinct(h)
+
+law index_found(h: List[Field], name: Str) requires header_distinct(h) and index_of_field(h, name) != -1
+  => h[index_of_field(h, name)].text == name

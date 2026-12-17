@@ -1,0 +1,2 @@
+{"ts": 1797466853.153857, "static_ok": false, "static_s": 0.024, "passed": 0, "total": 1, "src_bytes": 2311, "diag": "error[E110] at solution.vow:5:11: expected '=' but found 'ok'\n  fix: insert '='\n1 error; nothing was run\n"}
+{"ts": 1797466855.73063, "static_ok": false, "static_s": 0.029, "passed": 0, "total": 1, "src_bytes": 2210, "diag": "error[E110] at solution.vow:17:11: expected '=' but found 'paragraphs'\n  fix: insert '='\n1 error; nothing was run\n"}

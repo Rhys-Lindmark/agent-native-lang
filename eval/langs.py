@@ -21,7 +21,7 @@ TIMEOUT = 10
 # VOW_HOME points at another Vow checkout (e.g. an older tagged version) for comparisons
 VOW = Path(os.environ.get("VOW_HOME", str(ROOT / "vow")))
 
-EXT = {"py": "py", "ts": "ts", "rs": "rs", "vow": "vow", "pyt": "py"}
+EXT = {"py": "py", "ts": "ts", "rs": "rs", "vow": "vow", "pyt": "py", "vowt": "vow"}
 
 
 @dataclass
@@ -42,6 +42,7 @@ def _run(cmd: list[str], cwd: Path | None = None, inp: str | None = None, timeou
 
 
 def static_check(lang: str, src: Path, build_dir: Path) -> Static:
+    lang = "vow" if lang == "vowt" else lang  # vowt: Vow, prompted to write examples and laws
     build_dir.mkdir(parents=True, exist_ok=True)
     if lang == "py":
         rc, out, err, s = _run(["python3", "-m", "py_compile", str(src)])
@@ -82,6 +83,7 @@ def mypy_check(src: Path) -> Static | None:
 
 def run_case(lang: str, src: Path, build_dir: Path, inp: str) -> tuple[bool, str, str]:
     """Return (exited_ok, stdout, stderr)."""
+    lang = "vow" if lang == "vowt" else lang  # vowt: Vow, prompted to write examples and laws
     if lang in ("py", "pyt"):
         cmd = ["python3", str(src)]
     elif lang == "ts":
@@ -98,6 +100,7 @@ def run_case(lang: str, src: Path, build_dir: Path, inp: str) -> tuple[bool, str
 
 def build(lang: str, src: Path, build_dir: Path) -> tuple[bool, str]:
     """Build step after a passing static check (rustc already built the binary)."""
+    lang = "vow" if lang == "vowt" else lang  # vowt: Vow, prompted to write examples and laws
     if lang == "vow":
         rc, out, err, _ = _run(["deno", "run", "--quiet", "--allow-read", "--allow-write",
                                 str(VOW / "vow.ts"), "build", str(src),
@@ -112,5 +115,5 @@ def normalize(s: str) -> str:
 
 
 def tool_available(lang: str) -> bool:
-    tool = {"py": "python3", "pyt": "python3", "ts": "deno", "rs": "rustc", "vow": "deno"}[lang]
+    tool = {"py": "python3", "pyt": "python3", "ts": "deno", "rs": "rustc", "vow": "deno", "vowt": "deno"}[lang]
     return shutil.which(tool) is not None

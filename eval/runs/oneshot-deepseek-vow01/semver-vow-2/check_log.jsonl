@@ -1,0 +1,2 @@
+{"ts": 1797466824.428972, "static_ok": false, "static_s": 0.097, "passed": 0, "total": 1, "src_bytes": 4657, "diag": "error[E260] at solution.vow:155:3: cannot assign to 'c', declared with let\n  fix: declare it with var c = ...\n1 error; nothing was run\n"}
+{"ts": 1797466827.941505, "static_ok": true, "static_s": 0.104, "passed": 1, "total": 1, "src_bytes": 4140}

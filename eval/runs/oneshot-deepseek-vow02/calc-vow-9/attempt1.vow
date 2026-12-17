@@ -1,0 +1,275 @@
+// Tokenizer + recursive-descent parser + evaluator for integer expressions.
+// We parse the whole line first (syntax check), then evaluate.
+
+type Tok = TNum(Int) | TPlus | TMinus | TStar | TSlash | TPercent | TLParen | TRParen
+
+// Lex a line into tokens. Returns None on any lexical error.
+fn lex(s: Str) -> Opt[List[Tok]] {
+  let toks: List[Tok] = []
+  let i = 0
+  let n = len(s)
+  while i < n {
+    let c = slice(s, i, i + 1)
+    if c == " " {
+      i = i + 1
+    } else if c == "+" {
+      push(toks, TPlus()); i = i + 1
+    } else if c == "-" {
+      push(toks, TMinus()); i = i + 1
+    } else if c == "*" {
+      push(toks, TStar()); i = i + 1
+    } else if c == "/" {
+      push(toks, TSlash()); i = i + 1
+    } else if c == "%" {
+      push(toks, TPercent()); i = i + 1
+    } else if c == "(" {
+      push(toks, TLParen()); i = i + 1
+    } else if c == ")" {
+      push(toks, TRParen()); i = i + 1
+    } else if is_digit(c) {
+      let j = i
+      while j < n and is_digit(slice(s, j, j + 1)) {
+        j = j + 1
+      }
+      let num_str = slice(s, i, j)
+      match parse_int(num_str) {
+        Some(v) => { push(toks, TNum(v)); i = j }
+        None => { return None }
+      }
+    } else {
+      return None
+    }
+  }
+  return Some(toks)
+}
+
+// Parser state (mutable index).
+type Parser = {toks: List[Tok], pos: Int}
+
+// Parse result: either a number or a div0 error or parse error.
+// We represent evaluation errors with a sentinel; but we must check syntax
+// fully before evaluating. So parse into an AST first, then evaluate.
+
+type Ast = ANum(Int) | AAdd(Ast, Ast) | ASub(Ast, Ast) | AMul(Ast, Ast) | ADiv(Ast, Ast) | AMod(Ast, Ast) | ANeg(Ast)
+
+// Parse the whole token list. Returns Some(ast) or None on syntax error.
+fn parse_expr(p: Parser) -> Opt[Ast] {
+  let t = parse_term(p)
+  match t {
+    None => { return None }
+    Some(lhs) => {
+      let acc = lhs
+      loop {
+        if p.pos >= len(p.toks) { break }
+        let tk = p.toks[p.pos]
+        match tk {
+          TPlus() => {
+            p.pos = p.pos + 1
+            match parse_term(p) {
+              None => { return None }
+              Some(r) => { acc = AAdd(acc, r) }
+            }
+          }
+          TMinus() => {
+            p.pos = p.pos + 1
+            match parse_term(p) {
+              None => { return None }
+              Some(r) => { acc = ASub(acc, r) }
+            }
+          }
+          _ => { break }
+        }
+      }
+      return Some(acc)
+    }
+  }
+}
+
+fn parse_term(p: Parser) -> Opt[Ast] {
+  let u = parse_unary(p)
+  match u {
+    None => { return None }
+    Some(lhs) => {
+      let acc = lhs
+      loop {
+        if p.pos >= len(p.toks) { break }
+        let tk = p.toks[p.pos]
+        match tk {
+          TStar() => {
+            p.pos = p.pos + 1
+            match parse_unary(p) {
+              None => { return None }
+              Some(r) => { acc = AMul(acc, r) }
+            }
+          }
+          TSlash() => {
+            p.pos = p.pos + 1
+            match parse_unary(p) {
+              None => { return None }
+              Some(r) => { acc = ADiv(acc, r) }
+            }
+          }
+          TPercent() => {
+            p.pos = p.pos + 1
+            match parse_unary(p) {
+              None => { return None }
+              Some(r) => { acc = AMod(acc, r) }
+            }
+          }
+          _ => { break }
+        }
+      }
+      return Some(acc)
+    }
+  }
+}
+
+fn parse_unary(p: Parser) -> Opt[Ast] {
+  if p.pos >= len(p.toks) { return None }
+  let tk = p.toks[p.pos]
+  match tk {
+    TMinus() => {
+      p.pos = p.pos + 1
+      match parse_unary(p) {
+        None => { return None }
+        Some(a) => { return Some(ANeg(a)) }
+      }
+    }
+    _ => { return parse_atom(p) }
+  }
+}
+
+fn parse_atom(p: Parser) -> Opt[Ast] {
+  if p.pos >= len(p.toks) { return None }
+  let tk = p.toks[p.pos]
+  match tk {
+    TNum(v) => {
+      p.pos = p.pos + 1
+      return Some(ANum(v))
+    }
+    TLParen() => {
+      p.pos = p.pos + 1
+      match parse_expr(p) {
+        None => { return None }
+        Some(inner) => {
+          if p.pos >= len(p.toks) { return None }
+          match p.toks[p.pos] {
+            TRParen() => {
+              p.pos = p.pos + 1
+              return Some(inner)
+            }
+            _ => { return None }
+          }
+        }
+      }
+    }
+    _ => { return None }
+  }
+}
+
+// Evaluation result: Ok value or Div0.
+type EvalRes = Ok(Int) | Div0
+
+fn eval(a: Ast) -> EvalRes {
+  match a {
+    ANum(v) => { return Ok(v) }
+    ANeg(x) => {
+      match eval(x) {
+        Div0() => { return Div0() }
+        Ok(v) => { return Ok(0 - v) }
+      }
+    }
+    AAdd(l, r) => {
+      match eval(l) {
+        Div0() => { return Div0() }
+        Ok(lv) => {
+          match eval(r) {
+            Div0() => { return Div0() }
+            Ok(rv) => { return Ok(lv + rv) }
+          }
+        }
+      }
+    }
+    ASub(l, r) => {
+      match eval(l) {
+        Div0() => { return Div0() }
+        Ok(lv) => {
+          match eval(r) {
+            Div0() => { return Div0() }
+            Ok(rv) => { return Ok(lv - rv) }
+          }
+        }
+      }
+    }
+    AMul(l, r) => {
+      match eval(l) {
+        Div0() => { return Div0() }
+        Ok(lv) => {
+          match eval(r) {
+            Div0() => { return Div0() }
+            Ok(rv) => { return Ok(lv * rv) }
+          }
+        }
+      }
+    }
+    ADiv(l, r) => {
+      match eval(l) {
+        Div0() => { return Div0() }
+        Ok(lv) => {
+          match eval(r) {
+            Div0() => { return Div0() }
+            Ok(rv) => {
+              if rv == 0 { return Div0() }
+              return Ok(quot(lv, rv))
+            }
+          }
+        }
+      }
+    }
+    AMod(l, r) => {
+      match eval(l) {
+        Div0() => { return Div0() }
+        Ok(lv) => {
+          match eval(r) {
+            Div0() => { return Div0() }
+            Ok(rv) => {
+              if rv == 0 { return Div0() }
+              return Ok(rem(lv, rv))
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+// Process one line, returning the output string.
+fn process_line(line: Str) -> Str {
+  match lex(line) {
+    None => { return "ERR parse" }
+    Some(toks) => {
+      if len(toks) == 0 { return "" }  // blank line (only spaces) - ignore
+      let p = {toks: toks, pos: 0}
+      match parse_expr(p) {
+        None => { return "ERR parse" }
+        Some(ast) => {
+          if p.pos != len(toks) { return "ERR parse" }
+          match eval(ast) {
+            Div0() => { return "ERR div0" }
+            Ok(v) => { return str(v) }
+          }
+        }
+      }
+    }
+  }
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    let out = process_line(line)
+    if out != "" {
+      print(out)
+    }
+  }
+}

@@ -1,0 +1,2 @@
+{"ts": 1797466953.2689102, "static_ok": false, "static_s": 0.046, "passed": 0, "total": 1, "src_bytes": 5547, "diag": "error[E501] at solution.vow:188: law div_trunc_neg failed\n  counterexample: a = 0, b = -1\n  fix: fix the code (or the law, if the law is wrong)\n1 error(s)\n"}
+{"ts": 1797466958.560715, "static_ok": true, "static_s": 0.042, "passed": 1, "total": 1, "src_bytes": 5561}

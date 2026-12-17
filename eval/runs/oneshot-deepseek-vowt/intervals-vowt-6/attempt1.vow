@@ -1,0 +1,116 @@
+// Interval merging with adjacency (touching intervals merge).
+
+type Interval = {lo: Int, hi: Int}
+
+// Merge a list of intervals: sort by lo, then combine overlapping/adjacent.
+fn merge(xs: List[Interval]) -> List[Interval]
+  requires all(xs, fn(i) => i.lo <= i.hi)
+  ensures len(result) <= len(xs)
+{
+  if len(xs) == 0 {
+    let empty: List[Interval] = []
+    return empty
+  }
+  let sorted = sort_by(xs, fn(i) => i.lo)
+  let out: List[Interval] = []
+  push(out, sorted[0])
+  let idx = 1
+  while idx < len(sorted) {
+    let cur = sorted[idx]
+    let last = out[len(out) - 1]
+    // adjacent or overlapping: cur.lo <= last.hi + 1
+    if cur.lo <= last.hi + 1 {
+      if cur.hi > last.hi {
+        last.hi = cur.hi
+      }
+    } else {
+      push(out, cur)
+    }
+    idx = idx + 1
+  }
+  return out
+}
+
+// Parse a line "a b" into an Interval. Assumes well-formed input.
+fn parse_line(line: Str) -> Interval
+  requires len(words(line)) == 2
+{
+  let ws = words(line)
+  let a = unwrap_or(parse_int(ws[0]), 0)
+  let b = unwrap_or(parse_int(ws[1]), 0)
+  return {lo: a, hi: b}
+}
+
+// --- Examples: one per rule / edge case ---
+
+example merge([]) == []
+example merge([{lo: 1, hi: 3}, {lo: 2, hi: 6}, {lo: 8, hi: 10}]) == [{lo: 1, hi: 6}, {lo: 8, hi: 10}]
+example merge([{lo: 1, hi: 2}, {lo: 3, hi: 4}]) == [{lo: 1, hi: 4}]
+example merge([{lo: 1, hi: 2}, {lo: 4, hi: 5}]) == [{lo: 1, hi: 2}, {lo: 4, hi: 5}]
+example merge([{lo: 5, hi: 5}]) == [{lo: 5, hi: 5}]
+example merge([{lo: -5, hi: -3}, {lo: -2, hi: 0}]) == [{lo: -5, hi: 0}]
+example merge([{lo: 3, hi: 4}, {lo: 1, hi: 2}]) == [{lo: 1, hi: 4}]
+example merge([{lo: 1, hi: 10}, {lo: 2, hi: 3}]) == [{lo: 1, hi: 10}]
+example merge([{lo: 1, hi: 2}, {lo: 2, hi: 3}]) == [{lo: 1, hi: 3}]
+example merge([{lo: 0, hi: 0}, {lo: 1, hi: 1}]) == [{lo: 0, hi: 1}]
+example merge([{lo: 0, hi: 0}, {lo: 2, hi: 2}]) == [{lo: 0, hi: 0}, {lo: 2, hi: 2}]
+example merge([{lo: 1, hi: 5}, {lo: 2, hi: 3}, {lo: 4, hi: 6}]) == [{lo: 1, hi: 6}]
+example merge([{lo: -3, hi: -1}, {lo: 0, hi: 2}, {lo: 3, hi: 5}]) == [{lo: -3, hi: 5}]
+example parse_line("1 3") == {lo: 1, hi: 3}
+example parse_line("-5 -2") == {lo: -5, hi: -2}
+
+// --- Laws ---
+
+law merge_sorted(xs: List[Interval]) requires all(xs, fn(i) => i.lo <= i.hi)
+  => all(range(0, len(merge(xs)) - 1), fn(k) => merge(xs)[k].lo < merge(xs)[k + 1].lo)
+
+law merge_disjoint(xs: List[Interval]) requires all(xs, fn(i) => i.lo <= i.hi)
+  => all(range(0, len(merge(xs)) - 1),
+          fn(k) => merge(xs)[k].hi + 1 < merge(xs)[k + 1].lo)
+
+law merge_idempotent(xs: List[Interval]) requires all(xs, fn(i) => i.lo <= i.hi)
+  => merge(merge(xs)) == merge(xs)
+
+law merge_keeps_length(xs: List[Interval]) requires all(xs, fn(i) => i.lo <= i.hi)
+  => len(merge(xs)) <= len(xs)
+
+law merge_nonempty_when_input_nonempty(xs: List[Interval])
+  requires len(xs) > 0 and all(xs, fn(i) => i.lo <= i.hi)
+  => len(merge(xs)) > 0
+
+law merge_valid(xs: List[Interval]) requires all(xs, fn(i) => i.lo <= i.hi)
+  => all(merge(xs), fn(i) => i.lo <= i.hi)
+
+// Every input interval is covered by some output interval.
+law merge_covers(xs: List[Interval]) requires all(xs, fn(i) => i.lo <= i.hi)
+  => all(xs, fn(i) => any(merge(xs), fn(m) => m.lo <= i.lo and i.hi <= m.hi))
+
+// Two-element adjacency rule.
+law merge_adjacent(a: Int, b: Int, c: Int, d: Int)
+  requires a <= b and c <= d and b + 1 == c
+  => merge([{lo: a, hi: b}, {lo: c, hi: d}]) == [{lo: a, hi: d}]
+
+law merge_gap(a: Int, b: Int, c: Int, d: Int)
+  requires a <= b and c <= d and b + 1 < c
+  => merge([{lo: a, hi: b}, {lo: c, hi: d}]) == [{lo: a, hi: b}, {lo: c, hi: d}]
+
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 {
+    return
+  }
+  let n = unwrap_or(parse_int(trim(lines[0])), 0)
+  let xs: List[Interval] = []
+  let i = 1
+  while i <= n and i < len(lines) {
+    let line = trim(lines[i])
+    if len(line) > 0 {
+      push(xs, parse_line(line))
+    }
+    i = i + 1
+  }
+  let merged = merge(xs)
+  for iv in merged {
+    print(str(iv.lo) + " " + str(iv.hi))
+  }
+}

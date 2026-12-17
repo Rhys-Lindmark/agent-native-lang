@@ -1,0 +1,184 @@
+// Bank ledger simulation
+
+type Cmd = Open(Str) | Deposit(Str, Int) | Withdraw(Str, Int) | Transfer(Str, Str, Int) | Balance(Str)
+
+fn parse_amount(s: Str) -> Int {
+  match parse_int(s) {
+    Some(n) => n,
+    None => 0
+  }
+}
+
+fn parse_cmd(line: Str) -> Opt[Cmd] {
+  let ws = words(line)
+  if len(ws) == 0 { return None }
+  let op = ws[0]
+  if op == "OPEN" and len(ws) == 2 {
+    return Some(Open(ws[1]))
+  }
+  if op == "DEPOSIT" and len(ws) == 3 {
+    return Some(Deposit(ws[1], parse_amount(ws[2])))
+  }
+  if op == "WITHDRAW" and len(ws) == 3 {
+    return Some(Withdraw(ws[1], parse_amount(ws[2])))
+  }
+  if op == "TRANSFER" and len(ws) == 4 {
+    return Some(Transfer(ws[1], ws[2], parse_amount(ws[3])))
+  }
+  if op == "BALANCE" and len(ws) == 2 {
+    return Some(Balance(ws[1]))
+  }
+  None
+}
+
+// Process one command; returns the output line.
+fn process(var m: Map[Str, Int], cmd: Cmd) -> Str {
+  match cmd {
+    Open(name) => {
+      if has(m, name) {
+        "ERR exists"
+      } else {
+        m[name] = 0
+        "OK"
+      }
+    },
+    Deposit(name, amt) => {
+      if not has(m, name) {
+        "ERR unknown"
+      } else if amt <= 0 {
+        "ERR amount"
+      } else {
+        m[name] = get_or(m, name, 0) + amt
+        "OK"
+      }
+    },
+    Withdraw(name, amt) => {
+      if not has(m, name) {
+        "ERR unknown"
+      } else if amt <= 0 {
+        "ERR amount"
+      } else if get_or(m, name, 0) < amt {
+        "ERR insufficient"
+      } else {
+        m[name] = get_or(m, name, 0) - amt
+        "OK"
+      }
+    },
+    Transfer(from, to, amt) => {
+      if not has(m, from) or not has(m, to) {
+        "ERR unknown"
+      } else if from == to {
+        "ERR self"
+      } else if amt <= 0 {
+        "ERR amount"
+      } else if get_or(m, from, 0) < amt {
+        "ERR insufficient"
+      } else {
+        m[from] = get_or(m, from, 0) - amt
+        m[to] = get_or(m, to, 0) + amt
+        "OK"
+      }
+    },
+    Balance(name) => {
+      if not has(m, name) {
+        "ERR unknown"
+      } else {
+        str(get_or(m, name, 0))
+      }
+    }
+  }
+}
+
+fn total(m: Map[Str, Int]) -> Int {
+  fold(values(m), 0, fn(acc, v) => acc + v)
+}
+
+fn main() io {
+  let lines = read_lines()
+  let m: Map[Str, Int] = {}
+  for line in lines {
+    let t = trim(line)
+    if len(t) > 0 {
+      match parse_cmd(t) {
+        Some(cmd) => print(process(m, cmd)),
+        None => print("ERR unknown")
+      }
+    }
+  }
+  print("TOTAL " + str(total(m)))
+}
+
+// -------- examples --------
+
+example process({}, Open("a")) == "OK"
+example process({"a": 0}, Open("a")) == "ERR exists"
+example process({}, Deposit("a", 10)) == "ERR unknown"
+example process({"a": 0}, Deposit("a", 10)) == "OK"
+example process({"a": 0}, Deposit("a", 0)) == "ERR amount"
+example process({"a": 0}, Deposit("a", -5)) == "ERR amount"
+example process({"a": 0}, Withdraw("a", 10)) == "ERR insufficient"
+example process({"a": 10}, Withdraw("a", 0)) == "ERR amount"
+example process({"a": 10}, Withdraw("a", 10)) == "OK"
+example process({"a": 10}, Withdraw("a", 5)) == "OK"
+example process({"a": 10, "b": 0}, Transfer("a", "b", 10)) == "OK"
+example process({"a": 10, "b": 0}, Transfer("a", "b", 11)) == "ERR insufficient"
+example process({"a": 10, "b": 0}, Transfer("a", "a", 5)) == "ERR self"
+example process({"a": 10}, Transfer("a", "z", 5)) == "ERR unknown"
+example process({"a": 10, "b": 0}, Transfer("a", "b", 0)) == "ERR amount"
+example process({"a": 10, "b": 0}, Transfer("a", "b", -1)) == "ERR amount"
+example process({"a": 42}, Balance("a")) == "42"
+example process({}, Balance("a")) == "ERR unknown"
+example parse_cmd("OPEN a") == Some(Open("a"))
+example parse_cmd("DEPOSIT a 100") == Some(Deposit("a", 100))
+example parse_cmd("WITHDRAW a 5") == Some(Withdraw("a", 5))
+example parse_cmd("TRANSFER a b 30") == Some(Transfer("a", "b", 30))
+example parse_cmd("BALANCE b") == Some(Balance("b"))
+example parse_cmd("") == None
+example total({"a": 1, "b": 2}) == 3
+example total({}) == 0
+
+// -------- laws --------
+
+law deposit_adds(m: Map[Str, Int], name: Str, amt: Int)
+  requires has(m, name) and amt > 0
+  => {
+    let before = get_or(m, name, 0)
+    let r = process(m, Deposit(name, amt))
+    r == "OK" and get_or(m, name, 0) == before + amt
+  }
+
+law withdraw_subtracts(m: Map[Str, Int], name: Str, amt: Int)
+  requires has(m, name) and amt > 0 and get_or(m, name, 0) >= amt
+  => {
+    let before = get_or(m, name, 0)
+    let r = process(m, Withdraw(name, amt))
+    r == "OK" and get_or(m, name, 0) == before - amt
+  }
+
+law transfer_preserves_total(m: Map[Str, Int], from: Str, to: Str, amt: Int)
+  requires has(m, from) and has(m, to) and from != to and amt > 0
+        and get_or(m, from, 0) >= amt
+  => {
+    let t0 = total(m)
+    let r = process(m, Transfer(from, to, amt))
+    r == "OK" and total(m) == t0
+  }
+
+law failed_deposit_unknown_changes_nothing(m: Map[Str, Int], name: Str, amt: Int)
+  requires not has(m, name)
+  => {
+    let t0 = total(m)
+    let r = process(m, Deposit(name, amt))
+    r == "ERR unknown" and total(m) == t0 and not has(m, name)
+  }
+
+law open_twice_fails(m: Map[Str, Int], name: Str)
+  requires has(m, name)
+  => process(m, Open(name)) == "ERR exists"
+
+law balances_nonneg(m: Map[Str, Int], name: Str, amt: Int)
+  requires has(m, name) and amt > 0 and get_or(m, name, 0) >= 0
+  => {
+    let r = process(m, Withdraw(name, amt))
+    (r == "OK" or r == "ERR insufficient") and get_or(m, name, 0) >= 0
+  }

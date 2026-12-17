@@ -1,0 +1,52 @@
+fn merge(xs: List[{lo: Int, hi: Int}]) -> List[{lo: Int, hi: Int}]
+  ensures all(merge(xs), fn(i) => i.lo <= i.hi)
+{
+  let sorted = sort_by(xs, fn(i) => i.lo)
+  let out: List[{lo: Int, hi: Int}] = []
+  for r in sorted {
+    if len(out) > 0 and r.lo <= out[len(out) - 1].hi + 1 {
+      let last = out[len(out) - 1]
+      out[len(out) - 1] = {lo: last.lo, hi: max(last.hi, r.hi)}
+    } else {
+      push(out, r)
+    }
+  }
+  return out
+}
+
+fn main() io {
+  let n = unwrap_or(parse_int(trim(read_lines()[0])), 0)
+  let lines = read_lines()
+  let xs: List[{lo: Int, hi: Int}] = []
+  for i in range(1, n + 1) {
+    let parts = words(lines[i])
+    push(xs, {lo: unwrap_or(parse_int(parts[0]), 0), hi: unwrap_or(parse_int(parts[1]), 0)})
+  }
+  for r in merge(xs) {
+    print(str(r.lo) + " " + str(r.hi))
+  }
+}
+
+example merge([]) == []
+example merge([{lo: 1, hi: 3}, {lo: 2, hi: 6}, {lo: 8, hi: 10}]) == [{lo: 1, hi: 6}, {lo: 8, hi: 10}]
+example merge([{lo: 1, hi: 2}, {lo: 3, hi: 4}]) == [{lo: 1, hi: 4}]
+example merge([{lo: 1, hi: 2}, {lo: 4, hi: 5}]) == [{lo: 1, hi: 2}, {lo: 4, hi: 5}]
+example merge([{lo: -5, hi: -3}, {lo: -2, hi: 0}]) == [{lo: -5, hi: 0}]
+example merge([{lo: 0, hi: 0}]) == [{lo: 0, hi: 0}]
+example merge([{lo: 5, hi: 5}, {lo: 5, hi: 7}]) == [{lo: 5, hi: 7}]
+example merge([{lo: 1, hi: 10}, {lo: 2, hi: 3}]) == [{lo: 1, hi: 10}]
+
+law merge_sorted(xs: List[{lo: Int, hi: Int}]) requires all(xs, fn(i) => i.lo <= i.hi)
+  => all(merge(xs), fn(i) => i.lo <= i.hi)
+
+law merge_ordered(xs: List[{lo: Int, hi: Int}]) requires all(xs, fn(i) => i.lo <= i.hi)
+  => all(range(0, len(merge(xs)) - 1), fn(i) => merge(xs)[i].hi < merge(xs)[i + 1].lo)
+
+law merge_disjoint(xs: List[{lo: Int, hi: Int}]) requires all(xs, fn(i) => i.lo <= i.hi)
+  => all(range(0, len(merge(xs)) - 1), fn(i) => merge(xs)[i].hi + 1 < merge(xs)[i + 1].lo)
+
+law merge_covers(xs: List[{lo: Int, hi: Int}]) requires all(xs, fn(i) => i.lo <= i.hi)
+  => all(xs, fn(r) => any(merge(xs), fn(m) => m.lo <= r.lo and r.hi <= m.hi))
+
+law merge_length(xs: List[{lo: Int, hi: Int}]) requires all(xs, fn(i) => i.lo <= i.hi)
+  => len(merge(xs)) <= len(xs)

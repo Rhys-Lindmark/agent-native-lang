@@ -1,0 +1,378 @@
+// JSON canonicalizer in Vow
+
+type JVal = JNull | JBool(Bool) | JNum(Str) | JStr(Str) | JArr(List[JVal]) | JObj(Map[Str, JVal])
+
+type Parser = {src: Str, pos: Int}
+
+fn is_ws(c: Str) -> Bool {
+  return c == " " or c == "\t" or c == "\r" or c == "\n"
+}
+
+fn peek(p: Parser) -> Str {
+  if p.pos >= len(p.src) { return "" }
+  return p.src[p.pos]
+}
+
+fn advance(var p: Parser) {
+  p.pos = p.pos + 1
+}
+
+fn skip_ws(var p: Parser) {
+  while p.pos < len(p.src) and is_ws(p.src[p.pos]) {
+    p.pos = p.pos + 1
+  }
+}
+
+fn hex_val(c: Str) -> Int {
+  if c >= "0" and c <= "9" { return ord(c) - ord("0") }
+  if c >= "a" and c <= "f" { return ord(c) - ord("a") + 10 }
+  if c >= "A" and c <= "F" { return ord(c) - ord("A") + 10 }
+  return -1
+}
+
+fn try_parse_string(var p: Parser) -> Opt[Str] {
+  if peek(p) != "\"" { return None }
+  advance(p)
+  let out = ""
+  while true {
+    if p.pos >= len(p.src) { return None }
+    let c = p.src[p.pos]
+    if c == "\"" {
+      advance(p)
+      return Some(out)
+    }
+    if c == "\\" {
+      advance(p)
+      if p.pos >= len(p.src) { return None }
+      let e = p.src[p.pos]
+      advance(p)
+      if e == "\"" { out = out + "\"" }
+      else if e == "\\" { out = out + "\\" }
+      else if e == "/" { out = out + "/" }
+      else if e == "b" { out = out + chr(8) }
+      else if e == "f" { out = out + chr(12) }
+      else if e == "n" { out = out + "\n" }
+      else if e == "r" { out = out + "\r" }
+      else if e == "t" { out = out + "\t" }
+      else if e == "u" {
+        if p.pos + 4 > len(p.src) { return None }
+        let hi = 0
+        let i = 0
+        while i < 4 {
+          let h = hex_val(p.src[p.pos + i])
+          if h < 0 { return None }
+          hi = hi * 16 + h
+          i = i + 1
+        }
+        p.pos = p.pos + 4
+        if hi >= 0xD800 and hi <= 0xDBFF {
+          if p.pos + 6 <= len(p.src) and p.src[p.pos] == "\\" and p.src[p.pos+1] == "u" {
+            let save = p.pos
+            p.pos = p.pos + 2
+            let lo = 0
+            let j = 0
+            while j < 4 {
+              let h = hex_val(p.src[p.pos + j])
+              if h < 0 { return None }
+              lo = lo * 16 + h
+              j = j + 1
+            }
+            if lo >= 0xDC00 and lo <= 0xDFFF {
+              p.pos = p.pos + 4
+              let cp = 0x10000 + (hi - 0xD800) * 0x400 + (lo - 0xDC00)
+              out = out + chr(cp)
+            } else {
+              out = out + chr(hi)
+              p.pos = save
+            }
+          } else {
+            out = out + chr(hi)
+          }
+        } else {
+          out = out + chr(hi)
+        }
+      } else {
+        return None
+      }
+    } else {
+      let o = ord(c)
+      if o < 0x20 { return None }
+      out = out + c
+      advance(p)
+    }
+  }
+  return None
+}
+
+fn try_parse_number(var p: Parser) -> Opt[Str] {
+  let start = p.pos
+  if peek(p) == "-" { advance(p) }
+  if p.pos >= len(p.src) { return None }
+  let c = p.src[p.pos]
+  if c == "0" {
+    advance(p)
+    if p.pos < len(p.src) and p.src[p.pos] >= "0" and p.src[p.pos] <= "9" {
+      return None
+    }
+  } else if c >= "1" and c <= "9" {
+    advance(p)
+    while p.pos < len(p.src) and p.src[p.pos] >= "0" and p.src[p.pos] <= "9" {
+      advance(p)
+    }
+  } else {
+    return None
+  }
+  if p.pos < len(p.src) and p.src[p.pos] == "." {
+    advance(p)
+    if p.pos >= len(p.src) or p.src[p.pos] < "0" or p.src[p.pos] > "9" {
+      return None
+    }
+    while p.pos < len(p.src) and p.src[p.pos] >= "0" and p.src[p.pos] <= "9" {
+      advance(p)
+    }
+  }
+  if p.pos < len(p.src) and (p.src[p.pos] == "e" or p.src[p.pos] == "E") {
+    advance(p)
+    if p.pos < len(p.src) and (p.src[p.pos] == "+" or p.src[p.pos] == "-") {
+      advance(p)
+    }
+    if p.pos >= len(p.src) or p.src[p.pos] < "0" or p.src[p.pos] > "9" {
+      return None
+    }
+    while p.pos < len(p.src) and p.src[p.pos] >= "0" and p.src[p.pos] <= "9" {
+      advance(p)
+    }
+  }
+  return Some(slice(p.src, start, p.pos))
+}
+
+fn try_parse_value(var p: Parser) -> Opt[JVal] {
+  skip_ws(p)
+  if p.pos >= len(p.src) { return None }
+  let c = p.src[p.pos]
+  if c == "{" {
+    advance(p)
+    let m: Map[Str, JVal] = {}
+    skip_ws(p)
+    if peek(p) == "}" {
+      advance(p)
+      return Some(JObj(m))
+    }
+    while true {
+      skip_ws(p)
+      if peek(p) != "\"" { return None }
+      let k_opt = try_parse_string(p)
+      if not is_some(k_opt) { return None }
+      let k = unwrap_or(k_opt, "")
+      skip_ws(p)
+      if peek(p) != ":" { return None }
+      advance(p)
+      let v_opt = try_parse_value(p)
+      if not is_some(v_opt) { return None }
+      m[k] = unwrap_or(v_opt, JNull)
+      skip_ws(p)
+      let d = peek(p)
+      if d == "," {
+        advance(p)
+        continue
+      }
+      if d == "}" {
+        advance(p)
+        return Some(JObj(m))
+      }
+      return None
+    }
+  }
+  if c == "[" {
+    advance(p)
+    let xs: List[JVal] = []
+    skip_ws(p)
+    if peek(p) == "]" {
+      advance(p)
+      return Some(JArr(xs))
+    }
+    while true {
+      let v_opt = try_parse_value(p)
+      if not is_some(v_opt) { return None }
+      push(xs, unwrap_or(v_opt, JNull))
+      skip_ws(p)
+      let d = peek(p)
+      if d == "," {
+        advance(p)
+        continue
+      }
+      if d == "]" {
+        advance(p)
+        return Some(JArr(xs))
+      }
+      return None
+    }
+  }
+  if c == "\"" {
+    let s_opt = try_parse_string(p)
+    if not is_some(s_opt) { return None }
+    return Some(JStr(unwrap_or(s_opt, "")))
+  }
+  if c == "t" {
+    if p.pos + 4 <= len(p.src) and slice(p.src, p.pos, p.pos + 4) == "true" {
+      p.pos = p.pos + 4
+      return Some(JBool(true))
+    }
+    return None
+  }
+  if c == "f" {
+    if p.pos + 5 <= len(p.src) and slice(p.src, p.pos, p.pos + 5) == "false" {
+      p.pos = p.pos + 5
+      return Some(JBool(false))
+    }
+    return None
+  }
+  if c == "n" {
+    if p.pos + 4 <= len(p.src) and slice(p.src, p.pos, p.pos + 4) == "null" {
+      p.pos = p.pos + 4
+      return Some(JNull)
+    }
+    return None
+  }
+  if c == "-" or (c >= "0" and c <= "9") {
+    let n_opt = try_parse_number(p)
+    if not is_some(n_opt) { return None }
+    return Some(JNum(unwrap_or(n_opt, "")))
+  }
+  return None
+}
+
+fn parse_full(s: Str) -> Opt[JVal] {
+  let p: Parser = {src: s, pos: 0}
+  skip_ws(p)
+  if p.pos >= len(s) { return None }
+  let v_opt = try_parse_value(p)
+  if not is_some(v_opt) { return None }
+  skip_ws(p)
+  if p.pos != len(s) { return None }
+  return v_opt
+}
+
+fn utf16_units(s: Str) -> List[Int] {
+  let out: List[Int] = []
+  let cs = chars(s)
+  for c in cs {
+    let cp = ord(c)
+    if cp < 0x10000 {
+      push(out, cp)
+    } else {
+      let v = cp - 0x10000
+      push(out, 0xD800 + fdiv(v, 0x400))
+      push(out, 0xDC00 + fmod(v, 0x400))
+    }
+  }
+  return out
+}
+
+fn hex4(n: Int) -> Str {
+  let digits = "0123456789abcdef"
+  let a = fdiv(n, 4096) % 16
+  let b = fdiv(n, 256) % 16
+  let c = fdiv(n, 16) % 16
+  let d = n % 16
+  return digits[a] + digits[b] + digits[c] + digits[d]
+}
+
+fn encode_string(s: Str) -> Str {
+  let out = "\""
+  let cs = chars(s)
+  for c in cs {
+    let cp = ord(c)
+    if c == "\"" { out = out + "\\\"" }
+    else if c == "\\" { out = out + "\\\\" }
+    else if c == "\n" { out = out + "\\n" }
+    else if c == "\t" { out = out + "\\t" }
+    else if c == "\r" { out = out + "\\r" }
+    else if cp < 0x20 { out = out + "\\u" + hex4(cp) }
+    else if cp >= 0xD800 and cp <= 0xDFFF { out = out + "\\u" + hex4(cp) }
+    else { out = out + c }
+  }
+  return out + "\""
+}
+
+fn indent(n: Int) -> Str {
+  return repeat("  ", n)
+}
+
+fn render(v: JVal, depth: Int) -> Str {
+  match v {
+    JNull => { return "null" }
+    JBool(b) => { return if b { "true" } else { "false" } }
+    JNum(s) => { return s }
+    JStr(s) => { return encode_string(s) }
+    JArr(xs) => {
+      if len(xs) == 0 { return "[]" }
+      let out = "[\n"
+      let i = 0
+      while i < len(xs) {
+        out = out + indent(depth + 1) + render(xs[i], depth + 1)
+        if i < len(xs) - 1 { out = out + "," }
+        out = out + "\n"
+        i = i + 1
+      }
+      return out + indent(depth) + "]"
+    }
+    JObj(m) => {
+      if len(m) == 0 { return "{}" }
+      let ks = keys(m)
+      let ks2 = sort_by(ks, fn(k) => utf16_units(k))
+      let out = "{\n"
+      let i = 0
+      while i < len(ks2) {
+        let k = ks2[i]
+        out = out + indent(depth + 1) + encode_string(k) + ": " + render(m[k], depth + 1)
+        if i < len(ks2) - 1 { out = out + "," }
+        out = out + "\n"
+        i = i + 1
+      }
+      return out + indent(depth) + "}"
+    }
+  }
+  return ""
+}
+
+fn canonicalize(s: Str) -> Str {
+  let v_opt = parse_full(s)
+  if not is_some(v_opt) { return "ERR" }
+  let v = unwrap_or(v_opt, JNull)
+  return render(v, 0)
+}
+
+fn main() io {
+  let input = read_all()
+  let out = canonicalize(input)
+  print(out)
+}
+
+example canonicalize("{\"b\": [1, 2.50, {}], \"a\": \"x\\u00e9\\n\"}") ==
+  "{\n  \"a\": \"x\\u00e9\\n\",\n  \"b\": [\n    1,\n    2.50,\n    {}\n  ]\n}"
+example canonicalize("[1,]") == "ERR"
+example canonicalize("") == "ERR"
+example canonicalize("  ") == "ERR"
+example canonicalize("01") == "ERR"
+example canonicalize("1.") == "ERR"
+example canonicalize(".5") == "ERR"
+example canonicalize("1 2") == "ERR"
+example canonicalize("true") == "true"
+example canonicalize("null") == "null"
+example canonicalize("[]") == "[]"
+example canonicalize("{}") == "{}"
+example canonicalize("{\"a\":1,\"a\":2}") == "{\n  \"a\": 2\n}"
+example canonicalize("\"\\u0041\"") == "\"A\""
+example canonicalize("1e5") == "1e5"
+example canonicalize("-0") == "-0"
+example canonicalize("[true,false,null]") == "[\n  true,\n  false,\n  null\n]"
+
+law roundtrip_valid(s: Str) => {
+  let v_opt = parse_full(s)
+  if not is_some(v_opt) { return true }
+  let v = unwrap_or(v_opt, JNull)
+  let r = render(v, 0)
+  let v2_opt = parse_full(r)
+  return is_some(v2_opt)
+}

@@ -1,0 +1,99 @@
+// Shortest paths with path counts in a weighted directed graph.
+
+type Edge = {to: Int, w: Int}
+
+fn dijkstra(n: Int, adj: List[List[Edge]], s: Int) -> (List[Int], List[Int])
+  ensures len(result.0) == n
+  ensures len(result.1) == n
+{
+  let INF = 1000000000000000000
+  let dist: List[Int] = []
+  let cnt: List[Int] = []
+  let done: List[Bool] = []
+  let i = 0
+  while i < n {
+    push(dist, INF)
+    push(cnt, 0)
+    push(done, false)
+    i = i + 1
+  }
+  dist[s] = 0
+  cnt[s] = 1
+  let iter = 0
+  while iter < n {
+    let u = -1
+    let best = INF
+    let j = 0
+    while j < n {
+      if not done[j] and dist[j] < best {
+        best = dist[j]
+        u = j
+      }
+      j = j + 1
+    }
+    if u == -1 {
+      break
+    }
+    done[u] = true
+    let k = 0
+    while k < len(adj[u]) {
+      let e = adj[u][k]
+      let nd = dist[u] + e.w
+      if nd < dist[e.to] {
+        dist[e.to] = nd
+        cnt[e.to] = cnt[u]
+      } else if nd == dist[e.to] {
+        cnt[e.to] = rem(cnt[e.to] + cnt[u], 1000000007)
+      }
+      k = k + 1
+    }
+    iter = iter + 1
+  }
+  return (dist, cnt)
+}
+
+fn main() io {
+  let data = read_all()
+  let toks = words(data)
+  let pos = 0
+  let n = unwrap_or(parse_int(toks[pos]), 0)
+  pos = pos + 1
+  let m = unwrap_or(parse_int(toks[pos]), 0)
+  pos = pos + 1
+  let adj: List[List[Edge]] = []
+  let i = 0
+  while i < n {
+    let empty: List[Edge] = []
+    push(adj, empty)
+    i = i + 1
+  }
+  let e = 0
+  while e < m {
+    let u = unwrap_or(parse_int(toks[pos]), 0) - 1
+    pos = pos + 1
+    let v = unwrap_or(parse_int(toks[pos]), 0) - 1
+    pos = pos + 1
+    let w = unwrap_or(parse_int(toks[pos]), 0)
+    pos = pos + 1
+    push(adj[u], {to: v, w: w})
+    e = e + 1
+  }
+  let q = unwrap_or(parse_int(toks[pos]), 0)
+  pos = pos + 1
+  let qi = 0
+  while qi < q {
+    let s = unwrap_or(parse_int(toks[pos]), 0) - 1
+    pos = pos + 1
+    let t = unwrap_or(parse_int(toks[pos]), 0) - 1
+    pos = pos + 1
+    let res = dijkstra(n, adj, s)
+    let d = res.0[t]
+    let c = res.1[t]
+    if d >= 1000000000000000000 {
+      print("-1 0")
+    } else {
+      print(str(d) + " " + str(rem(c, 1000000007)))
+    }
+    qi = qi + 1
+  }
+}

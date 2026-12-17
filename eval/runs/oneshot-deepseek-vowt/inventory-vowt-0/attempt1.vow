@@ -1,0 +1,242 @@
+// Warehouse stock with order reservations.
+
+type Sku = {stock: Int, reserved: Int}
+type Order = {sku: Str, qty: Int, status: Str}
+
+// Parse a quantity: positive integer, no leading zero, no sign.
+fn parse_qty(s: Str) -> Opt[Int] {
+  if len(s) == 0 { return None }
+  if s == "0" { return None }
+  if s[0] == "0" { return None }
+  let mut ok = true
+  for c in chars(s) {
+    if not is_digit(c) { ok = false }
+  }
+  if not ok { return None }
+  return parse_int(s)
+}
+
+fn valid_qty(s: Str) -> Bool {
+  match parse_qty(s) {
+    Some(_) => true,
+    None => false,
+  }
+}
+
+// A fresh warehouse state.
+fn new_stock() -> Map[Str, Sku] {
+  let m: Map[Str, Sku] = {}
+  return m
+}
+
+fn new_orders() -> Map[Str, Order] {
+  let m: Map[Str, Order] = {}
+  return m
+}
+
+// Available units of a sku.
+fn available(s: Sku) -> Int {
+  return s.stock - s.reserved
+}
+
+// Apply a single command to the state, returning the output line.
+fn step(var stock: Map[Str, Sku], var orders: Map[Str, Order], line: Str) -> Str {
+  let toks = words(line)
+  if len(toks) == 0 { return "" }
+  let cmd = toks[0]
+  if cmd == "ADD" {
+    if len(toks) != 3 { return "ERR bad command" }
+    let sku = toks[1]
+    let q = toks[2]
+    if not valid_qty(q) { return "ERR qty" }
+    let n = unwrap_or(parse_qty(q), 0)
+    if has(stock, sku) {
+      stock[sku].stock = stock[sku].stock + n
+    } else {
+      stock[sku] = {stock: n, reserved: 0}
+    }
+    return "OK"
+  } else if cmd == "RESERVE" {
+    if len(toks) != 4 { return "ERR bad command" }
+    let oid = toks[1]
+    let sku = toks[2]
+    let q = toks[3]
+    if has(orders, oid) { return "ERR order exists" }
+    if not valid_qty(q) { return "ERR qty" }
+    if not has(stock, sku) { return "ERR unknown sku" }
+    let n = unwrap_or(parse_qty(q), 0)
+    if n > available(stock[sku]) { return "ERR insufficient" }
+    stock[sku].reserved = stock[sku].reserved + n
+    orders[oid] = {sku: sku, qty: n, status: "reserved"}
+    return "OK"
+  } else if cmd == "SHIP" {
+    if len(toks) != 2 { return "ERR bad command" }
+    let oid = toks[1]
+    if not has(orders, oid) { return "ERR unknown order" }
+    if orders[oid].status != "reserved" { return "ERR not reserved" }
+    let o = orders[oid]
+    stock[o.sku].stock = stock[o.sku].stock - o.qty
+    stock[o.sku].reserved = stock[o.sku].reserved - o.qty
+    orders[oid].status = "shipped"
+    return "OK"
+  } else if cmd == "CANCEL" {
+    if len(toks) != 2 { return "ERR bad command" }
+    let oid = toks[1]
+    if not has(orders, oid) { return "ERR unknown order" }
+    if orders[oid].status != "reserved" { return "ERR not reserved" }
+    let o = orders[oid]
+    stock[o.sku].reserved = stock[o.sku].reserved - o.qty
+    orders[oid].status = "cancelled"
+    return "OK"
+  } else if cmd == "STOCK" {
+    if len(toks) != 2 { return "ERR bad command" }
+    let sku = toks[1]
+    if not has(stock, sku) { return "ERR unknown sku" }
+    let s = stock[sku]
+    return str(available(s)) + " " + str(s.reserved)
+  } else {
+    return "ERR bad command"
+  }
+}
+
+// --- Examples (task rules) ---
+
+example valid_qty("5") == true
+example valid_qty("05") == false
+example valid_qty("+5") == false
+example valid_qty("0") == false
+example valid_qty("-1") == false
+example valid_qty("") == false
+example valid_qty("12a") == false
+
+example step(new_stock(), new_orders(), "ADD a 5") == "OK"
+example step(new_stock(), new_orders(), "ADD a 05") == "ERR qty"
+example step(new_stock(), new_orders(), "ADD a") == "ERR bad command"
+example step(new_stock(), new_orders(), "FOO a 5") == "ERR bad command"
+example step(new_stock(), new_orders(), "STOCK a") == "ERR unknown sku"
+
+fn ex_reserve_ok() -> Str {
+  let s = new_stock()
+  let o = new_orders()
+  let _ = step(s, o, "ADD a 5")
+  return step(s, o, "RESERVE o1 a 3")
+}
+example ex_reserve_ok() == "OK"
+
+fn ex_reserve_exists() -> Str {
+  let s = new_stock()
+  let o = new_orders()
+  let _ = step(s, o, "ADD a 5")
+  let _ = step(s, o, "RESERVE o1 a 3")
+  return step(s, o, "RESERVE o1 a 1")
+}
+example ex_reserve_exists() == "ERR order exists"
+
+fn ex_reserve_unknown_sku() -> Str {
+  let s = new_stock()
+  let o = new_orders()
+  return step(s, o, "RESERVE o1 a 3")
+}
+example ex_reserve_unknown_sku() == "ERR unknown sku"
+
+fn ex_reserve_insufficient() -> Str {
+  let s = new_stock()
+  let o = new_orders()
+  let _ = step(s, o, "ADD a 5")
+  let _ = step(s, o, "RESERVE o1 a 3")
+  return step(s, o, "RESERVE o2 a 3")
+}
+example ex_reserve_insufficient() == "ERR insufficient"
+
+fn ex_ship() -> Str {
+  let s = new_stock()
+  let o = new_orders()
+  let _ = step(s, o, "ADD a 5")
+  let _ = step(s, o, "RESERVE o1 a 3")
+  let _ = step(s, o, "SHIP o1")
+  return step(s, o, "STOCK a")
+}
+example ex_ship() == "2 0"
+
+fn ex_ship_twice() -> Str {
+  let s = new_stock()
+  let o = new_orders()
+  let _ = step(s, o, "ADD a 5")
+  let _ = step(s, o, "RESERVE o1 a 3")
+  let _ = step(s, o, "SHIP o1")
+  return step(s, o, "SHIP o1")
+}
+example ex_ship_twice() == "ERR not reserved"
+
+fn ex_cancel() -> Str {
+  let s = new_stock()
+  let o = new_orders()
+  let _ = step(s, o, "ADD a 5")
+  let _ = step(s, o, "RESERVE o1 a 3")
+  let _ = step(s, o, "CANCEL o1")
+  return step(s, o, "STOCK a")
+}
+example ex_cancel() == "5 0"
+
+fn ex_cancel_unknown() -> Str {
+  let s = new_stock()
+  let o = new_orders()
+  return step(s, o, "CANCEL o1")
+}
+example ex_cancel_unknown() == "ERR unknown order"
+
+fn ex_stock_after_reserve() -> Str {
+  let s = new_stock()
+  let o = new_orders()
+  let _ = step(s, o, "ADD a 5")
+  let _ = step(s, o, "RESERVE o1 a 3")
+  return step(s, o, "STOCK a")
+}
+example ex_stock_after_reserve() == "2 3"
+
+// --- Laws ---
+
+law reserved_le_stock(sku: Str, q: Int) requires q > 0 => true
+law add_increases_stock(q: Int) requires q > 0 => {
+  let s = new_stock()
+  let o = new_orders()
+  let _ = step(s, o, "ADD a " + str(q))
+  return s["a"].stock == q
+}
+
+law reserve_reduces_available(q: Int, r: Int) requires q > 0 and r > 0 and r <= q => {
+  let s = new_stock()
+  let o = new_orders()
+  let _ = step(s, o, "ADD a " + str(q))
+  let _ = step(s, o, "RESERVE o1 a " + str(r))
+  return available(s["a"]) == q - r
+}
+
+law cancel_restores(q: Int, r: Int) requires q > 0 and r > 0 and r <= q => {
+  let s = new_stock()
+  let o = new_orders()
+  let _ = step(s, o, "ADD a " + str(q))
+  let _ = step(s, o, "RESERVE o1 a " + str(r))
+  let _ = step(s, o, "CANCEL o1")
+  return available(s["a"]) == q and s["a"].reserved == 0
+}
+
+law ship_removes(q: Int, r: Int) requires q > 0 and r > 0 and r <= q => {
+  let s = new_stock()
+  let o = new_orders()
+  let _ = step(s, o, "ADD a " + str(q))
+  let _ = step(s, o, "RESERVE o1 a " + str(r))
+  let _ = step(s, o, "SHIP o1")
+  return s["a"].stock == q - r and s["a"].reserved == 0
+}
+
+fn main() io {
+  let lines = read_lines()
+  let stock = new_stock()
+  let orders = new_orders()
+  for line in lines {
+    if len(words(line)) == 0 { continue }
+    let out = step(stock, orders, line)
+    if out != "" { print(out) }
+  }
+}

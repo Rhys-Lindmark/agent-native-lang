@@ -1,0 +1,55 @@
+type Interval = {lo: Int, hi: Int}
+
+fn merge(xs: List[Interval]) -> List[Interval]
+  requires all(xs, fn(i) => i.lo <= i.hi)
+  ensures all(result, fn(i) => i.lo <= i.hi)
+{
+  let sorted = sort_by(xs, fn(i) => (i.lo, i.hi))
+  let out: List[Interval] = []
+  for iv in sorted {
+    if len(out) == 0 {
+      push(out, {lo: iv.lo, hi: iv.hi})
+    } else {
+      let last = out[len(out) - 1]
+      if iv.lo <= last.hi + 1 {
+        if iv.hi > last.hi {
+          out[len(out) - 1] = {lo: last.lo, hi: iv.hi}
+        }
+      } else {
+        push(out, {lo: iv.lo, hi: iv.hi})
+      }
+    }
+  }
+  return out
+}
+
+example merge([]) == []
+example merge([{lo: 1, hi: 3}, {lo: 2, hi: 6}, {lo: 8, hi: 10}]) == [{lo: 1, hi: 6}, {lo: 8, hi: 10}]
+example merge([{lo: 1, hi: 2}, {lo: 3, hi: 4}]) == [{lo: 1, hi: 4}]
+example merge([{lo: 1, hi: 2}, {lo: 4, hi: 5}]) == [{lo: 1, hi: 2}, {lo: 4, hi: 5}]
+example merge([{lo: 5, hi: 5}]) == [{lo: 5, hi: 5}]
+
+law merge_sorted(xs: List[Interval]) requires all(xs, fn(i) => i.lo <= i.hi)
+  => all(range(1, len(merge(xs))), fn(k) => merge(xs)[k - 1].hi < merge(xs)[k].lo)
+
+law merge_nonempty(xs: List[Interval]) requires len(xs) > 0 and all(xs, fn(i) => i.lo <= i.hi)
+  => len(merge(xs)) > 0
+
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 {
+    return
+  }
+  let n = unwrap_or(parse_int(trim(lines[0])), 0)
+  let ivs: List[Interval] = []
+  for i in range(0, n) {
+    let parts = words(lines[i + 1])
+    let a = unwrap_or(parse_int(parts[0]), 0)
+    let b = unwrap_or(parse_int(parts[1]), 0)
+    push(ivs, {lo: a, hi: b})
+  }
+  let merged = merge(ivs)
+  for iv in merged {
+    print(str(iv.lo) + " " + str(iv.hi))
+  }
+}

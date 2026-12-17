@@ -1,0 +1,163 @@
+// ---------- Types ----------
+type Edge = {to: Int, w: Int}
+
+// ---------- Graph algorithms ----------
+// Dijkstra from source s, computing shortest distance and number of shortest paths.
+// Returns (dist, count) as two lists indexed by vertex.
+fn dijkstra(n: Int, adj: List[List[Edge]], s: Int) -> (List[Int], List[Int])
+  requires n > 0
+  requires s >= 0 and s < n
+  requires len(adj) == n
+  ensures len(result.0) == n
+  ensures len(result.1) == n
+{
+  let INF = 1000000000000000000
+  let dist: List[Int] = []
+  let cnt: List[Int] = []
+  let done: List[Bool] = []
+  let i = 0
+  while i < n {
+    push(dist, INF)
+    push(cnt, 0)
+    push(done, false)
+    i = i + 1
+  }
+  dist[s] = 0
+  cnt[s] = 1
+  // Simple O(N^2 + M) Dijkstra, fine for N <= 3000
+  let iter = 0
+  while iter < n {
+    // pick min unvisited
+    let best = -1
+    let bestd = INF
+    let v = 0
+    while v < n {
+      if not done[v] and dist[v] < bestd {
+        bestd = dist[v]
+        best = v
+      }
+      v = v + 1
+    }
+    if best == -1 { break }
+    done[best] = true
+    let u = best
+    for e in adj[u] {
+      let nd = dist[u] + e.w
+      if nd < dist[e.to] {
+        dist[e.to] = nd
+        cnt[e.to] = cnt[u]
+      } else if nd == dist[e.to] {
+        cnt[e.to] = fmod(cnt[e.to] + cnt[u], 1000000007)
+      }
+    }
+    iter = iter + 1
+  }
+  return (dist, cnt)
+}
+
+// Build adjacency list from edge triples
+fn build_adj(n: Int, us: List[Int], vs: List[Int], ws: List[Int]) -> List[List[Edge]]
+  requires n >= 0
+  requires len(us) == len(vs) and len(vs) == len(ws)
+  ensures len(result) == n
+{
+  let adj: List[List[Edge]] = []
+  let i = 0
+  while i < n {
+    let empty: List[Edge] = []
+    push(adj, empty)
+    i = i + 1
+  }
+  let j = 0
+  while j < len(us) {
+    push(adj[us[j]], {to: vs[j], w: ws[j]})
+    j = j + 1
+  }
+  return adj
+}
+
+// Answer a single query
+fn answer(n: Int, adj: List[List[Edge]], s: Int, t: Int) -> (Int, Int)
+  requires n > 0
+  requires len(adj) == n
+  requires s >= 0 and s < n and t >= 0 and t < n
+  ensures result.1 >= 0
+{
+  let r = dijkstra(n, adj, s)
+  let d = r.0[t]
+  let c = r.1[t]
+  if d == 1000000000000000000 {
+    return (-1, 0)
+  }
+  return (d, c)
+}
+
+// ---------- Examples (rules from the task) ----------
+example answer(4, build_adj(4, [0,0,1,2,0], [1,2,3,3,3], [1,1,1,1,3]), 0, 3) == (2, 2)
+example answer(4, build_adj(4, [0,0,1,2,0], [1,2,3,3,3], [1,1,1,1,3]), 3, 0) == (-1, 0)
+// Path from s to itself: length 0, count 1
+example answer(3, build_adj(3, [], [], []), 1, 1) == (0, 1)
+// Parallel edges give different paths
+example answer(2, build_adj(2, [0,0], [1,1], [5,5]), 0, 1) == (5, 2)
+// Self-loop doesn't help
+example answer(2, build_adj(2, [0,0], [0,1], [1,1]), 0, 1) == (1, 1)
+// Unreachable
+example answer(3, build_adj(3, [0], [1], [7]), 2, 0) == (-1, 0)
+// Single vertex graph
+example answer(1, build_adj(1, [], [], []), 0, 0) == (0, 1)
+
+// ---------- Laws ----------
+law dist_nonneg(n: Int, s: Int)
+  requires n > 0 and s >= 0 and s < n
+  => {
+    let adj = build_adj(n, [], [], [])
+    let r = dijkstra(n, adj, s)
+    r.0[s] == 0
+  }
+
+law self_count_one(n: Int, s: Int)
+  requires n > 0 and s >= 0 and s < n
+  => {
+    let adj = build_adj(n, [], [], [])
+    let r = dijkstra(n, adj, s)
+    r.1[s] == 1
+  }
+
+law count_matches_dist_empty(n: Int, s: Int, t: Int)
+  requires n > 0 and s >= 0 and s < n and t >= 0 and t < n
+  => {
+    let adj = build_adj(n, [], [], [])
+    let (d, c) = answer(n, adj, s, t)
+    if s == t { d == 0 and c == 1 } else { d == -1 and c == 0 }
+  }
+
+// ---------- Main ----------
+fn main() io {
+  let toks = words(read_all())
+  let n = unwrap_or(parse_int(toks[0]), 0)
+  let m = unwrap_or(parse_int(toks[1]), 0)
+  let us: List[Int] = []
+  let vs: List[Int] = []
+  let ws: List[Int] = []
+  let k = 0
+  while k < m {
+    let u = unwrap_or(parse_int(toks[2 + k*3]), 0) - 1
+    let v = unwrap_or(parse_int(toks[2 + k*3 + 1]), 0) - 1
+    let w = unwrap_or(parse_int(toks[2 + k*3 + 2]), 0)
+    push(us, u)
+    push(vs, v)
+    push(ws, w)
+    k = k + 1
+  }
+  let adj = build_adj(n, us, vs, ws)
+  let qpos = 2 + m*3
+  let q = unwrap_or(parse_int(toks[qpos]), 0)
+  let qi = 0
+  while qi < q {
+    let s = unwrap_or(parse_int(toks[qpos + 1 + qi*2]), 0) - 1
+    let t = unwrap_or(parse_int(toks[qpos + 1 + qi*2 + 1]), 0) - 1
+    let (d, c) = answer(n, adj, s, t)
+    print(str(d) + " " + str(c))
+    qi = qi + 1
+  }
+}

@@ -1,0 +1,171 @@
+// LRU cache simulation
+
+type Cache = {
+  cap: Int,
+  vals: Map[Str, Str],
+  order: List[Str]   // most recently used at the end
+}
+
+fn new_cache(cap: Int) -> Cache {
+  return {cap: cap, vals: {}, order: []}
+}
+
+fn touch(var c: Cache, k: Str) {
+  let idx = index_of(c.order, k)
+  if idx >= 0 {
+    remove_at(c.order, idx)
+  }
+  push(c.order, k)
+}
+
+fn cache_get(var c: Cache, k: Str) -> Str {
+  if has(c.vals, k) {
+    touch(c, k)
+    return get_or(c.vals, k, "")
+  }
+  return "-1"
+}
+
+fn cache_put(var c: Cache, k: Str, v: Str) {
+  if c.cap == 0 {
+    return
+  }
+  c.vals[k] = v
+  touch(c, k)
+  while len(c.order) > c.cap {
+    let victim = c.order[0]
+    remove_at(c.order, 0)
+    delete(c.vals, victim)
+  }
+}
+
+fn run(cap: Int, ops: List[Str]) -> List[Str] {
+  let c = new_cache(cap)
+  let out: List[Str] = []
+  for op in ops {
+    let parts = words(op)
+    if len(parts) == 0 {
+      continue
+    }
+    if parts[0] == "GET" {
+      push(out, cache_get(c, parts[1]))
+    } else if parts[0] == "PUT" {
+      cache_put(c, parts[1], parts[2])
+    }
+  }
+  return out
+}
+
+// helper for laws that need a block body
+fn fill_and_get(cap: Int, ks: List[Str], vs: List[Str], probe: Str) -> Str {
+  let c = new_cache(cap)
+  let i = 0
+  while i < len(ks) and i < len(vs) {
+    cache_put(c, ks[i], vs[i])
+    i = i + 1
+  }
+  return cache_get(c, probe)
+}
+
+// ---- examples ----
+
+example run(2, ["PUT a 1", "PUT b 2", "GET a", "PUT c 3", "GET b", "GET c"]) == ["1", "-1", "3"]
+example run(0, ["PUT a 1", "GET a"]) == ["-1"]
+example run(1, ["PUT a 1", "PUT b 2", "GET a", "GET b"]) == ["-1", "2"]
+example run(2, ["PUT a 1", "PUT a 2", "GET a"]) == ["2"]
+example run(2, ["GET x"]) == ["-1"]
+example run(2, ["PUT a 1", "PUT b 2", "GET a", "PUT c 3", "GET a", "GET b"]) == ["1", "1", "-1"]
+example run(2, ["PUT a 1", "PUT b 2", "PUT c 3", "GET a", "GET b", "GET c"]) == ["-1", "2", "3"]
+example run(3, ["PUT a 1", "PUT b 2", "PUT c 3", "GET a", "PUT d 4", "GET b", "GET a", "GET d"]) == ["1", "-1", "1", "4"]
+example run(0, ["GET a", "PUT a 1", "GET a"]) == ["-1", "-1"]
+
+// ---- laws ----
+
+// GET on a fresh cache always misses
+law fresh_get_misses(k: Str) => cache_get(new_cache(5), k) == "-1"
+
+// capacity 0 never stores anything
+law zero_cap_never_stores(k: Str, v: Str) => {
+  let c = new_cache(0)
+  cache_put(c, k, v)
+  cache_get(c, k) == "-1"
+}
+
+// after a PUT, a GET returns the stored value (for cap >= 1)
+law put_then_get(k: Str, v: Str) requires len(k) > 0 and len(v) > 0 => {
+  let c = new_cache(1)
+  cache_put(c, k, v)
+  cache_get(c, k) == v
+}
+
+// a GET hit does not change the stored value
+law get_returns_value(k: Str, v: Str) requires len(k) > 0 and len(v) > 0 => {
+  let c = new_cache(2)
+  cache_put(c, k, v)
+  let a = cache_get(c, k)
+  let b = cache_get(c, k)
+  a == v and b == v
+}
+
+// cache size never exceeds capacity
+law size_bounded(cap: Int, ops: List[Str]) requires cap >= 0 and cap <= 5 => {
+  let c = new_cache(cap)
+  for op in ops {
+    let parts = words(op)
+    if len(parts) == 0 {
+      continue
+    }
+    if parts[0] == "GET" and len(parts) >= 2 {
+      let _ = cache_get(c, parts[1])
+    } else if parts[0] == "PUT" and len(parts) >= 3 {
+      cache_put(c, parts[1], parts[2])
+    }
+  }
+  len(c.vals) <= cap and len(c.order) <= cap
+}
+
+// eviction removes the least recently used
+law evicts_lru() => {
+  let c = new_cache(2)
+  cache_put(c, "a", "1")
+  cache_put(c, "b", "2")
+  let _ = cache_get(c, "a")
+  cache_put(c, "c", "3")
+  cache_get(c, "b") == "-1" and cache_get(c, "a") == "1" and cache_get(c, "c") == "3"
+}
+
+// overwriting a key keeps one entry, not two
+law overwrite_no_dup(k: Str, v1: Str, v2: Str)
+  requires len(k) > 0 and len(v1) > 0 and len(v2) > 0 => {
+  let c = new_cache(3)
+  cache_put(c, k, v1)
+  cache_put(c, k, v2)
+  cache_get(c, k) == v2 and len(c.vals) == 1 and len(c.order) == 1
+}
+
+// PUT prints nothing
+law puts_produce_no_output(k: Str, v: Str) requires len(k) > 0 and len(v) > 0
+  => run(2, ["PUT " + k + " " + v]) == []
+
+// GET miss prints "-1"
+law miss_prints_minus_one(k: Str) requires len(k) > 0
+  => run(2, ["GET " + k]) == ["-1"]
+
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 {
+    return
+  }
+  let cap = unwrap_or(parse_int(trim(lines[0])), 0)
+  let ops: List[Str] = []
+  for i in range(1, len(lines)) {
+    let l = trim(lines[i])
+    if len(l) > 0 {
+      push(ops, l)
+    }
+  }
+  let out = run(cap, ops)
+  for s in out {
+    print(s)
+  }
+}

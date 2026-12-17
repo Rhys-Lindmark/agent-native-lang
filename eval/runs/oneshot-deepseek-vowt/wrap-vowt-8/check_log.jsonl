@@ -1,0 +1,2 @@
+{"ts": 1797467499.4792352, "static_ok": false, "static_s": 0.033, "passed": 0, "total": 1, "src_bytes": 964, "diag": "error[E207]: missing fn main() io\n  fix: add: fn main() io { ... }\n1 error; nothing was run\n"}
+{"ts": 1797467503.164899, "static_ok": true, "static_s": 0.051, "passed": 1, "total": 1, "src_bytes": 4008}

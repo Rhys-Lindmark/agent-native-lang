@@ -1,0 +1,87 @@
+fn main() io {
+  let toks = words(read_all())
+  let idx = 0
+  let n = unwrap_or(parse_int(toks[idx]), 0)
+  let m = unwrap_or(parse_int(toks[idx + 1]), 0)
+  idx = idx + 2
+  let adj: List[List[(Int, Int)]] = []
+  let i = 0
+  while i <= n {
+    push(adj, [])
+    i = i + 1
+  }
+  let j = 0
+  while j < m {
+    let u = unwrap_or(parse_int(toks[idx]), 0)
+    let v = unwrap_or(parse_int(toks[idx + 1]), 0)
+    let w = unwrap_or(parse_int(toks[idx + 2]), 0)
+    idx = idx + 3
+    push(adj[u], (v, w))
+    j = j + 1
+  }
+  let q = unwrap_or(parse_int(toks[idx]), 0)
+  idx = idx + 1
+  let qi = 0
+  while qi < q {
+    let s = unwrap_or(parse_int(toks[idx]), 0)
+    let t = unwrap_or(parse_int(toks[idx + 1]), 0)
+    idx = idx + 2
+    let res = shortest(adj, n, s, t)
+    if res.0 == 0 - 1 {
+      print("-1 0")
+    } else {
+      print(str(res.0) + " " + str(res.1))
+    }
+    qi = qi + 1
+  }
+}
+
+fn shortest(adj: List[List[(Int, Int)]], n: Int, s: Int, t: Int) -> (Int, Int) {
+  let INF = 0 - 1
+  let dist: List[Int] = []
+  let cnt: List[Int] = []
+  let done: List[Bool] = []
+  let i = 0
+  while i <= n {
+    push(dist, INF)
+    push(cnt, 0)
+    push(done, false)
+    i = i + 1
+  }
+  dist[s] = 0
+  cnt[s] = 1
+  let iter = 0
+  while iter <= n {
+    let u = 0 - 1
+    let best = INF
+    let k = 1
+    while k <= n {
+      if not done[k] and dist[k] != INF and (u == 0 - 1 or dist[k] < best) {
+        u = k
+        best = dist[k]
+      }
+      k = k + 1
+    }
+    if u == 0 - 1 { break }
+    done[u] = true
+    let edges = adj[u]
+    let e = 0
+    while e < len(edges) {
+      let v = edges[e].0
+      let w = edges[e].1
+      let nd = dist[u] + w
+      if nd < dist[v] {
+        dist[v] = nd
+        cnt[v] = cnt[u]
+      } else if nd == dist[v] {
+        cnt[v] = rem(cnt[v] + cnt[u], 1000000007)
+      }
+      e = e + 1
+    }
+    iter = iter + 1
+  }
+  if dist[t] == INF {
+    return (0 - 1, 0)
+  }
+  return (dist[t], cnt[t])
+}

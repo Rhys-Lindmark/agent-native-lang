@@ -1,0 +1,2 @@
+{"ts": 1797466844.379477, "static_ok": false, "static_s": 0.025, "passed": 0, "total": 1, "src_bytes": 5126, "diag": "error[E260] at solution.vow:62:5: cannot assign to 'build_part', declared with let\n  fix: declare it with var build_part = ...\n1 error; nothing was run\n"}
+{"ts": 1797466851.3037171, "static_ok": true, "static_s": 0.031, "passed": 1, "total": 1, "src_bytes": 4915}

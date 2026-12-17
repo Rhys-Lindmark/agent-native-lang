@@ -1,0 +1,2 @@
+{"ts": 1797467008.606474, "static_ok": false, "static_s": 0.049, "passed": 0, "total": 1, "src_bytes": 8489, "diag": "error[E500] at solution.vow:232: example is false: process_line(\"0001-01-01 + -1\") == \"ERR\"\n  fix: fix the code, or the example if it is wrong\n1 error(s)\n"}
+{"ts": 1797467017.52069, "static_ok": true, "static_s": 0.046, "passed": 1, "total": 1, "src_bytes": 8003}

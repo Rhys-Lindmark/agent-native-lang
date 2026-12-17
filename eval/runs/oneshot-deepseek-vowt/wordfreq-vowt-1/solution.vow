@@ -1,0 +1,189 @@
+// ---------------------------------------------------------------------------
+// Word frequency: k most frequent words.
+// A word is a maximal run of [a-z0-9] after lowercasing A-Z.
+// ---------------------------------------------------------------------------
+
+fn is_word_char(c: Str) -> Bool {
+  if len(c) != 1 { return false }
+  let o = ord(c)
+  return (o >= 97 and o <= 122) or (o >= 48 and o <= 57)
+}
+
+fn is_upper(c: Str) -> Bool {
+  if len(c) != 1 { return false }
+  let o = ord(c)
+  return o >= 65 and o <= 90
+}
+
+fn lower_ascii(c: Str) -> Str {
+  if is_upper(c) {
+    return chr(ord(c) + 32)
+  }
+  return c
+}
+
+// Split text into words (already lowercased, maximal runs of [a-z0-9]).
+fn tokenize(s: Str) -> List[Str] {
+  let out: List[Str] = []
+  let cur = ""
+  for c in chars(s) {
+    if is_word_char(c) {
+      cur = cur + lower_ascii(c)
+    } else {
+      if len(cur) > 0 {
+        push(out, cur)
+        cur = ""
+      }
+    }
+  }
+  if len(cur) > 0 {
+    push(out, cur)
+  }
+  return out
+}
+
+fn count_words(ws: List[Str]) -> Map[Str, Int] {
+  let m: Map[Str, Int] = {}
+  for w in ws {
+    m[w] = get_or(m, w, 0) + 1
+  }
+  return m
+}
+
+// Sort keys by (-count, word). Uses tuple key.
+fn ranked(m: Map[Str, Int]) -> List[Str] {
+  let ks = keys(m)
+  return sort_by(ks, fn(w) => (0 - get_or(m, w, 0), w))
+}
+
+fn top_k(m: Map[Str, Int], k: Int) -> List[Str] {
+  let r = ranked(m)
+  let n = len(r)
+  let take = if k < n { k } else { n }
+  return slice(r, 0, take)
+}
+
+fn solve(k: Int, text: Str) -> Str {
+  let ws = tokenize(text)
+  let m = count_words(ws)
+  let top = top_k(m, k)
+  let parts: List[Str] = []
+  for w in top {
+    push(parts, w + " " + str(get_or(m, w, 0)))
+  }
+  return join(parts, "\n")
+}
+
+// Helper for the sorted-ranking law (returns Bool).
+fn ranked_is_sorted(m: Map[Str, Int]) -> Bool {
+  let r = ranked(m)
+  return all(range(0, len(r) - 1), fn(i) => {
+    let a = r[i]
+    let b = r[i + 1]
+    let ca = get_or(m, a, 0)
+    let cb = get_or(m, b, 0)
+    return ca > cb or (ca == cb and a <= b)
+  })
+}
+
+// Helper: check the output line count for solve.
+fn solve_line_count_ok(k: Int, text: Str) -> Bool {
+  let m = count_words(tokenize(text))
+  let top = top_k(m, k)
+  let out = solve(k, text)
+  if len(top) == 0 {
+    return out == ""
+  } else {
+    return len(split(out, "\n")) == len(top)
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Examples
+// ---------------------------------------------------------------------------
+
+example tokenize("the cat and the hat\nThe end") ==
+  ["the", "cat", "and", "the", "hat", "the", "end"]
+
+example tokenize("") == []
+example tokenize("!!!") == []
+example tokenize("a-b_c") == ["a", "b", "c"]
+example tokenize("ABC123 xyz") == ["abc123", "xyz"]
+example tokenize("don't") == ["don", "t"]
+example tokenize("Hello, World!") == ["hello", "world"]
+example tokenize("  spaced  out  ") == ["spaced", "out"]
+example tokenize("a1b2") == ["a1b2"]
+example tokenize("Élan") == ["lan"]
+
+example count_words(["a", "b", "a"]) == {"a": 2, "b": 1}
+
+example top_k({"a": 2, "b": 1, "c": 2}, 2) == ["a", "c"]
+example top_k({"a": 1}, 5) == ["a"]
+example top_k({"a": 1}, 0) == []
+
+example solve(2, "the cat and the hat\nThe end") == "the 3\nand 1"
+example solve(0, "anything") == ""
+example solve(5, "") == ""
+example solve(3, "b a c") == "a 1\nb 1\nc 1"
+example solve(2, "x y x y z") == "x 2\ny 2"
+example solve(1, "a A a") == "a 3"
+
+// ---------------------------------------------------------------------------
+// Laws
+// ---------------------------------------------------------------------------
+
+// Tokenization never produces empty strings.
+law tokenize_no_empty(s: Str) => all(tokenize(s), fn(w) => len(w) > 0)
+
+// Every token consists only of word characters.
+law tokenize_only_word_chars(s: Str) =>
+  all(tokenize(s), fn(w) => all(chars(w), fn(c) => is_word_char(c)))
+
+// Tokenizing is the same as tokenizing the lowercased text.
+law tokenize_lower(s: Str) => tokenize(s) == tokenize(lower(s))
+
+// Joining tokens with a non-word separator and re-tokenizing recovers them.
+law tokenize_roundtrip(s: Str) => tokenize(join(tokenize(s), " ")) == tokenize(s)
+
+// Counts sum to the number of tokens.
+law count_sum(ws: List[Str]) => sum(values(count_words(ws))) == len(ws)
+
+// Every key in the count map appears in the input.
+law count_keys_in_input(ws: List[Str]) =>
+  all(keys(count_words(ws)), fn(w) => contains(ws, w))
+
+// top_k returns at most k elements.
+law top_k_len(m: Map[Str, Int], k: Int) requires k >= 0 =>
+  len(top_k(m, k)) <= k
+
+// top_k returns a prefix of the ranking.
+law top_k_prefix(m: Map[Str, Int], k: Int) requires k >= 0 and k <= len(m) =>
+  top_k(m, k) == slice(ranked(m), 0, k)
+
+// Ranking is sorted by (-count, word).
+law ranked_sorted(m: Map[Str, Int]) => ranked_is_sorted(m)
+
+// Ranking contains exactly the map's keys.
+law ranked_perm(m: Map[Str, Int]) => sort(ranked(m)) == sort(keys(m))
+
+// solve output has one line per returned word.
+law solve_lines(k: Int, text: Str) requires k >= 0 =>
+  solve_line_count_ok(k, text)
+
+// ---------------------------------------------------------------------------
+// Main
+// ---------------------------------------------------------------------------
+
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 {
+    return
+  }
+  let k = unwrap_or(parse_int(trim(lines[0])), 0)
+  let rest = slice(lines, 1, len(lines))
+  let text = join(rest, "\n")
+  let out = solve(k, text)
+  if len(out) > 0 {
+    print(out)
+  }
+}

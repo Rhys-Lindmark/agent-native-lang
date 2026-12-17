@@ -1,0 +1,142 @@
+fn parse_width(line: Str) -> Opt[Int] {
+  if len(line) == 0 { return None }
+  if len(line) > 1 and chars(line)[0] == "0" { return None }
+  let mut ok = true
+  for c in chars(line) {
+    if not is_digit(c) { ok = false }
+  }
+  if not ok { return None }
+  let v = parse_int(line)
+  match v {
+    Some(n) => {
+      if n < 1 or n > 200 { return None }
+      return Some(n)
+    }
+    None => return None
+  }
+}
+
+fn split_lines(s: Str) -> List[Str] {
+  // split on newlines, drop a trailing empty piece
+  let parts = split(s, "\n")
+  if len(parts) > 0 and parts[len(parts) - 1] == "" {
+    return slice(parts, 0, len(parts) - 1)
+  }
+  return parts
+}
+
+fn line_words(line: Str) -> List[Str] {
+  return words(line)
+}
+
+fn wrap_paragraph(ws: List[Str], w: Int) -> List[Str] {
+  let out: List[Str] = []
+  let cur = ""
+  let mut has_cur = false
+  let mut i = 0
+  while i < len(ws) {
+    let word = ws[i]
+    i = i + 1
+    if len(word) > w {
+      // flush current line if any
+      if has_cur {
+        push(out, cur)
+        cur = ""
+        has_cur = false
+      }
+      let mut rest = word
+      while len(rest) > w {
+        push(out, slice(rest, 0, w))
+        rest = slice(rest, w, len(rest))
+      }
+      // remainder begins next line
+      cur = rest
+      has_cur = true
+    } else {
+      if not has_cur {
+        cur = word
+        has_cur = true
+      } else {
+        if len(cur) + 1 + len(word) <= w {
+          cur = cur + " " + word
+        } else {
+          push(out, cur)
+          cur = word
+        }
+      }
+    }
+  }
+  if has_cur {
+    push(out, cur)
+  }
+  return out
+}
+
+fn main() io {
+  let all = read_all()
+  let lines = split_lines(all)
+  if len(lines) == 0 {
+    print("ERR")
+    return
+  }
+  let wopt = parse_width(lines[0])
+  match wopt {
+    None => {
+      print("ERR")
+      return
+    }
+    Some(w) => {
+      // group remaining lines into paragraphs
+      let paras: List[List[Str]] = []
+      let cur: List[Str] = []
+      let mut k = 1
+      while k < len(lines) {
+        let ws = line_words(lines[k])
+        if len(ws) == 0 {
+          if len(cur) > 0 {
+            push(paras, cur)
+            // reset
+            let fresh: List[Str] = []
+            // can't reassign let; use index trick below
+            // We'll handle differently
+          }
+        }
+        k = k + 1
+      }
+      // redo with proper mutable paragraph accumulation
+      let paras2: List[List[Str]] = []
+      let cur2: List[Str] = []
+      let mut in_para = false
+      let mut j = 1
+      while j < len(lines) {
+        let ws = line_words(lines[j])
+        if len(ws) == 0 {
+          if in_para {
+            push(paras2, cur2)
+            // start new
+            cur2 = []
+            in_para = false
+          }
+        } else {
+          for x in ws { push(cur2, x) }
+          in_para = true
+        }
+        j = j + 1
+      }
+      if in_para {
+        push(paras2, cur2)
+      }
+      let mut first = true
+      for p in paras2 {
+        if not first {
+          print("")
+        }
+        first = false
+        let wrapped = wrap_paragraph(p, w)
+        for ln in wrapped {
+          print(ln)
+        }
+      }
+    }
+  }
+}

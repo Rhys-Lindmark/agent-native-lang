@@ -1,0 +1,240 @@
+// Word-wrap text to a width.
+
+// ---------- helpers ----------
+
+fn is_word_char(c: Str) -> Bool {
+  return c != " " and c != "\n"
+}
+
+// Split a paragraph's text into words. A word is a maximal run of
+// characters other than space and newline.
+fn split_words(text: Str) -> List[Str]
+  ensures all(result, fn(w) => len(w) > 0)
+{
+  let out: List[Str] = []
+  let cur = ""
+  for c in text {
+    if is_word_char(c) {
+      cur = cur + c
+    } else {
+      if cur != "" {
+        push(out, cur)
+        cur = ""
+      }
+    }
+  }
+  if cur != "" {
+    push(out, cur)
+  }
+  return out
+}
+
+// Greedy wrap of one paragraph's words to width w.
+fn wrap_words(words: List[Str], w: Int) -> List[Str]
+  requires w >= 1
+  ensures all(result, fn(line) => len(line) <= w)
+{
+  let lines: List[Str] = []
+  let cur = ""
+  for wd in words {
+    if len(wd) > w {
+      // Long word: flush current line, then cut into pieces of exactly w.
+      if cur != "" {
+        push(lines, cur)
+        cur = ""
+      }
+      let i = 0
+      while i + w <= len(wd) {
+        push(lines, slice(wd, i, i + w))
+        i = i + w
+      }
+      // remainder begins the next line
+      cur = slice(wd, i, len(wd))
+    } else {
+      if cur == "" {
+        cur = wd
+      } else if len(cur) + 1 + len(wd) <= w {
+        cur = cur + " " + wd
+      } else {
+        push(lines, cur)
+        cur = wd
+      }
+    }
+  }
+  if cur != "" {
+    push(lines, cur)
+  }
+  return lines
+}
+
+// Validate the width line: decimal, 1..200, no sign, no leading zero.
+fn parse_width(s: Str) -> Opt[Int] {
+  if s == "" {
+    return None
+  }
+  if not all(chars(s), fn(c) => is_digit(c)) {
+    return None
+  }
+  if len(s) > 1 and s[0] == "0" {
+    return None
+  }
+  match parse_int(s) {
+    None => None,
+    Some(n) => {
+      if n >= 1 and n <= 200 {
+        return Some(n)
+      } else {
+        return None
+      }
+    }
+  }
+}
+
+// Split the whole input into paragraphs (each a list of words).
+fn split_paragraphs(text: Str) -> List[List[Str]] {
+  let paras: List[List[Str]] = []
+  let cur: List[Str] = []
+  for line in split(text, "\n") {
+    let ws = split_words(line)
+    if len(ws) == 0 {
+      if len(cur) > 0 {
+        push(paras, cur)
+        cur = []
+      }
+    } else {
+      for wd in ws {
+        push(cur, wd)
+      }
+    }
+  }
+  if len(cur) > 0 {
+    push(paras, cur)
+  }
+  return paras
+}
+
+// Full program: given the whole input text, produce the whole output text.
+fn process(input: Str) -> Str
+  ensures true
+{
+  let lines = split(input, "\n")
+  if len(lines) == 0 {
+    return "ERR\n"
+  }
+  let first = lines[0]
+  match parse_width(first) {
+    None => return "ERR\n",
+    Some(w) => {
+      // Rest of input: everything after the first newline.
+      let rest = ""
+      let i = 1
+      while i < len(lines) {
+        if i == 1 {
+          rest = lines[i]
+        } else {
+          rest = rest + "\n" + lines[i]
+        }
+        i = i + 1
+      }
+      let paras = split_paragraphs(rest)
+      let out = ""
+      let p = 0
+      while p < len(paras) {
+        if p > 0 {
+          out = out + "\n"
+        }
+        let wl = wrap_words(paras[p], w)
+        for ln in wl {
+          out = out + ln + "\n"
+        }
+        p = p + 1
+      }
+      return out
+    }
+  }
+}
+
+// ---------- examples (rules) ----------
+
+example parse_width("10") == Some(10)
+example parse_width("1") == Some(1)
+example parse_width("200") == Some(200)
+example parse_width("0") == None
+example parse_width("201") == None
+example parse_width("010") == None
+example parse_width("+5") == None
+example parse_width("-5") == None
+example parse_width("") == None
+example parse_width("5a") == None
+example parse_width(" 5") == None
+
+example split_words("the quick brown") == ["the", "quick", "brown"]
+example split_words("  a  b ") == ["a", "b"]
+example split_words("") == []
+example split_words("   ") == []
+example split_words("a\nb") == ["a", "b"]
+
+example wrap_words(["the","quick","brown","fox"], 10) == ["the quick", "brown fox"]
+example wrap_words(["abcdefghijkl"], 5) == ["abcde", "fghij", "kl"]
+example wrap_words(["a","abcdefghijkl"], 5) == ["a", "abcde", "fghij", "kl"]
+example wrap_words(["abcdefghijkl","xy"], 5) == ["abcde", "fghij", "kl xy"]
+example wrap_words(["abcdefghijkl","xy"], 6) == ["abcdef", "ghijkl", "xy"]
+example wrap_words([], 5) == []
+example wrap_words(["a"], 1) == ["a"]
+example wrap_words(["abc"], 1) == ["a", "b", "c"]
+
+example split_paragraphs("a b\n\nc d") == [["a","b"],["c","d"]]
+example split_paragraphs("a\n \n\nb") == [["a"],["b"]]
+example split_paragraphs("") == []
+example split_paragraphs("   \n  ") == []
+
+example process("10\nthe quick brown fox jumps over the lazy dog\n\nsecond paragraph\n") ==
+  "the quick\nbrown fox\njumps over\nthe lazy\ndog\n\nsecond\nparagraph\n"
+example process("5\nabcdefghijkl\n") == "abcde\nfghij\nkl\n"
+example process("0\nhello\n") == "ERR\n"
+example process("abc\nhello\n") == "ERR\n"
+example process("5\n\n\n") == ""
+
+// ---------- laws ----------
+
+law width_nonempty(s: Str) =>
+  match parse_width(s) {
+    None => true,
+    Some(n) => n >= 1 and n <= 200
+  }
+
+law wrap_respects_width(words: List[Str], w: Int)
+  requires w >= 1 and all(words, fn(x) => len(x) > 0)
+  => all(wrap_words(words, w), fn(line) => len(line) <= w)
+
+law wrap_preserves_letters(words: List[Str], w: Int)
+  requires w >= 1 and all(words, fn(x) => len(x) > 0)
+  => {
+    let joined = join(wrap_words(words, w), "")
+    let orig = join(words, "")
+    // Removing spaces from joined equals orig (spaces separate words on lines).
+    return filter(chars(joined), fn(c) => c != " ") == chars(orig)
+  }
+
+law split_join_roundtrip(text: Str) =>
+  join(split_words(text), " ") == join(filter(split_words(text), fn(w) => true), " ")
+
+law process_ok_iff_width_valid(input: Str) =>
+  {
+    let ls = split(input, "\n")
+    if len(ls) == 0 {
+      return process(input) == "ERR\n"
+    } else {
+      match parse_width(ls[0]) {
+        None => return process(input) == "ERR\n",
+        Some(w) => return true
+      }
+    }
+  }
+
+// ---------- main ----------
+
+fn main() io {
+  let input = read_all()
+  write(process(input))
+}

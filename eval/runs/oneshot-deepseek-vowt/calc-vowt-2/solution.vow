@@ -1,0 +1,258 @@
+// Integer arithmetic expression evaluator.
+// Grammar:
+//   expr   := term (('+' | '-') term)*
+//   term   := unary (('*' | '/' | '%') unary)*
+//   unary  := '-' unary | atom
+//   atom   := non-negative decimal integer | '(' expr ')'
+
+type Tok = Num(Int) | Op(Str) | LParen | RParen | End
+
+// ---------- Tokenizer ----------
+
+fn tokenize(s: Str) -> List[Tok] {
+  let out: List[Tok] = []
+  let cs = chars(s)
+  let i = 0
+  let n = len(cs)
+  while i < n {
+    let c = cs[i]
+    if c == " " or c == "\t" or c == "\r" {
+      i = i + 1
+    } else if is_digit(c) {
+      let j = i
+      while j < n and is_digit(cs[j]) {
+        j = j + 1
+      }
+      let digits = join(slice(cs, i, j), "")
+      let v = unwrap_or(parse_int(digits), 0)
+      push(out, Num(v))
+      i = j
+    } else if c == "+" or c == "-" or c == "*" or c == "/" or c == "%" {
+      push(out, Op(c))
+      i = i + 1
+    } else if c == "(" {
+      push(out, LParen)
+      i = i + 1
+    } else if c == ")" {
+      push(out, RParen)
+      i = i + 1
+    } else {
+      // Unknown character: signal parse error with a sentinel token.
+      push(out, Op("?"))
+      i = i + 1
+    }
+  }
+  push(out, End)
+  return out
+}
+
+// ---------- Parser ----------
+// A parser is a cursor over the token list. Parse errors are signalled by
+// setting `bad`.
+
+type Parser = {toks: List[Tok], pos: Int, bad: Bool, div0: Bool}
+
+fn new_parser(toks: List[Tok]) -> Parser {
+  return {toks: toks, pos: 0, bad: false, div0: false}
+}
+
+fn peek(p: Parser) -> Tok {
+  if p.pos < len(p.toks) {
+    return p.toks[p.pos]
+  }
+  return End
+}
+
+fn advance(var p: Parser) {
+  p.pos = p.pos + 1
+}
+
+// Parse an expression; returns the value. Sets p.bad on syntax error.
+fn parse_expr(var p: Parser) -> Int {
+  let v = parse_term(p)
+  while true {
+    match peek(p) {
+      Op(o) => {
+        if o == "+" {
+          advance(p)
+          let r = parse_term(p)
+          v = v + r
+        } else if o == "-" {
+          advance(p)
+          let r = parse_term(p)
+          v = v - r
+        } else {
+          break
+        }
+      }
+      _ => break
+    }
+  }
+  return v
+}
+
+fn parse_term(var p: Parser) -> Int {
+  let v = parse_unary(p)
+  while true {
+    match peek(p) {
+      Op(o) => {
+        if o == "*" {
+          advance(p)
+          let r = parse_unary(p)
+          v = v * r
+        } else if o == "/" {
+          advance(p)
+          let r = parse_unary(p)
+          if r == 0 {
+            p.div0 = true
+          } else {
+            v = quot(v, r)
+          }
+        } else if o == "%" {
+          advance(p)
+          let r = parse_unary(p)
+          if r == 0 {
+            p.div0 = true
+          } else {
+            v = rem(v, r)
+          }
+        } else {
+          break
+        }
+      }
+      _ => break
+    }
+  }
+  return v
+}
+
+fn parse_unary(var p: Parser) -> Int {
+  match peek(p) {
+    Op(o) => {
+      if o == "-" {
+        advance(p)
+        let v = parse_unary(p)
+        return 0 - v
+      } else {
+        p.bad = true
+        return 0
+      }
+    }
+    Num(n) => {
+      advance(p)
+      return n
+    }
+    LParen => {
+      advance(p)
+      let v = parse_expr(p)
+      match peek(p) {
+        RParen => {
+          advance(p)
+          return v
+        }
+        _ => {
+          p.bad = true
+          return 0
+        }
+      }
+    }
+    _ => {
+      p.bad = true
+      return 0
+    }
+  }
+}
+
+// Evaluate one line. Returns the result string.
+fn eval_line(line: Str) -> Str {
+  let toks = tokenize(line)
+  let p = new_parser(toks)
+  let v = parse_expr(p)
+  if p.bad {
+    return "ERR parse"
+  }
+  // Must consume the whole line.
+  match peek(p) {
+    End => {
+      // ok
+    }
+    _ => {
+      return "ERR parse"
+    }
+  }
+  if p.div0 {
+    return "ERR div0"
+  }
+  return str(v)
+}
+
+// ---------- Examples ----------
+
+example eval_line("1+2*3") == "7"
+example eval_line("(1+2)*3") == "9"
+example eval_line("-7/2") == "-3"
+example eval_line("7/-2") == "-3"
+example eval_line("-7%3") == "-1"
+example eval_line("7%-3") == "1"
+example eval_line("1/0") == "ERR div0"
+example eval_line("2*(3") == "ERR parse"
+example eval_line("1/0+") == "ERR parse"
+example eval_line("") == "ERR parse"
+example eval_line("   ") == "ERR parse"
+example eval_line("1+") == "ERR parse"
+example eval_line("(1+2") == "ERR parse"
+example eval_line("1 2") == "ERR parse"
+example eval_line("--5") == "5"
+example eval_line("-(-5)") == "5"
+example eval_line("10-3-2") == "5"
+example eval_line("100/10/2") == "5"
+example eval_line("1+2*3-4/2") == "5"
+example eval_line("0/5") == "0"
+example eval_line("5%0") == "ERR div0"
+example eval_line("123456789012345678901234567890 + 1") == "123456789012345678901234567891"
+
+// ---------- Laws ----------
+
+// (a/b)*b + a%b == a for b != 0
+law div_rem_identity(a: Int, b: Int) requires b != 0
+  => quot(a, b) * b + rem(a, b) == a
+
+// Truncation toward zero: |a%b| < |b|
+law quot_truncates(a: Int, b: Int) requires b != 0
+  => abs(rem(a, b)) < abs(b)
+
+// Remainder has the sign of the left operand (or is zero).
+law rem_sign(a: Int, b: Int) requires b != 0
+  => rem(a, b) == 0 or (rem(a, b) > 0) == (a > 0)
+
+// Parsing is total: every line yields either a number or an error string.
+law eval_line_total(s: Str)
+  => eval_line(s) == "ERR parse" or eval_line(s) == "ERR div0" or len(eval_line(s)) > 0
+
+// A pure number line evaluates to itself.
+law eval_number(n: Int) requires n >= 0
+  => eval_line(str(n)) == str(n)
+
+// Addition and multiplication are computed correctly.
+law eval_add(a: Int, b: Int) requires a >= 0 and b >= 0
+  => eval_line(str(a) + "+" + str(b)) == str(a + b)
+
+law eval_mul(a: Int, b: Int) requires a >= 0 and b >= 0
+  => eval_line(str(a) + "*" + str(b)) == str(a * b)
+
+// Division by zero is reported, never crashes.
+law eval_div0(a: Int) requires a >= 0
+  => eval_line(str(a) + "/0") == "ERR div0"
+
+// ---------- Main ----------
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    let t = trim(line)
+    if t == "" {
+      continue
+    }
+    print(eval_line(t))
+  }
+}

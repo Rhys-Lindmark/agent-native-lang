@@ -1,0 +1,66 @@
+fn parse_numbers(lines: List[Str]) -> List[Int]
+  requires all(lines, fn(line) => {
+    let t = trim(line)
+    return t == "" or is_some(parse_int(t))
+  })
+{
+  let out: List[Int] = []
+  for line in lines {
+    let t = trim(line)
+    if t != "" {
+      match parse_int(t) {
+        Some(n) => push(out, n),
+        None => fail("bad integer: " + t)
+      }
+    }
+  }
+  return out
+}
+
+fn total_sum(xs: List[Int]) -> Int {
+  return fold(xs, 0, fn(acc, x) => acc + x)
+}
+
+fn max_prefix_sum(xs: List[Int]) -> Int {
+  let running = 0
+  let best = 0
+  for x in xs {
+    running = running + x
+    if running > best {
+      best = running
+    }
+  }
+  return best
+}
+
+fn summarize(xs: List[Int]) -> (Int, Int) {
+  return (total_sum(xs), max_prefix_sum(xs))
+}
+
+example summarize([]) == (0, 0)
+example summarize([3, -10, 4]) == (-3, 3)
+example summarize([-5, -2]) == (-7, 0)
+example summarize([1, 2, 3]) == (6, 6)
+example summarize([2, -1, 3, -5, 4]) == (3, 4)
+example parse_numbers(["3", "", " -10 ", "4"]) == [3, -10, 4]
+
+law sum_is_additive(xs: List[Int], ys: List[Int])
+  => total_sum(xs + ys) == total_sum(xs) + total_sum(ys)
+
+law max_prefix_at_least_zero(xs: List[Int])
+  => max_prefix_sum(xs) >= 0
+
+law max_prefix_at_least_single(xs: List[Int])
+  => max_prefix_sum(xs) >= total_sum(xs)
+
+law summarize_empty(xs: List[Int])
+  requires len(xs) == 0
+  => summarize(xs) == (0, 0)
+
+fn main() io {
+  let lines = read_lines()
+  let nums = parse_numbers(lines)
+  let (s, m) = summarize(nums)
+  print(s)
+  print(m)
+}

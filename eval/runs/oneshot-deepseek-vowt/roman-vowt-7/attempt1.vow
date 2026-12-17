@@ -1,0 +1,180 @@
+// Roman numeral conversion (1..3999)
+
+type Pair = {val: Int, sym: Str}
+
+fn table() -> List[Pair] {
+  return [
+    {val: 1000, sym: "M"},
+    {val: 900, sym: "CM"},
+    {val: 500, sym: "D"},
+    {val: 400, sym: "CD"},
+    {val: 100, sym: "C"},
+    {val: 90, sym: "XC"},
+    {val: 50, sym: "L"},
+    {val: 40, sym: "XL"},
+    {val: 10, sym: "X"},
+    {val: 9, sym: "IX"},
+    {val: 5, sym: "V"},
+    {val: 4, sym: "IV"},
+    {val: 1, sym: "I"}
+  ]
+}
+
+fn toroman(n: Int) -> Str
+  requires n >= 1 and n <= 3999
+  ensures len(result) >= 1
+{
+  let t = table()
+  let s = ""
+  var rem = n
+  var i = 0
+  while i < len(t) {
+    let p = t[i]
+    while rem >= p.val {
+      s = s + p.sym
+      rem = rem - p.val
+    }
+    i = i + 1
+  }
+  return s
+}
+
+// value of a single roman char, -1 if invalid
+fn char_val(c: Str) -> Int {
+  if c == "I" { return 1 }
+  if c == "V" { return 5 }
+  if c == "X" { return 10 }
+  if c == "L" { return 50 }
+  if c == "C" { return 100 }
+  if c == "D" { return 500 }
+  if c == "M" { return 1000 }
+  return 0 - 1
+}
+
+// parse roman numeral loosely (any valid roman form), returns -1 if invalid
+fn parse_roman_loose(s: Str) -> Int {
+  if len(s) == 0 { return 0 - 1 }
+  let cs = chars(s)
+  var total = 0
+  var i = 0
+  while i < len(cs) {
+    let v = char_val(cs[i])
+    if v < 0 { return 0 - 1 }
+    if i + 1 < len(cs) {
+      let v2 = char_val(cs[i + 1])
+      if v2 < 0 { return 0 - 1 }
+      if v < v2 {
+        total = total + (v2 - v)
+        i = i + 2
+      } else {
+        total = total + v
+        i = i + 1
+      }
+    } else {
+      total = total + v
+      i = i + 1
+    }
+  }
+  return total
+}
+
+fn fromroman(s: Str) -> Int {
+  let v = parse_roman_loose(s)
+  if v < 1 or v > 3999 { return 0 - 1 }
+  // canonical check: must equal toroman(v)
+  if toroman(v) != s { return 0 - 1 }
+  return v
+}
+
+// strict decimal: no sign, no leading zero, digits only, nonempty
+fn parse_plain_int(s: Str) -> Int {
+  if len(s) == 0 { return 0 - 1 }
+  let cs = chars(s)
+  if cs[0] == "0" and len(s) > 1 { return 0 - 1 }
+  var i = 0
+  while i < len(cs) {
+    if not is_digit(cs[i]) { return 0 - 1 }
+    i = i + 1
+  }
+  let o = parse_int(s)
+  if is_some(o) {
+    return unwrap_or(o, 0 - 1)
+  }
+  return 0 - 1
+}
+
+fn handle(line: Str) -> Str {
+  let parts = split(line, " ")
+  if len(parts) == 2 and parts[0] == "toroman" {
+    let n = parse_plain_int(parts[1])
+    if n < 1 or n > 3999 { return "ERR" }
+    return toroman(n)
+  }
+  if len(parts) == 2 and parts[0] == "fromroman" {
+    let v = fromroman(parts[1])
+    if v < 1 { return "ERR" }
+    return str(v)
+  }
+  if len(parts) == 3 and parts[0] == "add" {
+    let a = fromroman(parts[1])
+    let b = fromroman(parts[2])
+    if a < 1 or b < 1 { return "ERR" }
+    let s = a + b
+    if s < 1 or s > 3999 { return "ERR" }
+    return toroman(s)
+  }
+  return "ERR"
+}
+
+// ---- examples ----
+
+example toroman(1) == "I"
+example toroman(4) == "IV"
+example toroman(9) == "IX"
+example toroman(40) == "XL"
+example toroman(90) == "XC"
+example toroman(400) == "CD"
+example toroman(900) == "CM"
+example toroman(1994) == "MCMXCIV"
+example toroman(3999) == "MMMCMXCIX"
+example fromroman("XIV") == 14
+example fromroman("IIII") == 0 - 1
+example fromroman("IC") == 0 - 1
+example fromroman("VX") == 0 - 1
+example fromroman("MMMM") == 0 - 1
+example fromroman("xiv") == 0 - 1
+example fromroman("MCMXCIV") == 1994
+example handle("toroman 1994") == "MCMXCIV"
+example handle("fromroman XIV") == "14"
+example handle("fromroman IIII") == "ERR"
+example handle("add X V") == "XV"
+example handle("add MMMCMXCIX I") == "ERR"
+example handle("toroman 0") == "ERR"
+example handle("toroman 4000") == "ERR"
+example handle("toroman 04") == "ERR"
+example handle("toroman +5") == "ERR"
+example handle("add I") == "ERR"
+example handle("bogus 1") == "ERR"
+
+// ---- laws ----
+
+law roundtrip(n: Int) requires n >= 1 and n <= 3999
+  => fromroman(toroman(n)) == n
+
+law fromroman_valid(s: Str) requires len(s) >= 1 and len(s) <= 15
+  => fromroman(s) < 1 or toroman(fromroman(s)) == s
+
+law toroman_length(n: Int) requires n >= 1 and n <= 3999
+  => len(toroman(n)) >= 1 and len(toroman(n)) <= 15
+
+fn main() io {
+  let lines = read_lines()
+  var i = 0
+  while i < len(lines) {
+    let line = lines[i]
+    if len(line) > 0 {
+      print(handle(line))
+    }
+    i = i + 1
+  }
+}

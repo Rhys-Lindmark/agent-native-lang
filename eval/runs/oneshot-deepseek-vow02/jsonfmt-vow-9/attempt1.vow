@@ -1,0 +1,68 @@
+fn parse_string_raw(var p: P) -> Opt[List[Int]] {
+  // assume peek == '"'
+  p.pos = p.pos + 1
+  var out: List[Int] = []
+  loop {
+    let c = peek(p)
+    if c == -1 { return None }
+    if c == 34 { p.pos = p.pos + 1; return Some(out) }
+    if c == 92 {
+      p.pos = p.pos + 1
+      let e = peek(p)
+      if e == -1 { return None }
+      p.pos = p.pos + 1
+      if e == 34 { push(out, 34) }
+      else if e == 92 { push(out, 92) }
+      else if e == 47 { push(out, 47) }
+      else if e == 98 { push(out, 8) }
+      else if e == 102 { push(out, 12) }
+      else if e == 110 { push(out, 10) }
+      else if e == 114 { push(out, 13) }
+      else if e == 116 { push(out, 9) }
+      else if e == 117 {
+        // read 4 hex
+        match read_hex4(p) {
+          Some(h) => {
+            if h >= 0xD800 and h <= 0xDBFF {
+              // try low surrogate
+              if peek(p) == 92 {
+                // peek next-next
+                // need to check p.s[p.pos+1] == 117
+                if p.pos + 1 < len(p.s) and p.s[p.pos+1] == 117 {
+                  let save = p.pos
+                  p.pos = p.pos + 2
+                  match read_hex4(p) {
+                    Some(l) => {
+                      if l >= 0xDC00 and l <= 0xDFFF {
+                        push(out, 0x10000 + (h - 0xD800) * 0x400 + (l - 0xDC00))
+                      } else {
+                        // not a low surrogate, revert
+                        p.pos = save
+                        push(out, h)
+                      }
+                    },
+                    None => { p.pos = save; push(out, h) }
+                  }
+                } else {
+                  push(out, h)
+                }
+              } else {
+                push(out, h)
+              }
+            } else {
+              push(out, h)
+            }
+          },
+          None => { return None }
+        }
+      }
+      else { return None }
+    } else if c < 32 {
+      return None
+    } else {
+      push(out, c)
+      p.pos = p.pos + 1
+    }
+  }
+  return None
+}

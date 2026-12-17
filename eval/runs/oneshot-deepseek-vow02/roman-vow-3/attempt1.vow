@@ -1,0 +1,134 @@
+// Roman numeral conversion, 1..3999, canonical subtractive forms.
+
+type Pair = {val: Int, sym: Str}
+
+fn table() -> List[Pair] {
+  return [
+    {val: 1000, sym: "M"},
+    {val: 900, sym: "CM"},
+    {val: 500, sym: "D"},
+    {val: 400, sym: "CD"},
+    {val: 100, sym: "C"},
+    {val: 90, sym: "XC"},
+    {val: 50, sym: "L"},
+    {val: 40, sym: "XL"},
+    {val: 10, sym: "X"},
+    {val: 9, sym: "IX"},
+    {val: 5, sym: "V"},
+    {val: 4, sym: "IV"},
+    {val: 1, sym: "I"}
+  ]
+}
+
+fn toroman(n: Int) -> Str
+  requires n >= 1 and n <= 3999
+{
+  let t = table()
+  let acc = ""
+  var rem = n
+  for p in t {
+    while rem >= p.val {
+      acc = acc + p.sym
+      rem = rem - p.val
+    }
+  }
+  return acc
+}
+
+// Parse a canonical numeral strictly. Returns None if invalid.
+fn fromroman(s: Str) -> Opt[Int] {
+  if len(s) == 0 { return None }
+  let t = table()
+  var i = 0
+  var total = 0
+  while i < len(s) {
+    var matched = false
+    for p in t {
+      if not matched and starts_with(slice(s, i, len(s)), p.sym) {
+        total = total + p.val
+        i = i + len(p.sym)
+        matched = true
+      }
+    }
+    if not matched { return None }
+  }
+  // Canonical check: must re-render identically.
+  if total < 1 or total > 3999 { return None }
+  if toroman(total) != s { return None }
+  return Some(total)
+}
+
+fn valid_numeral(s: Str) -> Bool {
+  match fromroman(s) {
+    Some(_) => true,
+    None => false
+  }
+}
+
+fn is_digits(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  for c in chars(s) {
+    if not is_digit(c) { return false }
+  }
+  return true
+}
+
+// Parse positive decimal with no sign, no leading zero (except single "0" not allowed since range 1..3999).
+fn parse_positive(s: Str) -> Opt[Int] {
+  if not is_digits(s) { return None }
+  if len(s) > 1 and slice(s, 0, 1) == "0" { return None }
+  match parse_int(s) {
+    Some(n) => {
+      if n >= 1 and n <= 3999 { return Some(n) }
+      return None
+    }
+    None => return None
+  }
+}
+
+fn handle_line(line: Str) -> Str {
+  let toks = split(line, " ")
+  // Filter out empty tokens (in case of double spaces, though spec says single).
+  let ts: List[Str] = []
+  for t in toks {
+    if len(t) > 0 { push(ts, t) }
+  }
+  if len(ts) == 0 { return "" }
+  let cmd = ts[0]
+  if cmd == "toroman" and len(ts) == 2 {
+    match parse_positive(ts[1]) {
+      Some(n) => return toroman(n),
+      None => return "ERR"
+    }
+  }
+  if cmd == "fromroman" and len(ts) == 2 {
+    match fromroman(ts[1]) {
+      Some(n) => return str(n),
+      None => return "ERR"
+    }
+  }
+  if cmd == "add" and len(ts) == 3 {
+    match fromroman(ts[1]) {
+      Some(a) => {
+        match fromroman(ts[2]) {
+          Some(b) => {
+            let s = a + b
+            if s < 1 or s > 3999 { return "ERR" }
+            return toroman(s)
+          }
+          None => return "ERR"
+        }
+      }
+      None => return "ERR"
+    }
+  }
+  return "ERR"
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    if len(trim(line)) == 0 { continue }
+    print(handle_line(line))
+  }
+}

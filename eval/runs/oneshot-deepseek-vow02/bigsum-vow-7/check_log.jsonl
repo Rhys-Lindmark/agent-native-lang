@@ -1,0 +1,2 @@
+{"ts": 1797466823.234184, "static_ok": false, "static_s": 0.069, "passed": 0, "total": 1, "src_bytes": 1428, "diag": "error[E504] at solution.vow:1: parse_numbers breaks its contract\n  counterexample: lines = [\"a\"]\n  runtime error[E600] at line 10: bad integer: a\n  fix: make parse_numbers handle this input, or add a requires clause that excludes it\n1 error(s)\n"}
+{"ts": 1797466825.509728, "static_ok": true, "static_s": 0.055, "passed": 1, "total": 1, "src_bytes": 1499}

@@ -1,0 +1,205 @@
+// Roman numeral conversion, 1..3999
+
+type Pair = {val: Int, sym: Str}
+
+fn table() -> List[Pair] {
+  return [
+    {val: 1000, sym: "M"},
+    {val: 900, sym: "CM"},
+    {val: 500, sym: "D"},
+    {val: 400, sym: "CD"},
+    {val: 100, sym: "C"},
+    {val: 90, sym: "XC"},
+    {val: 50, sym: "L"},
+    {val: 40, sym: "XL"},
+    {val: 10, sym: "X"},
+    {val: 9, sym: "IX"},
+    {val: 5, sym: "V"},
+    {val: 4, sym: "IV"},
+    {val: 1, sym: "I"}
+  ]
+}
+
+fn toroman(n: Int) -> Str
+  requires n >= 1 and n <= 3999
+  ensures len(result) >= 1
+{
+  let t = table()
+  var out = ""
+  var x = n
+  for p in t {
+    while x >= p.val {
+      out = out + p.sym
+      x = x - p.val
+    }
+  }
+  return out
+}
+
+fn digit_value(c: Str) -> Int {
+  if c == "I" { return 1 }
+  if c == "V" { return 5 }
+  if c == "X" { return 10 }
+  if c == "L" { return 50 }
+  if c == "C" { return 100 }
+  if c == "D" { return 500 }
+  if c == "M" { return 1000 }
+  return 0
+}
+
+fn fromroman_basic(s: Str) -> Int {
+  let cs = chars(s)
+  var total = 0
+  var i = 0
+  while i < len(cs) {
+    let v = digit_value(cs[i])
+    if i + 1 < len(cs) and v < digit_value(cs[i + 1]) {
+      total = total + (digit_value(cs[i + 1]) - v)
+      i = i + 2
+    } else {
+      total = total + v
+      i = i + 1
+    }
+  }
+  return total
+}
+
+fn is_canonical(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  for c in chars(s) {
+    if digit_value(c) == 0 { return false }
+  }
+  let v = fromroman_basic(s)
+  if v < 1 or v > 3999 { return false }
+  return toroman(v) == s
+}
+
+fn fromroman(s: Str) -> Int {
+  if not is_canonical(s) { return -1 }
+  return fromroman_basic(s)
+}
+
+fn parse_positive(s: Str) -> Int {
+  // returns -1 if not a valid decimal without sign/leading zero
+  if len(s) == 0 { return -1 }
+  let cs = chars(s)
+  for c in cs {
+    if not is_digit(c) { return -1 }
+  }
+  if cs[0] == "0" { return -1 }
+  let o = parse_int(s)
+  if not is_some(o) { return -1 }
+  return unwrap_or(o, -1)
+}
+
+fn handle(line: Str) -> Str {
+  let toks = split(line, " ")
+  // tokens separated by single spaces; reject empty tokens
+  for t in toks {
+    if len(t) == 0 { return "ERR" }
+  }
+  if len(toks) == 2 and toks[0] == "toroman" {
+    let n = parse_positive(toks[1])
+    if n < 1 or n > 3999 { return "ERR" }
+    return toroman(n)
+  }
+  if len(toks) == 2 and toks[0] == "fromroman" {
+    let v = fromroman(toks[1])
+    if v < 0 { return "ERR" }
+    return str(v)
+  }
+  if len(toks) == 3 and toks[0] == "add" {
+    let a = fromroman(toks[1])
+    let b = fromroman(toks[2])
+    if a < 0 or b < 0 { return "ERR" }
+    let s = a + b
+    if s < 1 or s > 3999 { return "ERR" }
+    return toroman(s)
+  }
+  return "ERR"
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 { continue }
+    print(handle(t))
+  }
+}
+
+// ---- rules as examples ----
+
+example toroman(1) == "I"
+example toroman(4) == "IV"
+example toroman(9) == "IX"
+example toroman(14) == "XIV"
+example toroman(40) == "XL"
+example toroman(90) == "XC"
+example toroman(400) == "CD"
+example toroman(900) == "CM"
+example toroman(1994) == "MCMXCIV"
+example toroman(3999) == "MMMCMXCIX"
+example toroman(3888) == "MMMDCCCLXXXVIII"
+
+example fromroman("XIV") == 14
+example fromroman("MCMXCIV") == 1994
+example fromroman("I") == 1
+example fromroman("MMMCMXCIX") == 3999
+example fromroman("IIII") == -1
+example fromroman("IC") == -1
+example fromroman("VX") == -1
+example fromroman("MMMM") == -1
+example fromroman("xiv") == -1
+example fromroman("") == -1
+example fromroman("ABC") == -1
+example fromroman("IL") == -1
+example fromroman("XM") == -1
+
+example handle("toroman 1994") == "MCMXCIV"
+example handle("fromroman XIV") == "14"
+example handle("fromroman IIII") == "ERR"
+example handle("add X V") == "XV"
+example handle("toroman 0") == "ERR"
+example handle("toroman 4000") == "ERR"
+example handle("toroman 007") == "ERR"
+example handle("toroman -5") == "ERR"
+example handle("toroman 1x") == "ERR"
+example handle("add MMMM I") == "ERR"
+example handle("add MMMM MMMM") == "ERR"
+example handle("add MMMCMXCIX I") == "ERR"
+example handle("add MMMCMXCIX MMMCMXCIX") == "ERR"
+example handle("add I I") == "II"
+example handle("add MMMCMXCIX MMMCMXCIX") == "ERR"
+example handle("add   X V") == "ERR"
+example handle("foo 1") == "ERR"
+example handle("toroman") == "ERR"
+example handle("toroman 1 2") == "ERR"
+example handle("add X") == "ERR"
+example handle("add X V I") == "ERR"
+
+// ---- laws ----
+
+law roundtrip(n: Int) requires n >= 1 and n <= 3999
+  => fromroman(toroman(n)) == n
+
+law toroman_starts_m(x: Int) requires x >= 1000 and x <= 3999
+  => starts_with(toroman(x), "M")
+
+law toroman_len(x: Int) requires x >= 1 and x <= 3999
+  => len(toroman(x)) >= 1 and len(toroman(x)) <= 15
+
+law canonical_unique(s: Str)
+  => is_canonical(s) == (fromroman(s) >= 1)
+
+law fromroman_invalid(s: Str) requires not is_canonical(s)
+  => fromroman(s) == -1
+
+law add_commutes(a: Str, b: Str)
+  requires is_canonical(a) and is_canonical(b)
+  and fromroman_basic(a) + fromroman_basic(b) >= 1
+  and fromroman_basic(a) + fromroman_basic(b) <= 3999
+  => handle("add " + a + " " + b) == handle("add " + b + " " + a)
+
+law toroman_has_no_lowercase(n: Int) requires n >= 1 and n <= 3999
+  => lower(toroman(n)) == toroman(n)

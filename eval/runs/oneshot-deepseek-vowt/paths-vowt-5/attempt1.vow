@@ -1,0 +1,162 @@
+// Shortest paths with path counts in a weighted directed graph.
+//
+// Model: adjacency list as Map[Int, List[{v: Int, w: Int}]], 1-based nodes.
+// Dijkstra with a simple O(N^2)-ish selection loop (N <= 3000, Q <= 10),
+// counting distinct shortest paths modulo 1000000007.
+
+const MOD = 1000000007
+
+type Edge = {v: Int, w: Int}
+
+// Build adjacency list from a list of (u, v, w) triples.
+fn build_adj(n: Int, edges: List[(Int, Int, Int)]) -> Map[Int, List[Edge]] {
+  let adj: Map[Int, List[Edge]] = {}
+  for i in range(1, n + 1) {
+    adj[i] = []
+  }
+  for e in edges {
+    let (u, v, w) = e
+    push(adj[u], {v: v, w: w})
+  }
+  return adj
+}
+
+// Dijkstra from s. Returns (dist, count) lists indexed 1..n.
+// dist[i] = -1 means unreachable.
+fn dijkstra(n: Int, adj: Map[Int, List[Edge]], s: Int) -> (List[Int], List[Int]) {
+  let dist: List[Int] = []
+  let count: List[Int] = []
+  let done: List[Bool] = []
+  for i in range(0, n + 1) {
+    push(dist, -1)
+    push(count, 0)
+    push(done, false)
+  }
+  dist[s] = 0
+  count[s] = 1
+  // Repeatedly pick the unvisited node with smallest tentative distance.
+  let iter = 0
+  while iter < n {
+    let best = -1
+    let bestd = -1
+    for i in range(1, n + 1) {
+      if not done[i] and dist[i] >= 0 {
+        if best == -1 or dist[i] < bestd {
+          best = i
+          bestd = dist[i]
+        }
+      }
+    }
+    if best == -1 {
+      break
+    }
+    done[best] = true
+    let edges = adj[best]
+    for e in edges {
+      let nd = bestd + e.w
+      if dist[e.v] < 0 or nd < dist[e.v] {
+        dist[e.v] = nd
+        count[e.v] = count[best]
+      } else if nd == dist[e.v] {
+        count[e.v] = (count[e.v] + count[best]) % MOD
+      }
+    }
+    iter = iter + 1
+  }
+  return (dist, count)
+}
+
+// Solve one query, returning the output line.
+fn solve_query(n: Int, adj: Map[Int, List[Edge]], s: Int, t: Int) -> Str {
+  let (dist, count) = dijkstra(n, adj, s)
+  if dist[t] < 0 {
+    return "-1 0"
+  }
+  return str(dist[t]) + " " + str(count[t])
+}
+
+// ---- Examples ----
+
+example solve_query(4, build_adj(4, [(1,2,1),(1,3,1),(2,4,1),(3,4,1),(1,4,3)]), 1, 4) == "2 2"
+example solve_query(4, build_adj(4, [(1,2,1),(1,3,1),(2,4,1),(3,4,1),(1,4,3)]), 4, 1) == "-1 0"
+// self is 0 1
+example solve_query(1, build_adj(1, []), 1, 1) == "0 1"
+// parallel edges: two edges 1->2 weight 5 give 2 paths
+example solve_query(2, build_adj(2, [(1,2,5),(1,2,5)]), 1, 2) == "5 2"
+// self-loop doesn't help
+example solve_query(2, build_adj(2, [(1,1,1),(1,2,3)]), 1, 2) == "3 1"
+// unreachable
+example solve_query(3, build_adj(3, [(1,2,1)]), 1, 3) == "-1 0"
+// direct vs longer
+example solve_query(3, build_adj(3, [(1,3,10),(1,2,1),(2,3,1)]), 1, 3) == "2 1"
+
+// ---- Laws ----
+
+// Distance is non-negative when reachable, and -1 when unreachable.
+law dist_nonneg(n: Int, edges: List[(Int, Int, Int)], s: Int)
+  requires n >= 1 and s >= 1 and s <= n
+  => all(dijkstra(n, build_adj(n, edges), s).0, fn(d) => d >= -1)
+
+// Count is always in [0, MOD).
+law count_in_range(n: Int, edges: List[(Int, Int, Int)], s: Int)
+  requires n >= 1 and s >= 1 and s <= n
+  => all(dijkstra(n, build_adj(n, edges), s).1, fn(c) => c >= 0 and c < MOD)
+
+// Source always has distance 0 and count 1.
+law source_dist(n: Int, edges: List[(Int, Int, Int)], s: Int)
+  requires n >= 1 and s >= 1 and s <= n
+  => dijkstra(n, build_adj(n, edges), s).0[s] == 0
+     and dijkstra(n, build_adj(n, edges), s).1[s] == 1
+
+// Unreachable nodes: dist -1 and count 0.
+law unreachable_count_zero(n: Int, edges: List[(Int, Int, Int)], s: Int)
+  requires n >= 1 and s >= 1 and s <= n
+  => all(range(1, n + 1), fn(i) =>
+       dijkstra(n, build_adj(n, edges), s).0[i] == -1
+       implies dijkstra(n, build_adj(n, edges), s).1[i] == 0)
+
+// Adding an edge can never increase the shortest distance.
+law add_edge_no_increase(n: Int, edges: List[(Int, Int, Int)], s: Int, t: Int, u: Int, v: Int, w: Int)
+  requires n >= 1 and s >= 1 and s <= n and t >= 1 and t <= n
+    and u >= 1 and u <= n and v >= 1 and v <= n and w >= 1
+  => {
+       let d1 = dijkstra(n, build_adj(n, edges), s).0[t]
+       let d2 = dijkstra(n, build_adj(n, edges + [(u, v, w)]), s).0[t]
+       d1 == -1 or (d2 != -1 and d2 <= d1)
+     }
+
+// With no edges, only the source is reachable.
+law no_edges(n: Int, s: Int)
+  requires n >= 1 and s >= 1 and s <= n
+  => {
+       let (d, c) = dijkstra(n, build_adj(n, []), s)
+       d[s] == 0 and c[s] == 1
+       and all(range(1, n + 1), fn(i) => i == s or (d[i] == -1 and c[i] == 0))
+     }
+
+// ---- Main ----
+
+fn main() io {
+  let tokens = words(read_all())
+  let idx = 0
+  let n = unwrap_or(parse_int(tokens[0]), 0)
+  let m = unwrap_or(parse_int(tokens[1]), 0)
+  idx = 2
+  let edges: List[(Int, Int, Int)] = []
+  for _ in range(0, m) {
+    let u = unwrap_or(parse_int(tokens[idx]), 0)
+    let v = unwrap_or(parse_int(tokens[idx + 1]), 0)
+    let w = unwrap_or(parse_int(tokens[idx + 2]), 0)
+    push(edges, (u, v, w))
+    idx = idx + 3
+  }
+  let adj = build_adj(n, edges)
+  let q = unwrap_or(parse_int(tokens[idx]), 0)
+  idx = idx + 1
+  for _ in range(0, q) {
+    let s = unwrap_or(parse_int(tokens[idx]), 0)
+    let t = unwrap_or(parse_int(tokens[idx + 1]), 0)
+    print(solve_query(n, adj, s, t))
+    idx = idx + 2
+  }
+}

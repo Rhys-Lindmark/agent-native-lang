@@ -1,0 +1,359 @@
+type JVal = JNull | JBool(Bool) | JNum(Str) | JStr(Str) | JArr(List[JVal]) | JObj(List[(Str, JVal)])
+
+type PState = {s: Str, i: Int}
+
+fn peek(p: PState) -> Str {
+  if p.i >= len(p.s) { return "" }
+  return p.s[p.i]
+}
+
+fn at_end(p: PState) -> Bool {
+  return p.i >= len(p.s)
+}
+
+fn is_ws(c: Str) -> Bool {
+  return c == " " or c == "\t" or c == "\r" or c == "\n"
+}
+
+fn skip_ws(var p: PState) {
+  while not at_end(p) and is_ws(peek(p)) {
+    p.i = p.i + 1
+  }
+}
+
+fn is_digit(c: Str) -> Bool {
+  return c >= "0" and c <= "9"
+}
+
+fn is_hex(c: Str) -> Bool {
+  return is_digit(c) or (c >= "a" and c <= "f") or (c >= "A" and c <= "F")
+}
+
+fn hex_val(c: Str) -> Int {
+  if c >= "0" and c <= "9" { return ord(c) - ord("0") }
+  if c >= "a" and c <= "f" { return ord(c) - ord("a") + 10 }
+  return ord(c) - ord("A") + 10
+}
+
+fn parse_hex4(p: PState) -> Opt[Int] {
+  if p.i + 4 > len(p.s) { return None }
+  let mut v = 0
+  let mut k = 0
+  while k < 4 {
+    let c = p.s[p.i + k]
+    if not is_hex(c) { return None }
+    v = v * 16 + hex_val(c)
+    k = k + 1
+  }
+  p.i = p.i + 4
+  return Some(v)
+}
+
+fn parse_string(p: PState) -> Opt[Str] {
+  if peek(p) != "\"" { return None }
+  p.i = p.i + 1
+  let mut out: List[Str] = []
+  loop {
+    if at_end(p) { return None }
+    let c = p.s[p.i]
+    if c == "\"" {
+      p.i = p.i + 1
+      return Some(join(out, ""))
+    }
+    if c == "\\" {
+      p.i = p.i + 1
+      if at_end(p) { return None }
+      let e = p.s[p.i]
+      p.i = p.i + 1
+      if e == "\"" { push(out, "\"") }
+      else if e == "\\" { push(out, "\\") }
+      else if e == "/" { push(out, "/") }
+      else if e == "b" { push(out, chr(8)) }
+      else if e == "f" { push(out, chr(12)) }
+      else if e == "n" { push(out, "\n") }
+      else if e == "r" { push(out, "\r") }
+      else if e == "t" { push(out, "\t") }
+      else if e == "u" {
+        let h1 = parse_hex4(p)
+        if not is_some(h1) { return None }
+        let v1 = unwrap_or(h1, 0)
+        if v1 >= 0xD800 and v1 <= 0xDBFF {
+          if peek(p) != "\\" { return None }
+          p.i = p.i + 1
+          if peek(p) != "u" { return None }
+          p.i = p.i + 1
+          let h2 = parse_hex4(p)
+          if not is_some(h2) { return None }
+          let v2 = unwrap_or(h2, 0)
+          if v2 < 0xDC00 or v2 > 0xDFFF { return None }
+          let cp = 0x10000 + (v1 - 0xD800) * 0x400 + (v2 - 0xDC00)
+          push(out, chr(cp))
+        } else if v1 >= 0xDC00 and v1 <= 0xDFFF {
+          return None
+        } else {
+          push(out, chr(v1))
+        }
+      } else {
+        return None
+      }
+    } else {
+      let o = ord(c)
+      if o < 0x20 { return None }
+      push(out, c)
+      p.i = p.i + 1
+    }
+  }
+  return None
+}
+
+fn parse_number(p: PState) -> Opt[Str] {
+  let start = p.i
+  if peek(p) == "-" { p.i = p.i + 1 }
+  if at_end(p) { p.i = start; return None }
+  let c0 = peek(p)
+  if c0 == "0" {
+    p.i = p.i + 1
+  } else if c0 >= "1" and c0 <= "9" {
+    p.i = p.i + 1
+    while not at_end(p) and is_digit(peek(p)) { p.i = p.i + 1 }
+  } else {
+    p.i = start
+    return None
+  }
+  if peek(p) == "." {
+    p.i = p.i + 1
+    if at_end(p) or not is_digit(peek(p)) { p.i = start; return None }
+    while not at_end(p) and is_digit(peek(p)) { p.i = p.i + 1 }
+  }
+  if peek(p) == "e" or peek(p) == "E" {
+    p.i = p.i + 1
+    if peek(p) == "+" or peek(p) == "-" { p.i = p.i + 1 }
+    if at_end(p) or not is_digit(peek(p)) { p.i = start; return None }
+    while not at_end(p) and is_digit(peek(p)) { p.i = p.i + 1 }
+  }
+  return Some(slice(p.s, start, p.i))
+}
+
+fn parse_value(p: PState) -> Opt[JVal] {
+  skip_ws(p)
+  if at_end(p) { return None }
+  let c = peek(p)
+  if c == "{" {
+    p.i = p.i + 1
+    let mut members: List[(Str, JVal)] = []
+    skip_ws(p)
+    if peek(p) == "}" {
+      p.i = p.i + 1
+      return Some(JObj(members))
+    }
+    loop {
+      skip_ws(p)
+      let k = parse_string(p)
+      if not is_some(k) { return None }
+      let key = unwrap_or(k, "")
+      skip_ws(p)
+      if peek(p) != ":" { return None }
+      p.i = p.i + 1
+      let v = parse_value(p)
+      if not is_some(v) { return None }
+      push(members, (key, unwrap_or(v, JNull)))
+      skip_ws(p)
+      if peek(p) == "," {
+        p.i = p.i + 1
+      } else if peek(p) == "}" {
+        p.i = p.i + 1
+        return Some(JObj(members))
+      } else {
+        return None
+      }
+    }
+  } else if c == "[" {
+    p.i = p.i + 1
+    let mut items: List[JVal] = []
+    skip_ws(p)
+    if peek(p) == "]" {
+      p.i = p.i + 1
+      return Some(JArr(items))
+    }
+    loop {
+      let v = parse_value(p)
+      if not is_some(v) { return None }
+      push(items, unwrap_or(v, JNull))
+      skip_ws(p)
+      if peek(p) == "," {
+        p.i = p.i + 1
+      } else if peek(p) == "]" {
+        p.i = p.i + 1
+        return Some(JArr(items))
+      } else {
+        return None
+      }
+    }
+  } else if c == "\"" {
+    let s = parse_string(p)
+    if not is_some(s) { return None }
+    return Some(JStr(unwrap_or(s, "")))
+  } else if c == "t" {
+    if slice(p.s, p.i, p.i + 4) == "true" {
+      p.i = p.i + 4
+      return Some(JBool(true))
+    }
+    return None
+  } else if c == "f" {
+    if slice(p.s, p.i, p.i + 5) == "false" {
+      p.i = p.i + 5
+      return Some(JBool(false))
+    }
+    return None
+  } else if c == "n" {
+    if slice(p.s, p.i, p.i + 4) == "null" {
+      p.i = p.i + 4
+      return Some(JNull)
+    }
+    return None
+  } else {
+    let n = parse_number(p)
+    if not is_some(n) { return None }
+    return Some(JNum(unwrap_or(n, "")))
+  }
+}
+
+fn cmp_utf16(a: Str, b: Str) -> Int {
+  let ca = chars(a)
+  let cb = chars(b)
+  let mut i = 0
+  let na = len(ca)
+  let nb = len(cb)
+  while i < na and i < nb {
+    let x = ord(ca[i])
+    let y = ord(cb[i])
+    if x != y {
+      if x < y { return 0 - 1 }
+      return 1
+    }
+    i = i + 1
+  }
+  if na < nb { return 0 - 1 }
+  if na > nb { return 1 }
+  return 0
+}
+
+fn sort_members(ms: List[(Str, JVal)]) -> List[(Str, JVal)] {
+  let mut m: Map[Str, JVal] = {}
+  for (k, v) in ms {
+    m[k] = v
+  }
+  let ks = sort(keys(m))
+  let mut out: List[(Str, JVal)] = []
+  for k in ks {
+    push(out, (k, get_or(m, k, JNull)))
+  }
+  return out
+}
+
+fn hex4(n: Int) -> Str {
+  let digits = "0123456789abcdef"
+  let mut out = ""
+  let mut v = n
+  let mut k = 0
+  let mut buf: List[Str] = []
+  while k < 4 {
+    push(buf, chars(digits)[fmod(v, 16)])
+    v = fdiv(v, 16)
+    k = k + 1
+  }
+  let mut j = len(buf) - 1
+  while j >= 0 {
+    out = out + buf[j]
+    j = j - 1
+  }
+  return out
+}
+
+fn encode_string(s: Str) -> Str {
+  let cs = chars(s)
+  let mut out = "\""
+  let mut i = 0
+  let n = len(cs)
+  while i < n {
+    let c = cs[i]
+    let o = ord(c)
+    if c == "\"" {
+      out = out + "\\\""
+    } else if c == "\\" {
+      out = out + "\\\\"
+    } else if c == "\n" {
+      out = out + "\\n"
+    } else if c == "\t" {
+      out = out + "\\t"
+    } else if c == "\r" {
+      out = out + "\\r"
+    } else if o < 0x20 {
+      out = out + "\\u" + hex4(o)
+    } else if o >= 0xD800 and o <= 0xDFFF {
+      out = out + "\\u" + hex4(o)
+    } else if o >= 0x10000 {
+      let v = o - 0x10000
+      let hi = 0xD800 + fdiv(v, 0x400)
+      let lo = 0xDC00 + fmod(v, 0x400)
+      out = out + chr(hi) + chr(lo)
+    } else {
+      out = out + c
+    }
+    i = i + 1
+  }
+  return out + "\""
+}
+
+fn render(v: JVal, indent: Int) -> Str {
+  let pad = repeat("  ", indent)
+  let inner = repeat("  ", indent + 1)
+  match v {
+    JNull => { return "null" }
+    JBool(b) => { if b { return "true" } else { return "false" } }
+    JNum(t) => { return t }
+    JStr(s) => { return encode_string(s) }
+    JArr(items) => {
+      if len(items) == 0 { return "[]" }
+      let mut out = "[\n"
+      let mut i = 0
+      while i < len(items) {
+        out = out + inner + render(items[i], indent + 1)
+        if i < len(items) - 1 { out = out + "," }
+        out = out + "\n"
+        i = i + 1
+      }
+      return out + pad + "]"
+    }
+    JObj(ms) => {
+      let sorted = sort_members(ms)
+      if len(sorted) == 0 { return "{}" }
+      let mut out = "{\n"
+      let mut i = 0
+      while i < len(sorted) {
+        let (k, val) = sorted[i]
+        out = out + inner + encode_string(k) + ": " + render(val, indent + 1)
+        if i < len(sorted) - 1 { out = out + "," }
+        out = out + "\n"
+        i = i + 1
+      }
+      return out + pad + "}"
+    }
+  }
+}
+
+fn main() io {
+  let input = read_all()
+  let p = {s: input, i: 0}
+  let v = parse_value(p)
+  if not is_some(v) {
+    print("ERR")
+    return
+  }
+  skip_ws(p)
+  if not at_end(p) {
+    print("ERR")
+    return
+  }
+  print(render(unwrap_or(v, JNull), 0))
+}

@@ -1,0 +1,84 @@
+fn is_word_char(c: Str) -> Bool {
+  if len(c) != 1 { return false }
+  let o = ord(c)
+  return (o >= 97 and o <= 122) or (o >= 48 and o <= 57)
+}
+
+fn to_lower_ascii(c: Str) -> Str {
+  if len(c) != 1 { return c }
+  let o = ord(c)
+  if o >= 65 and o <= 90 { return chr(o + 32) }
+  return c
+}
+
+fn tokenize(s: Str) -> List[Str] {
+  let out: List[Str] = []
+  let cur = ""
+  for c in chars(s) {
+    let lc = to_lower_ascii(c)
+    if is_word_char(lc) {
+      cur = cur + lc
+    } else {
+      if len(cur) > 0 {
+        push(out, cur)
+        cur = ""
+      }
+    }
+  }
+  if len(cur) > 0 { push(out, cur) }
+  return out
+}
+
+fn count_words(ws: List[Str]) -> Map[Str, Int] {
+  let m: Map[Str, Int] = {}
+  for w in ws {
+    if has(m, w) {
+      m[w] = m[w] + 1
+    } else {
+      m[w] = 1
+    }
+  }
+  return m
+}
+
+fn top_k(m: Map[Str, Int], k: Int) -> List[(Str, Int)] {
+  let pairs: List[(Str, Int)] = []
+  for key in keys(m) {
+    push(pairs, (key, m[key]))
+  }
+  let sorted = sort_by(pairs, fn(p) => (0 - p.1, p.0))
+  let n = len(sorted)
+  let take = if k < n { k } else { n }
+  return slice(sorted, 0, take)
+}
+
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 {
+    return
+  }
+  let kopt = parse_int(trim(lines[0]))
+  let k = unwrap_or(kopt, 0)
+  let rest = slice(lines, 1, len(lines))
+  let text = join(rest, "\n")
+  let ws = tokenize(text)
+  let m = count_words(ws)
+  let top = top_k(m, k)
+  for p in top {
+    print(p.0 + " " + str(p.1))
+  }
+}
+
+example tokenize("the cat and the hat\nThe end") == ["the", "cat", "and", "the", "hat", "the", "end"]
+example tokenize("") == []
+example tokenize("a'b") == ["a", "b"]
+example tokenize("ABC xyz9") == ["abc", "xyz9"]
+example tokenize("!!!") == []
+example count_words(["a", "b", "a"]) == {"a": 2, "b": 1}
+
+law tokenize_lower(s: Str) => tokenize(upper(s)) == tokenize(s)
+law tokenize_no_empty(s: Str) => all(tokenize(s), fn(w) => len(w) > 0)
+law tokenize_chars(s: Str) => all(tokenize(s), fn(w) => all(chars(w), fn(c) => is_word_char(c)))
+law count_sum(ws: List[Str]) => sum(values(count_words(ws))) == len(ws)
+law top_k_len(m: Map[Str, Int], k: Int) requires k >= 0
+  => len(top_k(m, k)) == min(k, len(keys(m)))

@@ -1,0 +1,206 @@
+// Semantic version sorting.
+
+type Ver = {
+  raw: Str,
+  major: Int,
+  minor: Int,
+  patch: Int,
+  has_pre: Bool,
+  pre: List[Str],
+  idx: Int,
+}
+
+fn is_digit_char(c: Str) -> Bool {
+  return len(c) == 1 and is_digit(c)
+}
+
+fn all_digits(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  return all(chars(s), fn(c) => is_digit(c))
+}
+
+fn valid_num(s: Str) -> Bool {
+  // decimal integer, no leading zero unless it is "0"
+  if len(s) == 0 { return false }
+  if not all(chars(s), fn(c) => is_digit(c)) { return false }
+  if len(s) > 1 and s[0] == "0" { return false }
+  return true
+}
+
+fn valid_ident_alnum(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  return all(chars(s), fn(c) =>
+    is_digit(c) or (c >= "A" and c <= "Z") or (c >= "a" and c <= "z") or c == "-")
+}
+
+fn valid_pre_ident(s: Str) -> Bool {
+  if not valid_ident_alnum(s) { return false }
+  if all_digits(s) {
+    if len(s) > 1 and s[0] == "0" { return false }
+  }
+  return true
+}
+
+fn valid_pre(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  let parts = split(s, ".")
+  return all(parts, fn(p) => valid_pre_ident(p))
+}
+
+fn valid_build(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  let parts = split(s, ".")
+  return all(parts, fn(p) => valid_ident_alnum(p))
+}
+
+fn parse_version(line: Str, idx: Int) -> Opt[Ver] {
+  // find '+' for build
+  let plus = find(line, "+")
+  let main_part = line
+  let build_part = ""
+  if plus >= 0 {
+    main_part = slice(line, 0, plus)
+    build_part = slice(line, plus + 1, len(line))
+    if not valid_build(build_part) { return None }
+  }
+  // find '-' for prerelease
+  let dash = find(main_part, "-")
+  let core = main_part
+  let pre_part = ""
+  let has_pre = false
+  if dash >= 0 {
+    core = slice(main_part, 0, dash)
+    pre_part = slice(main_part, dash + 1, len(main_part))
+    has_pre = true
+    if not valid_pre(pre_part) { return None }
+  }
+  // core is MAJOR.MINOR.PATCH
+  let nums = split(core, ".")
+  if len(nums) != 3 { return None }
+  if not valid_num(nums[0]) { return None }
+  if not valid_num(nums[1]) { return None }
+  if not valid_num(nums[2]) { return None }
+  let pre_list: List[Str] = []
+  if has_pre {
+    pre_list = split(pre_part, ".")
+  }
+  return Some({
+    raw: line,
+    major: parseIntUnsafe(nums[0]),
+    minor: parseIntUnsafe(nums[1]),
+    patch: parseIntUnsafe(nums[2]),
+    has_pre: has_pre,
+    pre: pre_list,
+    idx: idx,
+  })
+}
+
+// parseInt for a string of digits (no sign needed here)
+fn parseIntUnsafe(s: Str) -> Int {
+  var n = 0
+  for c in chars(s) {
+    n = n * 10 + (ord(c) - ord("0"))
+  }
+  return n
+}
+
+fn cmp_int(a: Int, b: Int) -> Int {
+  if a < b { return -1 }
+  if a > b { return 1 }
+  return 0
+}
+
+fn cmp_ident(a: Str, b: Str) -> Int {
+  let a_num = all_digits(a)
+  let b_num = all_digits(b)
+  if a_num and b_num {
+    let ai = parseIntUnsafe(a)
+    let bi = parseIntUnsafe(b)
+    return cmp_int(ai, bi)
+  }
+  if a_num { return -1 }
+  if b_num { return 1 }
+  if a < b { return -1 }
+  if a > b { return 1 }
+  return 0
+}
+
+fn cmp_pre(a: List[Str], b: List[Str]) -> Int {
+  let n = min(len(a), len(b))
+  for i in range(0, n) {
+    let c = cmp_ident(a[i], b[i])
+    if c != 0 { return c }
+  }
+  return cmp_int(len(a), len(b))
+}
+
+fn cmp_ver(a: Ver, b: Ver) -> Int {
+  let c = cmp_int(a.major, b.major)
+  if c != 0 { return c }
+  c = cmp_int(a.minor, b.minor)
+  if c != 0 { return c }
+  c = cmp_int(a.patch, b.patch)
+  if c != 0 { return c }
+  if a.has_pre and not b.has_pre { return -1 }
+  if not a.has_pre and b.has_pre { return 1 }
+  if not a.has_pre and not b.has_pre { return 0 }
+  return cmp_pre(a.pre, b.pre)
+}
+
+fn sort_vers(xs: List[Ver]) -> List[Ver] {
+  return sort_by(xs, fn(v) => {
+    // key must be Int, Str, or List of them. Encode comparison as a list of Ints.
+    // We'll produce a comparable key: [major, minor, patch, pre_flag, ...pre encoded]
+    // For prerelease identifiers we need mixed numeric/string comparison.
+    // Instead, use a custom merge sort via fold? sort_by only accepts Int/Str/List.
+    // We'll build a list key with a trick: encode each prerelease identifier
+    // as either a numeric value (tagged) or string; but tags differ in type.
+    // Simpler: use a stable bubble/insertion sort manually.
+    // Return a dummy; we won't use sort_by.
+    return 0
+  })
+}
+
+// Manual stable sort using insertion sort with comparator.
+fn stable_sort(xs: List[Ver]) -> List[Ver] {
+  let arr = []
+  for v in xs {
+    push(arr, v)
+  }
+  var i = 1
+  while i < len(arr) {
+    let cur = arr[i]
+    var j = i - 1
+    while j >= 0 and cmp_ver(arr[j], cur) > 0 {
+      arr[j + 1] = arr[j]
+      j = j - 1
+    }
+    arr[j + 1] = cur
+    i = i + 1
+  }
+  return arr
+}
+
+fn main() io {
+  let lines = read_lines()
+  let valid: List[Ver] = []
+  var invalid_count = 0
+  var idx = 0
+  for line in lines {
+    if len(line) == 0 {
+      idx = idx + 1
+      continue
+    }
+    let p = parse_version(line, idx)
+    match p {
+      Some(v) => push(valid, v),
+      None => invalid_count = invalid_count + 1,
+    }
+    idx = idx + 1
+  }
+  let sorted = stable_sort(valid)
+  for v in sorted {
+    print(v.raw)
+  }
+  print("invalid " + str(invalid_count))
+}

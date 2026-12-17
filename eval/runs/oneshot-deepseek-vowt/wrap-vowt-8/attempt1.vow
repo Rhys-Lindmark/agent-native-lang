@@ -1,0 +1,40 @@
+fn wrap(words: List[Str], w: Int) -> List[Str] {
+  let out: List[Str] = []
+  let cur = ""
+  let cur_empty = true   // whether cur has no content yet
+  for word in words {
+    // handle long word: if len(word) > w, special
+    if len(word) > w {
+      // first, flush current line if non-empty
+      if not cur_empty {
+        push(out, cur)
+        cur = ""
+        cur_empty = true
+      }
+      // cut word into pieces of w
+      let i = 0
+      while i + w < len(word) {
+        push(out, slice(word, i, i + w))
+        i = i + w
+      }
+      // remainder begins next line
+      cur = slice(word, i, len(word))
+      cur_empty = false
+    } else {
+      if cur_empty {
+        cur = word
+        cur_empty = false
+      } else if len(cur) + 1 + len(word) <= w {
+        cur = cur + " " + word
+      } else {
+        push(out, cur)
+        cur = word
+        // cur_empty stays false
+      }
+    }
+  }
+  if not cur_empty {
+    push(out, cur)
+  }
+  return out
+}

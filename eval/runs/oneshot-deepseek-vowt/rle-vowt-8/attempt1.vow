@@ -1,0 +1,130 @@
+// Run-length encode / decode for ASCII letters.
+
+fn is_ascii_letter(c: Str) -> Bool {
+  return (c >= "A" and c <= "Z") or (c >= "a" and c <= "z")
+}
+
+fn is_ascii_digit(c: Str) -> Bool {
+  return c >= "0" and c <= "9"
+}
+
+fn all_letters(s: Str) -> Bool {
+  return all(chars(s), fn(c) => is_ascii_letter(c))
+}
+
+fn encode(s: Str) -> Str {
+  if len(s) == 0 { return "" }
+  let out = ""
+  let cs = chars(s)
+  let cur = cs[0]
+  let cnt = 1
+  for i in range(1, len(cs)) {
+    if cs[i] == cur {
+      cnt = cnt + 1
+    } else {
+      out = out + str(cnt) + cur
+      cur = cs[i]
+      cnt = 1
+    }
+  }
+  out = out + str(cnt) + cur
+  return out
+}
+
+// Parse a valid encoding; return None if invalid.
+fn parse_encoding(s: Str) -> Opt[Str] {
+  let cs = chars(s)
+  let i = 0
+  let out = ""
+  while i < len(cs) {
+    // count: one or more digits, no leading zero unless count is exactly "0" (which is invalid)
+    if not is_ascii_digit(cs[i]) { return None }
+    if cs[i] == "0" { return None }
+    let start = i
+    while i < len(cs) and is_ascii_digit(cs[i]) {
+      i = i + 1
+    }
+    let numstr = slice(cs, start, i)
+    let cnt = unwrap_or(parse_int(numstr), -1)
+    if cnt < 1 { return None }
+    // letter
+    if i >= len(cs) { return None }
+    if not is_ascii_letter(cs[i]) { return None }
+    let ch = cs[i]
+    i = i + 1
+    out = out + repeat(ch, cnt)
+  }
+  return Some(out)
+}
+
+fn decode(s: Str) -> Str {
+  match parse_encoding(s) {
+    Some(x) => return x,
+    None => return "ERR"
+  }
+}
+
+fn process_line(line: Str) -> Opt[Str] {
+  if len(line) == 0 { return None }
+  if len(line) < 2 { return None }
+  let cmd = slice(line, 0, 1)
+  let rest = slice(line, 2, len(line))
+  if cmd == "E" {
+    return Some(encode(rest))
+  } else if cmd == "D" {
+    return Some(decode(rest))
+  } else {
+    return None
+  }
+}
+
+// ---- examples ----
+
+example encode("aaab") == "3a1b"
+example encode("zzzzzzzzzzzz") == "12z"
+example encode("") == ""
+example encode("a") == "1a"
+example encode("AaA") == "1A1a1A"
+example decode("3a1b") == "aaab"
+example decode("") == ""
+example decode("0a") == "ERR"
+example decode("2a2a") == "aaaa"
+example decode("12z") == "zzzzzzzzzzzz"
+example decode("01a") == "ERR"
+example decode("1") == "ERR"
+example decode("a") == "ERR"
+example decode("1a0b") == "ERR"
+example decode("1a1") == "ERR"
+example decode("1a!") == "ERR"
+example decode("10a") == "aaaaaaaaaa"
+example decode("1A1a") == "Aa"
+example parse_encoding("0a") == None
+example parse_encoding("1a") == Some("a")
+example parse_encoding("") == Some("")
+
+// ---- laws ----
+
+law encode_decode_roundtrip(s: Str) requires all_letters(s)
+  => decode(encode(s)) == s
+
+law decode_encode_roundtrip(s: Str) requires is_some(parse_encoding(s))
+  => encode(decode(s)) == s
+
+law encode_nonempty(s: Str) requires all_letters(s) and len(s) > 0
+  => len(encode(s)) > 0
+
+law encode_empty() => encode("") == ""
+
+law decode_invalid_zero(s: Str) requires starts_with(s, "0")
+  => decode(s) == "ERR"
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    if len(line) == 0 { continue }
+    match process_line(line) {
+      Some(out) => print(out),
+      None => print("ERR")
+    }
+  }
+}

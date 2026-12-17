@@ -1,0 +1,2 @@
+{"ts": 1797466932.847008, "static_ok": false, "static_s": 0.025, "passed": 0, "total": 1, "src_bytes": 3146, "diag": "error[E210] at solution.vow:94:19: type mismatch in assignment to out: expected List[Str], found Unit\n1 error; nothing was run\n"}
+{"ts": 1797466935.775419, "static_ok": true, "static_s": 0.029, "passed": 1, "total": 1, "src_bytes": 3080}

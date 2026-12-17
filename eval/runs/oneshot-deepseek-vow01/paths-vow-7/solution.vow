@@ -1,0 +1,90 @@
+type Edge = {v: Int, w: Int}
+
+fn dijkstra(n: Int, adj: Map[Int, List[Edge]], s: Int) -> {dist: List[Int], cnt: List[Int]} {
+  let INF = 1000000000000000000
+  var dist: List[Int] = []
+  var cnt: List[Int] = []
+  var i = 0
+  while i <= n {
+    push(dist, INF)
+    push(cnt, 0)
+    i = i + 1
+  }
+  dist[s] = 0
+  cnt[s] = 1
+  var done: List[Bool] = []
+  var j = 0
+  while j <= n {
+    push(done, false)
+    j = j + 1
+  }
+  var iter = 0
+  while iter <= n {
+    var best = -1
+    var bd = INF
+    var u = 0
+    while u <= n {
+      if not done[u] and dist[u] < bd {
+        bd = dist[u]
+        best = u
+      }
+      u = u + 1
+    }
+    if best == -1 { break }
+    done[best] = true
+    if bd == INF { break }
+    let edges = get_or(adj, best, [])
+    for e in edges {
+      let nd = bd + e.w
+      if nd < dist[e.v] {
+        dist[e.v] = nd
+        cnt[e.v] = cnt[best]
+      } else if nd == dist[e.v] {
+        cnt[e.v] = rem(cnt[e.v] + cnt[best], 1000000007)
+      }
+    }
+    iter = iter + 1
+  }
+  return {dist: dist, cnt: cnt}
+}
+
+fn main() io {
+  let toks = words(read_all())
+  var idx = 0
+  let n = unwrap_or(parse_int(toks[idx]), 0)
+  idx = idx + 1
+  let m = unwrap_or(parse_int(toks[idx]), 0)
+  idx = idx + 1
+  var adj: Map[Int, List[Edge]] = {}
+  var e = 0
+  while e < m {
+    let u = unwrap_or(parse_int(toks[idx]), 0)
+    idx = idx + 1
+    let v = unwrap_or(parse_int(toks[idx]), 0)
+    idx = idx + 1
+    let w = unwrap_or(parse_int(toks[idx]), 0)
+    idx = idx + 1
+    let cur = get_or(adj, u, [])
+    push(cur, {v: v, w: w})
+    adj[u] = cur
+    e = e + 1
+  }
+  let q = unwrap_or(parse_int(toks[idx]), 0)
+  idx = idx + 1
+  var qi = 0
+  while qi < q {
+    let s = unwrap_or(parse_int(toks[idx]), 0)
+    idx = idx + 1
+    let t = unwrap_or(parse_int(toks[idx]), 0)
+    idx = idx + 1
+    let res = dijkstra(n, adj, s)
+    let d = res.dist[t]
+    let c = res.cnt[t]
+    if d >= 1000000000000000000 {
+      print("-1 0")
+    } else {
+      print(str(d) + " " + str(c))
+    }
+    qi = qi + 1
+  }
+}

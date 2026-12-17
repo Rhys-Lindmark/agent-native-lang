@@ -1,0 +1,95 @@
+type Edge = {to: Int, w: Int}
+
+fn dijkstra(n: Int, adj: List[List[Edge]], s: Int) -> {dist: List[Int], cnt: List[Int]} {
+  let INF = 1000000000000000000
+  var dist: List[Int] = []
+  var cnt: List[Int] = []
+  var i = 0
+  while i < n {
+    push(dist, INF)
+    push(cnt, 0)
+    i = i + 1
+  }
+  dist[s] = 0
+  cnt[s] = 1
+  var done: List[Bool] = []
+  i = 0
+  while i < n {
+    push(done, false)
+    i = i + 1
+  }
+  var iter = 0
+  while iter < n {
+    var u = -1
+    var best = INF
+    var j = 0
+    while j < n {
+      if not(done[j]) and dist[j] < best {
+        best = dist[j]
+        u = j
+      }
+      j = j + 1
+    }
+    if u == -1 { break }
+    if best == INF { break }
+    done[u] = true
+    let edges = adj[u]
+    var k = 0
+    while k < len(edges) {
+      let e = edges[k]
+      let nd = dist[u] + e.w
+      if nd < dist[e.to] {
+        dist[e.to] = nd
+        cnt[e.to] = cnt[u]
+      } else if nd == dist[e.to] {
+        cnt[e.to] = rem(cnt[e.to] + cnt[u], 1000000007)
+      }
+      k = k + 1
+    }
+    iter = iter + 1
+  }
+  return {dist: dist, cnt: cnt}
+}
+
+fn main() io {
+  let toks = words(read_all())
+  var pos = 0
+  let n = unwrap_or(parse_int(toks[pos]), 0)
+  pos = pos + 1
+  let m = unwrap_or(parse_int(toks[pos]), 0)
+  pos = pos + 1
+  var adj: List[List[Edge]] = []
+  var i = 0
+  while i < n {
+    let empty: List[Edge] = []
+    push(adj, empty)
+    i = i + 1
+  }
+  var e = 0
+  while e < m {
+    let u = unwrap_or(parse_int(toks[pos]), 0) - 1
+    pos = pos + 1
+    let v = unwrap_or(parse_int(toks[pos]), 0) - 1
+    pos = pos + 1
+    let w = unwrap_or(parse_int(toks[pos]), 0)
+    pos = pos + 1
+    push(adj[u], {to: v, w: w})
+    e = e + 1
+  }
+  let q = unwrap_or(parse_int(toks[pos]), 0)
+  pos = pos + 1
+  var qi = 0
+  while qi < q {
+    let s = unwrap_or(parse_int(toks[pos]), 0) - 1
+    pos = pos + 1
+    let t = unwrap_or(parse_int(toks[pos]), 0) - 1
+    pos = pos + 1
+    let res = dijkstra(n, adj, s)
+    if res.dist[t] >= 1000000000000000000 {
+      print("-1 0")
+    } else {
+      print(str(res.dist[t]) + " " + str(res.cnt[t]))
+    }
+    qi = qi + 1
+  }
+}

@@ -1,0 +1,475 @@
+// Stack machine interpreter
+
+type Instr = {op: Str, arg: Str}
+type Program = {instrs: List[Instr], labels: Map[Str, Int]}
+
+fn is_letter(c: Str) -> Bool {
+  return len(c) == 1 and ((ord(c) >= 97 and ord(c) <= 122) or (ord(c) >= 65 and ord(c) <= 90) or c == "_")
+}
+
+fn is_digit(c: Str) -> Bool {
+  return len(c) == 1 and ord(c) >= 48 and ord(c) <= 57
+}
+
+fn is_ident_start(c: Str) -> Bool {
+  return is_letter(c)
+}
+
+fn is_ident_char(c: Str) -> Bool {
+  return is_letter(c) or is_digit(c)
+}
+
+fn is_valid_ident(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  if not is_ident_start(chars(s)[0]) { return false }
+  let cs = chars(s)
+  let i = 1
+  while i < len(cs) {
+    if not is_ident_char(cs[i]) { return false }
+    i = i + 1
+  }
+  return true
+}
+
+fn strip_comment(line: Str) -> Str {
+  let cs = chars(line)
+  let i = 0
+  while i < len(cs) {
+    if cs[i] == "#" {
+      return slice(line, 0, i)
+    }
+    i = i + 1
+  }
+  return line
+}
+
+fn is_int_str(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  let cs = chars(s)
+  let start = 0
+  if cs[0] == "-" {
+    if len(cs) == 1 { return false }
+    start = 1
+  }
+  let i = start
+  while i < len(cs) {
+    if not is_digit(cs[i]) { return false }
+    i = i + 1
+  }
+  return true
+}
+
+fn parse_int_safe(s: Str) -> Int {
+  let neg = false
+  let start = 0
+  let cs = chars(s)
+  if cs[0] == "-" {
+    neg = true
+    start = 1
+  }
+  let v = 0
+  let i = start
+  while i < len(cs) {
+    v = v * 10 + (ord(cs[i]) - 48)
+    i = i + 1
+  }
+  if neg { return 0 - v }
+  return v
+}
+
+fn parse_program(lines: List[Str]) -> (Program, Str) {
+  let instrs: List[Instr] = []
+  let labels: Map[Str, Int] = {}
+  let label_seen: Map[Str, Bool] = {}
+  let dup_err = false
+  for raw in lines {
+    let line = trim(strip_comment(raw))
+    if len(line) == 0 { continue }
+    if ends_with(line, ":") {
+      let name = slice(line, 0, len(line) - 1)
+      if is_valid_ident(name) {
+        if has(label_seen, name) {
+          dup_err = true
+        } else {
+          label_seen[name] = true
+          labels[name] = len(instrs)
+        }
+        continue
+      }
+    }
+    let parts = words(line)
+    let op = parts[0]
+    let arg = ""
+    if len(parts) > 1 {
+      arg = parts[1]
+    }
+    let extra = len(parts) > 2
+    let ins: Instr = {op: op, arg: arg}
+    if extra {
+      ins = {op: op, arg: "__BAD__"}
+    }
+    push(instrs, ins)
+  }
+  if dup_err {
+    return ({instrs: instrs, labels: labels}, "ERR duplicate label")
+  }
+  return ({instrs: instrs, labels: labels}, "")
+}
+
+fn validate(prog: Program) -> Str {
+  let instrs = prog.instrs
+  let labels = prog.labels
+  let i = 0
+  while i < len(instrs) {
+    let ins = instrs[i]
+    let op = ins.op
+    let arg = ins.arg
+    if arg == "__BAD__" {
+      return "ERR bad instruction"
+    }
+    if op == "push" {
+      if len(arg) == 0 or not is_int_str(arg) {
+        return "ERR bad instruction"
+      }
+    } else if op == "add" or op == "sub" or op == "mul" or op == "div" or op == "mod" or op == "lt" or op == "eq" or op == "dup" or op == "swap" or op == "over" or op == "drop" or op == "print" or op == "ret" or op == "halt" {
+      if len(arg) != 0 {
+        return "ERR bad instruction"
+      }
+    } else if op == "jmp" or op == "jz" or op == "call" {
+      if len(arg) == 0 or not is_valid_ident(arg) {
+        return "ERR bad instruction"
+      }
+      if not has(labels, arg) {
+        return "ERR unknown label"
+      }
+    } else {
+      return "ERR bad instruction"
+    }
+    i = i + 1
+  }
+  return ""
+}
+
+type State = {stack: List[Int], calls: List[Int], pc: Int, steps: Int, output: List[Str], err: Str, done: Bool}
+
+fn run(prog: Program) -> List[Str] {
+  let st: State = {stack: [], calls: [], pc: 0, steps: 0, output: [], err: "", done: false}
+  let instrs = prog.instrs
+  let labels = prog.labels
+  while not st.done {
+    if st.err != "" { break }
+    if st.pc < 0 or st.pc >= len(instrs) {
+      st.done = true
+      break
+    }
+    if st.steps >= 100000 {
+      st.err = "ERR step limit"
+      break
+    }
+    st.steps = st.steps + 1
+    let ins = instrs[st.pc]
+    let op = ins.op
+    let arg = ins.arg
+    let stack = st.stack
+    if op == "push" {
+      push(stack, parse_int_safe(arg))
+      st.pc = st.pc + 1
+    } else if op == "add" or op == "sub" or op == "mul" or op == "div" or op == "mod" or op == "lt" or op == "eq" {
+      if len(stack) < 2 {
+        st.err = "ERR stack underflow"
+        break
+      }
+      let b = stack[len(stack) - 1]
+      let a = stack[len(stack) - 2]
+      let _ = pop(stack)
+      let _ = pop(stack)
+      if op == "add" {
+        push(stack, a + b)
+      } else if op == "sub" {
+        push(stack, a - b)
+      } else if op == "mul" {
+        push(stack, a * b)
+      } else if op == "div" {
+        if b == 0 { st.err = "ERR division by zero"; break }
+        push(stack, quot(a, b))
+      } else if op == "mod" {
+        if b == 0 { st.err = "ERR division by zero"; break }
+        push(stack, rem(a, b))
+      } else if op == "lt" {
+        if a < b { push(stack, 1) } else { push(stack, 0) }
+      } else if op == "eq" {
+        if a == b { push(stack, 1) } else { push(stack, 0) }
+      }
+      st.pc = st.pc + 1
+    } else if op == "dup" {
+      if len(stack) < 1 { st.err = "ERR stack underflow"; break }
+      push(stack, stack[len(stack) - 1])
+      st.pc = st.pc + 1
+    } else if op == "swap" {
+      if len(stack) < 2 { st.err = "ERR stack underflow"; break }
+      let n = len(stack)
+      let t = stack[n - 1]
+      stack[n - 1] = stack[n - 2]
+      stack[n - 2] = t
+      st.pc = st.pc + 1
+    } else if op == "over" {
+      if len(stack) < 2 { st.err = "ERR stack underflow"; break }
+      push(stack, stack[len(stack) - 2])
+      st.pc = st.pc + 1
+    } else if op == "drop" {
+      if len(stack) < 1 { st.err = "ERR stack underflow"; break }
+      let _ = pop(stack)
+      st.pc = st.pc + 1
+    } else if op == "print" {
+      if len(stack) < 1 { st.err = "ERR stack underflow"; break }
+      let v = pop(stack)
+      push(st.output, str(v))
+      st.pc = st.pc + 1
+    } else if op == "jmp" {
+      st.pc = labels[arg]
+    } else if op == "jz" {
+      if len(stack) < 1 { st.err = "ERR stack underflow"; break }
+      let v = pop(stack)
+      if v == 0 {
+        st.pc = labels[arg]
+      } else {
+        st.pc = st.pc + 1
+      }
+    } else if op == "call" {
+      if len(st.calls) >= 1000 {
+        st.err = "ERR call depth"
+        break
+      }
+      push(st.calls, st.pc + 1)
+      st.pc = labels[arg]
+    } else if op == "ret" {
+      if len(st.calls) == 0 {
+        st.err = "ERR return without call"
+        break
+      }
+      st.pc = pop(st.calls)
+    } else if op == "halt" {
+      st.done = true
+    } else {
+      st.err = "ERR bad instruction"
+      break
+    }
+  }
+  if st.err != "" {
+    push(st.output, st.err)
+  }
+  return st.output
+}
+
+fn interpret(input: Str) -> List[Str] {
+  let lines = split(input, "\n")
+  let (prog, perr) = parse_program(lines)
+  if perr != "" {
+    return [perr]
+  }
+  let verr = validate(prog)
+  if verr != "" {
+    return [verr]
+  }
+  return run(prog)
+}
+
+// helper functions for laws (pure)
+fn run_add(a: Int, b: Int) -> List[Str] {
+  return interpret("push " + str(a) + "\npush " + str(b) + "\nadd\nprint")
+}
+fn run_sub(a: Int, b: Int) -> List[Str] {
+  return interpret("push " + str(a) + "\npush " + str(b) + "\nsub\nprint")
+}
+fn run_mul(a: Int, b: Int) -> List[Str] {
+  return interpret("push " + str(a) + "\npush " + str(b) + "\nmul\nprint")
+}
+fn run_lt(a: Int, b: Int) -> List[Str] {
+  return interpret("push " + str(a) + "\npush " + str(b) + "\nlt\nprint")
+}
+fn run_eq(a: Int, b: Int) -> List[Str] {
+  return interpret("push " + str(a) + "\npush " + str(b) + "\neq\nprint")
+}
+fn run_dup(a: Int) -> List[Str] {
+  return interpret("push " + str(a) + "\ndup\nadd\nprint")
+}
+fn run_swap(a: Int, b: Int) -> List[Str] {
+  return interpret("push " + str(a) + "\npush " + str(b) + "\nswap\nprint\nprint")
+}
+fn run_over(a: Int, b: Int) -> List[Str] {
+  return interpret("push " + str(a) + "\npush " + str(b) + "\nover\nprint\nprint\nprint")
+}
+fn run_drop(a: Int, b: Int) -> List[Str] {
+  return interpret("push " + str(a) + "\npush " + str(b) + "\ndrop\nprint")
+}
+fn run_halt(a: Int, b: Int) -> List[Str] {
+  return interpret("push " + str(a) + "\nprint\nhalt\npush " + str(b) + "\nprint")
+}
+fn run_underflow_add(x: Int) -> List[Str] {
+  return interpret("push " + str(x) + "\nadd")
+}
+fn run_div_zero(a: Int) -> List[Str] {
+  return interpret("push " + str(a) + "\npush 0\ndiv")
+}
+fn run_mod_zero(a: Int) -> List[Str] {
+  return interpret("push " + str(a) + "\npush 0\nmod")
+}
+fn run_ret_no_call(x: Int) -> List[Str] {
+  return interpret("push " + str(x) + "\nret")
+}
+fn run_unknown_label(l: Str) -> List[Str] {
+  return interpret("jmp " + l)
+}
+fn run_bad_opcode(op: Str) -> List[Str] {
+  return interpret(op)
+}
+fn run_print(a: Int) -> List[Str] {
+  return interpret("push " + str(a) + "\nprint")
+}
+fn run_call_returns(x: Int) -> List[Str] {
+  return interpret("call f\nprint\nhalt\nf:\npush " + str(x) + "\nret")
+}
+fn run_jz_zero(x: Int) -> List[Str] {
+  return interpret("push 0\njz t\npush " + str(x) + "\nprint\nhalt\nt:\npush 99\nprint")
+}
+fn run_jz_nonzero(x: Int) -> List[Str] {
+  return interpret("push " + str(x) + "\njz t\npush 99\nprint\nhalt\nt:\npush 1\nprint")
+}
+fn run_comment(s: Str) -> List[Str] {
+  return interpret("push 1 # " + s + "\nprint")
+}
+fn parse_push_check(n: Int) -> Bool {
+  let s = "push " + str(n)
+  let (p, e) = parse_program([s])
+  return e == "" and len(p.instrs) == 1 and p.instrs[0].op == "push" and parse_int_safe(p.instrs[0].arg) == n
+}
+
+// ============ examples ============
+
+example interpret("push 2\npush 3\nadd\nprint") == ["5"]
+
+example interpret("push 2\npush 3\nadd\nprint\npush 1\njz skip\npush 9\nprint\nskip:\npush 7\npush 0\ndiv") == ["5", "9", "ERR division by zero"]
+
+example interpret("# comment\npush 5 # trailing\nprint") == ["5"]
+
+example interpret("") == []
+
+example interpret("push 1\npush 2\nswap\nprint\nprint") == ["1", "2"]
+
+example interpret("push 1\npush 2\nover\nprint\nprint\nprint") == ["1", "1", "2"]
+
+example interpret("push 1\ndup\nadd\nprint") == ["2"]
+
+example interpret("push 1\npush 2\ndrop\nprint") == ["1"]
+
+example interpret("push 1\npush 2\nsub\nprint") == ["-1"]
+
+example interpret("push 7\npush 3\ndiv\nprint") == ["2"]
+
+example interpret("push -7\npush 3\ndiv\nprint") == ["-2"]
+
+example interpret("push 7\npush -3\ndiv\nprint") == ["-2"]
+
+example interpret("push -7\npush 3\nmod\nprint") == ["-1"]
+
+example interpret("push 7\npush 3\nmod\nprint") == ["1"]
+
+example interpret("push -7\npush -3\nmod\nprint") == ["-1"]
+
+example interpret("push 1\npush 2\nlt\nprint") == ["1"]
+
+example interpret("push 2\npush 2\nlt\nprint") == ["0"]
+
+example interpret("push 2\npush 2\neq\nprint") == ["1"]
+
+example interpret("push 3\npush 2\neq\nprint") == ["0"]
+
+example interpret("push 1\npush 2\nmul\nprint") == ["2"]
+
+example interpret("push 5\nhalt\nprint") == []
+
+example interpret("push 1\njmp end\npush 2\nprint\nend:\npush 3\nprint") == ["3"]
+
+example interpret("call f\nprint\nhalt\nf:\npush 42\nret") == ["42"]
+
+example interpret("push 1\nret") == ["ERR return without call"]
+
+example interpret("add") == ["ERR stack underflow"]
+
+example interpret("pop") == ["ERR bad instruction"]
+
+example interpret("push abc") == ["ERR bad instruction"]
+
+example interpret("push") == ["ERR bad instruction"]
+
+example interpret("push 1 2") == ["ERR bad instruction"]
+
+example interpret("jmp nowhere") == ["ERR unknown label"]
+
+example interpret("a:\na:\nhalt") == ["ERR duplicate label"]
+
+example interpret("push 1\nprint\npush 2\npush 0\nmod") == ["1", "ERR division by zero"]
+
+example interpret("push 0\njz t\npush 1\nprint\nt:\npush 2\nprint") == ["2"]
+
+example interpret("push 1\njz t\npush 1\nprint\nt:\npush 2\nprint") == ["1", "2"]
+
+// ============ laws ============
+
+law parse_push_ok(n: Int) => parse_push_check(n)
+
+law parse_int_roundtrip(n: Int) => parse_int_safe(str(n)) == n
+
+law strip_comment_no_hash(s: Str) requires find(s, "#") == -1 => strip_comment(s) == s
+
+law add_commute(a: Int, b: Int) => run_add(a, b) == run_add(b, a)
+
+law sub_correct(a: Int, b: Int) => run_sub(a, b) == [str(a - b)]
+
+law mul_correct(a: Int, b: Int) => run_mul(a, b) == [str(a * b)]
+
+law div_mod_identity(a: Int, b: Int) requires b != 0 => quot(a, b) * b + rem(a, b) == a
+
+law lt_correct(a: Int, b: Int) => run_lt(a, b) == [if a < b { "1" } else { "0" }]
+
+law eq_correct(a: Int, b: Int) => run_eq(a, b) == [if a == b { "1" } else { "0" }]
+
+law dup_doubles(a: Int) => run_dup(a) == [str(a + a)]
+
+law swap_exchanges(a: Int, b: Int) => run_swap(a, b) == [str(a), str(b)]
+
+law over_copies_second(a: Int, b: Int) => run_over(a, b) == [str(a), str(b), str(a)]
+
+law drop_removes_top(a: Int, b: Int) => run_drop(a, b) == [str(a)]
+
+law halt_stops(a: Int, b: Int) => run_halt(a, b) == [str(a)]
+
+law underflow_add_law(x: Int) => run_underflow_add(x) == ["ERR stack underflow"]
+
+law div_zero_law(a: Int) => run_div_zero(a) == ["ERR division by zero"]
+
+law mod_zero_law(a: Int) => run_mod_zero(a) == ["ERR division by zero"]
+
+law ret_no_call_law(x: Int) => run_ret_no_call(x) == ["ERR return without call"]
+
+law unknown_label_law(l: Str) requires is_valid_ident(l) and l != "self" => run_unknown_label(l) == ["ERR unknown label"]
+
+law bad_opcode_law(op: Str) requires is_valid_ident(op) and op != "push" and op != "add" and op != "sub" and op != "mul" and op != "div" and op != "mod" and op != "lt" and op != "eq" and op != "dup" and op != "swap" and op != "over" and op != "drop" and op != "print" and op != "jmp" and op != "jz" and op != "call" and op != "ret" and op != "halt" => run_bad_opcode(op) == ["ERR bad instruction"]
+
+law print_outputs(a: Int) => run_print(a) == [str(a)]
+
+law call_returns(x: Int) => run_call_returns(x) == [str(x)]
+
+law jz_jumps_when_zero(x: Int) => run_jz_zero(x) == ["99"]
+
+law jz_falls_through(x: Int) requires x != 0 => run_jz_nonzero(x) == ["99"]
+
+law comment_stripped(s: Str) => run_comment(s) == ["1"]
+
+fn main() io {
+  let input = read_all()
+  let out = interpret(input)
+  for line in out {
+    print(line)
+  }
+}

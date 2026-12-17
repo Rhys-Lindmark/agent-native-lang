@@ -1,0 +1,270 @@
+type Instr = {
+  op: Str,
+  arg: Str,
+  line: Int
+}
+
+type Prog = {
+  instrs: List[Instr],
+  labels: Map[Str, Int],
+  errors: List[Str]
+}
+
+fn is_ident_start(c: Str) -> Bool {
+  return is_letter(c) || c == "_"
+}
+
+fn is_ident_char(c: Str) -> Bool {
+  return is_letter(c) || is_digit(c) || c == "_"
+}
+
+fn is_ident(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  let cs = chars(s)
+  if !is_ident_start(cs[0]) { return false }
+  for i in range(1, len(cs)) {
+    if !is_ident_char(cs[i]) { return false }
+  }
+  return true
+}
+
+fn strip_comment(line: Str) -> Str {
+  let idx = find(line, "#")
+  if idx == -1 { return line }
+  return slice(line, 0, idx)
+}
+
+fn parse_int_full(s: Str) -> Opt[Int] {
+  if len(s) == 0 { return None }
+  let cs = chars(s)
+  let start = 0
+  if cs[0] == "-" {
+    if len(cs) == 1 { return None }
+    start = 1
+  }
+  for i in range(start, len(cs)) {
+    if !is_digit(cs[i]) { return None }
+  }
+  let r = parse_int(s)
+  return r
+}
+
+fn parse_prog(text: Str) -> Prog {
+  let lines = split(text, "\n")
+  let instrs: List[Instr] = []
+  let labels: Map[Str, Int] = {}
+  let dup_err = false
+  let bad_err = false
+  let unknown_err = false
+  let instr_index = 0
+  for li in range(0, len(lines)) {
+    let raw = strip_comment(lines[li])
+    let line = trim(raw)
+    if len(line) == 0 { continue }
+    if ends_with(line, ":") {
+      let name = slice(line, 0, len(line) - 1)
+      if is_ident(name) {
+        if has(labels, name) {
+          dup_err = true
+        } else {
+          labels[name] = instr_index
+        }
+        continue
+      }
+    }
+    let parts = words(line)
+    let op = parts[0]
+    let arg = if len(parts) >= 2 { parts[1] } else { "" }
+    let nargs = len(parts) - 1
+    push(instrs, {op: op, arg: arg, line: li})
+    instr_index = instr_index + 1
+  }
+  let errs: List[Str] = []
+  if dup_err {
+    push(errs, "ERR duplicate label")
+  }
+  let n = len(instrs)
+  for i in range(0, n) {
+    let ins = instrs[i]
+    let op = ins.op
+    let arg = ins.arg
+    let nargs = if len(arg) == 0 { 0 } else { 1 }
+    let ok = true
+    if op == "push" {
+      if nargs != 1 { ok = false }
+      else {
+        match parse_int_full(arg) {
+          Some(_) => {},
+          None => { ok = false }
+        }
+      }
+    } else if op == "add" || op == "sub" || op == "mul" || op == "div" || op == "mod" || op == "lt" || op == "eq" || op == "dup" || op == "swap" || op == "over" || op == "drop" || op == "print" || op == "ret" || op == "halt" {
+      if nargs != 0 { ok = false }
+    } else if op == "jmp" || op == "jz" || op == "call" {
+      if nargs != 1 { ok = false }
+    } else {
+      ok = false
+    }
+    if !ok {
+      if !bad_err {
+        bad_err = true
+        push(errs, "ERR bad instruction")
+      }
+    }
+  }
+  if !bad_err {
+    for i in range(0, n) {
+      let ins = instrs[i]
+      if ins.op == "jmp" || ins.op == "jz" || ins.op == "call" {
+        if !has(labels, ins.arg) {
+          if !unknown_err {
+            unknown_err = true
+            push(errs, "ERR unknown label")
+          }
+        }
+      }
+    }
+  }
+  return {instrs: instrs, labels: labels, errors: errs}
+}
+
+fn run_prog(p: Prog) {
+  let instrs = p.instrs
+  let labels = p.labels
+  let n = len(instrs)
+  let stack: List[Int] = []
+  let calls: List[Int] = []
+  let pc = 0
+  let steps = 0
+  let running = true
+  let err = ""
+  while running {
+    if steps >= 100000 {
+      err = "ERR step limit"
+      break
+    }
+    if pc < 0 || pc >= n {
+      break
+    }
+    steps = steps + 1
+    let ins = instrs[pc]
+    let op = ins.op
+    if op == "push" {
+      match parse_int_full(ins.arg) {
+        Some(v) => { push(stack, v) },
+        None => {}
+      }
+      pc = pc + 1
+    } else if op == "add" || op == "sub" || op == "mul" || op == "div" || op == "mod" || op == "lt" || op == "eq" {
+      if len(stack) < 2 {
+        err = "ERR stack underflow"
+        break
+      }
+      let b = pop(stack)
+      let a = pop(stack)
+      let r = 0
+      if op == "add" { r = a + b }
+      else if op == "sub" { r = a - b }
+      else if op == "mul" { r = a * b }
+      else if op == "div" {
+        if b == 0 {
+          err = "ERR division by zero"
+          break
+        }
+        r = quot(a, b)
+      } else if op == "mod" {
+        if b == 0 {
+          err = "ERR division by zero"
+          break
+        }
+        r = rem(a, b)
+      } else if op == "lt" {
+        r = if a < b { 1 } else { 0 }
+      } else if op == "eq" {
+        r = if a == b { 1 } else { 0 }
+      }
+      push(stack, r)
+      pc = pc + 1
+    } else if op == "dup" {
+      if len(stack) < 1 {
+        err = "ERR stack underflow"
+        break
+      }
+      push(stack, stack[len(stack) - 1])
+      pc = pc + 1
+    } else if op == "swap" {
+      if len(stack) < 2 {
+        err = "ERR stack underflow"
+        break
+      }
+      let b = pop(stack)
+      let a = pop(stack)
+      push(stack, b)
+      push(stack, a)
+      pc = pc + 1
+    } else if op == "over" {
+      if len(stack) < 2 {
+        err = "ERR stack underflow"
+        break
+      }
+      push(stack, stack[len(stack) - 2])
+      pc = pc + 1
+    } else if op == "drop" {
+      if len(stack) < 1 {
+        err = "ERR stack underflow"
+        break
+      }
+      let _ = pop(stack)
+      pc = pc + 1
+    } else if op == "print" {
+      if len(stack) < 1 {
+        err = "ERR stack underflow"
+        break
+      }
+      let v = pop(stack)
+      print(v)
+      pc = pc + 1
+    } else if op == "jmp" {
+      pc = labels[ins.arg]
+    } else if op == "jz" {
+      if len(stack) < 1 {
+        err = "ERR stack underflow"
+        break
+      }
+      let v = pop(stack)
+      if v == 0 {
+        pc = labels[ins.arg]
+      } else {
+        pc = pc + 1
+      }
+    } else if op == "call" {
+      if len(calls) >= 1000 {
+        err = "ERR call depth"
+        break
+      }
+      push(calls, pc + 1)
+      pc = labels[ins.arg]
+    } else if op == "ret" {
+      if len(calls) == 0 {
+        err = "ERR return without call"
+        break
+      }
+      pc = pop(calls)
+    } else if op == "halt" {
+      break
+    }
+  }
+  if len(err) > 0 {
+    print(err)
+  }
+}
+
+fn main() io {
+  let text = read_all()
+  let p = parse_prog(text)
+  if len(p.errors) > 0 {
+    print(p.errors[0])
+    return
+  }
+  run_prog(p)
+}

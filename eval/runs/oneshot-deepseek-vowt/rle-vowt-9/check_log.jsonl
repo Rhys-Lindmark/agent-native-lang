@@ -1,0 +1,2 @@
+{"ts": 1797467195.6129138, "static_ok": false, "static_s": 0.11, "passed": 0, "total": 1, "src_bytes": 3365, "diag": "error[E501] at solution.vow:139: law encode_length_lower_bound failed\n  counterexample: s = \"aaa\"\n  fix: fix the code (or the law, if the law is wrong)\n1 error(s)\n"}
+{"ts": 1797467199.987359, "static_ok": true, "static_s": 0.111, "passed": 1, "total": 1, "src_bytes": 3377}

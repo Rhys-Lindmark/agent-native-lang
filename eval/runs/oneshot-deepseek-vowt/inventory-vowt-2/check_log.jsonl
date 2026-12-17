@@ -1,0 +1,2 @@
+{"ts": 1797467043.341971, "static_ok": false, "static_s": 0.023, "passed": 0, "total": 1, "src_bytes": 7218, "diag": "error[E112] at solution.vow:193:24: expected end of line but found ':'\n  fix: put each statement on its own line\n1 error; nothing was run\n"}
+{"ts": 1797467048.36142, "static_ok": false, "static_s": 0.032, "passed": 0, "total": 1, "src_bytes": 6999, "diag": "error[E210] at solution.vow:15:30: type mismatch in Some: expected Int, found Opt[Int]\n  fix: unwrap the Opt with match, unwrap_or(o, default) or is_some(o)\n1 error; nothing was run\n"}

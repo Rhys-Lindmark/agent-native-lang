@@ -1,0 +1,159 @@
+// Bank ledger simulation
+
+type Account = {balance: Int}
+type Ledger = Map[Str, Int]
+
+fn valid_amount(amt: Int) -> Bool {
+  return amt > 0
+}
+
+fn total(led: Ledger) -> Int {
+  return fold(values(led), 0, fn(acc, v) => acc + v)
+}
+
+fn process_line(led: Ledger, line: Str) -> Str {
+  let toks = words(line)
+  if len(toks) == 0 { return "" }
+  let cmd = toks[0]
+  if cmd == "OPEN" {
+    let name = toks[1]
+    if has(led, name) { return "ERR exists" }
+    led[name] = 0
+    return "OK"
+  } else if cmd == "DEPOSIT" {
+    let name = toks[1]
+    let amt = parse_int(toks[2])
+    if not has(led, name) { return "ERR unknown" }
+    match amt {
+      None => return "ERR amount",
+      Some(a) => {
+        if not valid_amount(a) { return "ERR amount" }
+        led[name] = led[name] + a
+        return "OK"
+      }
+    }
+  } else if cmd == "WITHDRAW" {
+    let name = toks[1]
+    let amt = parse_int(toks[2])
+    if not has(led, name) { return "ERR unknown" }
+    match amt {
+      None => return "ERR amount",
+      Some(a) => {
+        if not valid_amount(a) { return "ERR amount" }
+        if a > led[name] { return "ERR insufficient" }
+        led[name] = led[name] - a
+        return "OK"
+      }
+    }
+  } else if cmd == "TRANSFER" {
+    let from = toks[1]
+    let to = toks[2]
+    let amt = parse_int(toks[3])
+    if not has(led, from) { return "ERR unknown" }
+    if not has(led, to) { return "ERR unknown" }
+    if from == to { return "ERR self" }
+    match amt {
+      None => return "ERR amount",
+      Some(a) => {
+        if not valid_amount(a) { return "ERR amount" }
+        if a > led[from] { return "ERR insufficient" }
+        led[from] = led[from] - a
+        led[to] = led[to] + a
+        return "OK"
+      }
+    }
+  } else if cmd == "BALANCE" {
+    let name = toks[1]
+    if not has(led, name) { return "ERR unknown" }
+    return str(led[name])
+  } else {
+    return "ERR unknown"
+  }
+}
+
+fn run(lines: List[Str]) -> List[Str] {
+  let led: Ledger = {}
+  let out: List[Str] = []
+  for line in lines {
+    if len(trim(line)) == 0 { continue }
+    let r = process_line(led, line)
+    push(out, r)
+  }
+  push(out, "TOTAL " + str(total(led)))
+  return out
+}
+
+fn main() io {
+  let lines = read_lines()
+  let results = run(lines)
+  for r in results {
+    print(r)
+  }
+}
+
+// Helpers for tests: pure versions that operate on a fresh ledger.
+
+// Examples: one per rule/edge case.
+
+example process_line({}, "OPEN a") == "OK"
+example process_line({"a": 0}, "OPEN a") == "ERR exists"
+example process_line({}, "DEPOSIT a 10") == "ERR unknown"
+example process_line({"a": 0}, "DEPOSIT a 10") == "OK"
+example process_line({"a": 0}, "DEPOSIT a 0") == "ERR amount"
+example process_line({"a": 0}, "DEPOSIT a -5") == "ERR amount"
+example process_line({"a": 0}, "DEPOSIT a abc") == "ERR amount"
+example process_line({"a": 100}, "WITHDRAW a 50") == "OK"
+example process_line({"a": 100}, "WITHDRAW a 100") == "OK"
+example process_line({"a": 100}, "WITHDRAW a 101") == "ERR insufficient"
+example process_line({"a": 100}, "WITHDRAW a 0") == "ERR amount"
+example process_line({}, "WITHDRAW a 10") == "ERR unknown"
+example process_line({"a": 100, "b": 0}, "TRANSFER a b 30") == "OK"
+example process_line({"a": 100, "b": 0}, "TRANSFER a b 200") == "ERR insufficient"
+example process_line({"a": 100, "b": 0}, "TRANSFER a a 10") == "ERR self"
+example process_line({"a": 100}, "TRANSFER a zz 10") == "ERR unknown"
+example process_line({"a": 100}, "TRANSFER zz a 10") == "ERR unknown"
+example process_line({"a": 100, "b": 0}, "TRANSFER a b 0") == "ERR amount"
+example process_line({"a": 100, "b": 0}, "TRANSFER a b -1") == "ERR amount"
+example process_line({"a": 42}, "BALANCE a") == "42"
+example process_line({}, "BALANCE a") == "ERR unknown"
+
+// Run-level examples
+example run(["OPEN a", "OPEN b", "DEPOSIT a 100", "TRANSFER a b 30",
+             "BALANCE b", "WITHDRAW b 50"])
+  == ["OK", "OK", "OK", "OK", "30", "ERR insufficient", "TOTAL 100"]
+
+example run([]) == ["TOTAL 0"]
+example run(["", "  ", "OPEN a"]) == ["OK", "TOTAL 0"]
+example run(["OPEN a", "DEPOSIT a 5", "DEPOSIT a 7", "BALANCE a"])
+  == ["OK", "OK", "OK", "12", "TOTAL 12"]
+example run(["OPEN a", "OPEN a", "DEPOSIT a 3"])
+  == ["OK", "ERR exists", "OK", "TOTAL 3"]
+example run(["OPEN a", "WITHDRAW a 5"])
+  == ["OK", "ERR insufficient", "TOTAL 0"]
+
+// Laws
+
+law total_nonneg(led: Ledger) requires all(values(led), fn(v) => v >= 0)
+  => total(led) >= 0
+
+law open_ok(led: Ledger, name: Str)
+  requires not has(led, name)
+  => process_line(led, "OPEN " + name) == "OK"
+
+// A successful command never makes a balance negative.
+law withdraw_ok_nonneg(led: Ledger, name: Str, amt: Int)
+  requires has(led, name) and amt > 0 and amt <= led[name]
+  => process_line(led, "WITHDRAW " + name + " " + str(amt)) == "OK"
+
+law balance_reports(led: Ledger, name: Str)
+  requires has(led, name)
+  => process_line(led, "BALANCE " + name) == str(led[name])
+
+// TOTAL equals sum of balances after running commands.
+law run_total_matches(led: Ledger)
+  requires all(values(led), fn(v) => v >= 0)
+  => {
+    let out = run(map(keys(led), fn(k) => "BALANCE " + k))
+    let last = out[len(out) - 1]
+    return last == "TOTAL " + str(total(led))
+  }

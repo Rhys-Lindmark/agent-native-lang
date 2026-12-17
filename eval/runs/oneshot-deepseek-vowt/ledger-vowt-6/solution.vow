@@ -1,0 +1,172 @@
+// Bank ledger simulation
+
+fn is_positive_int(s: Str) -> Bool {
+  match parse_int(s) {
+    Some(n) => n > 0,
+    None => false
+  }
+}
+
+fn run(lines: List[Str]) -> List[Str] {
+  let accts: Map[Str, Int] = {}
+  let out: List[Str] = []
+  for line in lines {
+    let t = words(line)
+    if len(t) == 0 { continue }
+    let cmd = t[0]
+    if cmd == "OPEN" {
+      if len(t) < 2 { continue }
+      let name = t[1]
+      if has(accts, name) {
+        push(out, "ERR exists")
+      } else {
+        accts[name] = 0
+        push(out, "OK")
+      }
+    } else if cmd == "DEPOSIT" {
+      if len(t) < 3 { continue }
+      let name = t[1]
+      let amt_s = t[2]
+      if not has(accts, name) {
+        push(out, "ERR unknown")
+      } else if not is_positive_int(amt_s) {
+        push(out, "ERR amount")
+      } else {
+        let amt = unwrap_or(parse_int(amt_s), 0)
+        accts[name] = accts[name] + amt
+        push(out, "OK")
+      }
+    } else if cmd == "WITHDRAW" {
+      if len(t) < 3 { continue }
+      let name = t[1]
+      let amt_s = t[2]
+      if not has(accts, name) {
+        push(out, "ERR unknown")
+      } else if not is_positive_int(amt_s) {
+        push(out, "ERR amount")
+      } else {
+        let amt = unwrap_or(parse_int(amt_s), 0)
+        if amt > accts[name] {
+          push(out, "ERR insufficient")
+        } else {
+          accts[name] = accts[name] - amt
+          push(out, "OK")
+        }
+      }
+    } else if cmd == "TRANSFER" {
+      if len(t) < 4 { continue }
+      let from = t[1]
+      let to = t[2]
+      let amt_s = t[3]
+      if not has(accts, from) or not has(accts, to) {
+        push(out, "ERR unknown")
+      } else if from == to {
+        push(out, "ERR self")
+      } else if not is_positive_int(amt_s) {
+        push(out, "ERR amount")
+      } else {
+        let amt = unwrap_or(parse_int(amt_s), 0)
+        if amt > accts[from] {
+          push(out, "ERR insufficient")
+        } else {
+          accts[from] = accts[from] - amt
+          accts[to] = accts[to] + amt
+          push(out, "OK")
+        }
+      }
+    } else if cmd == "BALANCE" {
+      if len(t) < 2 { continue }
+      let name = t[1]
+      if not has(accts, name) {
+        push(out, "ERR unknown")
+      } else {
+        push(out, str(accts[name]))
+      }
+    }
+  }
+  let total = 0
+  for k in keys(accts) {
+    total = total + accts[k]
+  }
+  push(out, "TOTAL " + str(total))
+  return out
+}
+
+fn main() io {
+  let lines = read_lines()
+  let res = run(lines)
+  for r in res {
+    print(r)
+  }
+}
+
+// ----- Examples -----
+
+example run(["OPEN a", "OPEN b", "DEPOSIT a 100", "TRANSFER a b 30", "BALANCE b", "WITHDRAW b 50"])
+  == ["OK", "OK", "OK", "OK", "30", "ERR insufficient", "TOTAL 100"]
+
+example run(["OPEN a", "OPEN a"]) == ["OK", "ERR exists", "TOTAL 0"]
+
+example run(["OPEN a", "DEPOSIT a 0"]) == ["OK", "ERR amount", "TOTAL 0"]
+
+example run(["OPEN a", "DEPOSIT a -5"]) == ["OK", "ERR amount", "TOTAL 0"]
+
+example run(["DEPOSIT a 10"]) == ["ERR unknown", "TOTAL 0"]
+
+example run(["OPEN a", "TRANSFER a a 5"]) == ["OK", "ERR self", "TOTAL 0"]
+
+example run(["OPEN a", "OPEN b", "TRANSFER a b 1"]) == ["OK", "OK", "ERR insufficient", "TOTAL 0"]
+
+example run(["OPEN a", "WITHDRAW a 1"]) == ["OK", "ERR insufficient", "TOTAL 0"]
+
+example run(["OPEN a", "DEPOSIT a 10", "WITHDRAW a 10", "BALANCE a"]) == ["OK", "OK", "OK", "0", "TOTAL 0"]
+
+example run(["OPEN a", "", "BALANCE a"]) == ["OK", "0", "TOTAL 0"]
+
+example run(["OPEN a", "TRANSFER a b 5"]) == ["OK", "ERR unknown", "TOTAL 0"]
+
+example run(["OPEN a", "OPEN b", "DEPOSIT a 100", "TRANSFER a b 30"]) == ["OK", "OK", "OK", "OK", "TOTAL 100"]
+
+example run(["OPEN a", "OPEN b", "DEPOSIT a 100", "TRANSFER a b 100", "BALANCE a", "BALANCE b"])
+  == ["OK", "OK", "OK", "OK", "0", "100", "TOTAL 100"]
+
+// ----- Laws -----
+
+// Opening an existing account does not change the total.
+law open_existing_no_change(name: Str, amt: Int) requires amt > 0 and len(name) > 0
+  => run(["OPEN " + name, "DEPOSIT " + name + " " + str(amt), "OPEN " + name])
+     == ["OK", "OK", "ERR exists", "TOTAL " + str(amt)]
+
+// A successful deposit increases total by amt.
+law deposit_increases_total(name: Str, amt: Int) requires amt > 0 and len(name) > 0
+  => run(["OPEN " + name, "DEPOSIT " + name + " " + str(amt)])
+     == ["OK", "OK", "TOTAL " + str(amt)]
+
+// Withdrawing more than balance fails and preserves total.
+law over_withdraw_fails(name: Str, amt: Int) requires amt > 0 and len(name) > 0
+  => run(["OPEN " + name, "DEPOSIT " + name + " " + str(amt), "WITHDRAW " + name + " " + str(amt + 1)])
+     == ["OK", "OK", "ERR insufficient", "TOTAL " + str(amt)]
+
+// Withdrawing exactly the balance works and leaves zero.
+law exact_withdraw(name: Str, amt: Int) requires amt > 0 and len(name) > 0
+  => run(["OPEN " + name, "DEPOSIT " + name + " " + str(amt), "WITHDRAW " + name + " " + str(amt)])
+     == ["OK", "OK", "OK", "TOTAL 0"]
+
+// Transfer preserves total.
+law transfer_preserves_total(a: Str, b: Str, amt: Int) requires amt > 0 and len(a) > 0 and len(b) > 0 and a != b
+  => run(["OPEN " + a, "OPEN " + b, "DEPOSIT " + a + " " + str(amt), "TRANSFER " + a + " " + b + " " + str(amt)])
+     == ["OK", "OK", "OK", "OK", "TOTAL " + str(amt)]
+
+// Self transfer errors regardless of amounts.
+law self_transfer_errors(a: Str, amt: Int) requires amt > 0 and len(a) > 0
+  => run(["OPEN " + a, "DEPOSIT " + a + " " + str(amt), "TRANSFER " + a + " " + a + " 1"])
+     == ["OK", "OK", "ERR self", "TOTAL " + str(amt)]
+
+// Zero and negative amounts are rejected.
+law zero_amount_rejected(a: Str) requires len(a) > 0
+  => run(["OPEN " + a, "DEPOSIT " + a + " 0"])
+     == ["OK", "ERR amount", "TOTAL 0"]
+
+law negative_amount_rejected(a: Str) requires len(a) > 0
+  => run(["OPEN " + a, "DEPOSIT " + a + " -1"])
+     == ["OK", "ERR amount", "TOTAL 0"]

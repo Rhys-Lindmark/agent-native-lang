@@ -1,0 +1,2 @@
+{"ts": 1797466887.316572, "static_ok": false, "static_s": 0.617, "passed": 0, "total": 1, "src_bytes": 3424, "diag": "TS2345 [ERROR]: Argument of type 'number' is not assignable to parameter of type 'ArrayLike<number>'.\n    data.set(n, len);\n             ^\n    at file:///Users/rhyslindmark/Documents/Code/agent-native-lang/eval/runs/oneshot-deepseek/paths-ts-1/solution.ts:15:14\n\nerror: Type checking failed.\n"}
+{"ts": 1797466891.330067, "static_ok": true, "static_s": 0.783, "passed": 1, "total": 1, "src_bytes": 3367}

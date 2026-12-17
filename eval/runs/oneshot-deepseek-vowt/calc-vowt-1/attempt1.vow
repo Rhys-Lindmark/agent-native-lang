@@ -1,0 +1,218 @@
+// ---------- AST ----------
+type Node = Num(Int) | Neg(Node) | Bin(Str, Node, Node)
+
+// ---------- Parser ----------
+type Parser = {toks: List[Str], pos: Int}
+
+fn tokenize(s: Str) -> List[Str] {
+  let out: List[Str] = []
+  let i = 0
+  let n = len(s)
+  while i < n {
+    let c = slice(s, i, i + 1)
+    if c == " " {
+      i = i + 1
+    } else if c == "+" or c == "-" or c == "*" or c == "/" or c == "%" or c == "(" or c == ")" {
+      push(out, c)
+      i = i + 1
+    } else if is_digit(c) {
+      let j = i
+      while j < n and is_digit(slice(s, j, j + 1)) {
+        j = j + 1
+      }
+      push(out, slice(s, i, j))
+      i = j
+    } else {
+      push(out, "?")
+      i = i + 1
+    }
+  }
+  return out
+}
+
+fn peek(p: Parser) -> Str {
+  if p.pos < len(p.toks) { return p.toks[p.pos] }
+  return ""
+}
+
+fn advance(var p: Parser) {
+  p.pos = p.pos + 1
+}
+
+// Returns Opt[Node]; None means parse error.
+fn parse_expr(var p: Parser) -> Opt[Node] {
+  let t = parse_term(p)
+  if not is_some(t) { return None }
+  let acc = unwrap_or(t, Num(0))
+  let loop = true
+  while loop {
+    let op = peek(p)
+    if op == "+" or op == "-" {
+      advance(p)
+      let r = parse_term(p)
+      if not is_some(r) { return None }
+      acc = Bin(op, acc, unwrap_or(r, Num(0)))
+    } else {
+      loop = false
+    }
+  }
+  return Some(acc)
+}
+
+fn parse_term(var p: Parser) -> Opt[Node] {
+  let u = parse_unary(p)
+  if not is_some(u) { return None }
+  let acc = unwrap_or(u, Num(0))
+  let loop = true
+  while loop {
+    let op = peek(p)
+    if op == "*" or op == "/" or op == "%" {
+      advance(p)
+      let r = parse_unary(p)
+      if not is_some(r) { return None }
+      acc = Bin(op, acc, unwrap_or(r, Num(0)))
+    } else {
+      loop = false
+    }
+  }
+  return Some(acc)
+}
+
+fn parse_unary(var p: Parser) -> Opt[Node] {
+  if peek(p) == "-" {
+    advance(p)
+    let u = parse_unary(p)
+    if not is_some(u) { return None }
+    return Some(Neg(unwrap_or(u, Num(0))))
+  }
+  return parse_atom(p)
+}
+
+fn parse_atom(var p: Parser) -> Opt[Node] {
+  let t = peek(p)
+  if t == "(" {
+    advance(p)
+    let e = parse_expr(p)
+    if not is_some(e) { return None }
+    if peek(p) != ")" { return None }
+    advance(p)
+    return e
+  }
+  let pi = parse_int(t)
+  if is_some(pi) {
+    advance(p)
+    return Some(Num(unwrap_or(pi, 0)))
+  }
+  return None
+}
+
+// ---------- Evaluator ----------
+type EvalResult = Ok(Int) | Div0
+
+fn eval(n: Node) -> EvalResult {
+  match n {
+    Num(v) => Ok(v)
+    Neg(x) => {
+      match eval(x) {
+        Ok(v) => Ok(0 - v)
+        Div0 => Div0
+      }
+    }
+    Bin(op, a, b) => {
+      match eval(a) {
+        Div0 => Div0
+        Ok(av) => {
+          match eval(b) {
+            Div0 => Div0
+            Ok(bv) => {
+              if op == "+" { Ok(av + bv) }
+              else if op == "-" { Ok(av - bv) }
+              else if op == "*" { Ok(av * bv) }
+              else {
+                if bv == 0 { Div0 }
+                else if op == "/" { Ok(quot(av, bv)) }
+                else { Ok(rem(av, bv)) }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+// ---------- Top-level per-line ----------
+fn eval_line(s: Str) -> Str {
+  let p: Parser = {toks: tokenize(s), pos: 0}
+  let r = parse_expr(p)
+  if not is_some(r) { return "ERR parse" }
+  if p.pos != len(p.toks) { return "ERR parse" }
+  match eval(unwrap_or(r, Num(0))) {
+    Ok(v) => str(v)
+    Div0 => "ERR div0"
+  }
+}
+
+// ---------- Examples ----------
+example eval_line("1+2*3") == "7"
+example eval_line("(1+2)*3") == "9"
+example eval_line("-7/2") == "-3"
+example eval_line("7/-2") == "-3"
+example eval_line("-7%3") == "-1"
+example eval_line("7%-3") == "1"
+example eval_line("1/0") == "ERR div0"
+example eval_line("2*(3") == "ERR parse"
+example eval_line("1/0+") == "ERR parse"
+example eval_line("") == "ERR parse"
+example eval_line("   ") == "ERR parse"
+example eval_line("1 + 2") == "3"
+example eval_line("--5") == "5"
+example eval_line("-(-5)") == "5"
+example eval_line("2-3-4") == "-5"
+example eval_line("100/10/5") == "2"
+example eval_line("10-2*3") == "4"
+example eval_line("((((7))))") == "7"
+example eval_line("1+") == "ERR parse"
+example eval_line("+1") == "ERR parse"
+example eval_line("1 2") == "ERR parse"
+example eval_line("5%0") == "ERR div0"
+example eval_line("2+3%0") == "ERR div0"
+example eval_line("1/0+2") == "ERR div0"
+example eval_line("(1/0)+") == "ERR parse"
+example eval_line("123456789012345678901234567890+1") == "123456789012345678901234567891"
+
+// ---------- Laws ----------
+law quot_rem_identity(a: Int, b: Int) requires b != 0
+  => quot(a, b) * b + rem(a, b) == a
+
+law div_trunc_neg(a: Int, b: Int) requires b != 0
+  => quot(a, b) * b <= a and a < (quot(a, b) + 1) * b or quot(a, b) * b >= a and a > (quot(a, b) - 1) * b
+
+law rem_sign(a: Int, b: Int) requires b != 0 and a >= 0
+  => rem(a, b) >= 0
+
+law rem_sign_neg(a: Int, b: Int) requires b != 0 and a <= 0
+  => rem(a, b) <= 0
+
+law parse_roundtrip(n: Int) requires n >= 0
+  => eval_line(str(n)) == str(n)
+
+law add_comm(a: Int, b: Int) requires a >= 0 and b >= 0
+  => eval_line(str(a) + "+" + str(b)) == str(a + b)
+
+law mul_distributes(a: Int, b: Int, c: Int) requires a >= 0 and b >= 0 and c >= 0
+  => eval_line(str(a) + "*(" + str(b) + "+" + str(c) + ")") == str(a * b + a * c)
+
+law parens_neg(a: Int, b: Int) requires a >= 0 and b >= 0
+  => eval_line("(" + str(a) + "-" + str(b) + ")*2") == str((a - b) * 2)
+
+// ---------- Main ----------
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    if trim(line) == "" {
+      continue
+    }
+    print(eval_line(line))
+  }
+}

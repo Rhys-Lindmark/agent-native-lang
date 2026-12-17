@@ -1,0 +1,96 @@
+type Cmd = Open(Str) | Deposit(Str, Int) | Withdraw(Str, Int) | Transfer(Str, Str, Int) | Balance(Str) | Bad
+
+fn parse_cmd(line: Str) -> Cmd {
+  let parts = words(line)
+  if len(parts) == 0 { return Bad }
+  let op = parts[0]
+  if op == "OPEN" and len(parts) == 2 { return Open(parts[1]) }
+  if op == "DEPOSIT" and len(parts) == 3 {
+    match parse_int(parts[2]) {
+      Some(n) => return Deposit(parts[1], n),
+      None => return Bad
+    }
+  }
+  if op == "WITHDRAW" and len(parts) == 3 {
+    match parse_int(parts[2]) {
+      Some(n) => return Withdraw(parts[1], n),
+      None => return Bad
+    }
+  }
+  if op == "TRANSFER" and len(parts) == 4 {
+    match parse_int(parts[3]) {
+      Some(n) => return Transfer(parts[1], parts[2], n),
+      None => return Bad
+    }
+  }
+  if op == "BALANCE" and len(parts) == 2 { return Balance(parts[1]) }
+  return Bad
+}
+
+fn process(line: Str, var bal: Map[Str, Int]) -> Str {
+  let cmd = parse_cmd(line)
+  match cmd {
+    Bad => return "ERR unknown",
+    Open(name) => {
+      if has(bal, name) { return "ERR exists" }
+      bal[name] = 0
+      return "OK"
+    },
+    Deposit(name, amt) => {
+      if not has(bal, name) { return "ERR unknown" }
+      if amt <= 0 { return "ERR amount" }
+      bal[name] = bal[name] + amt
+      return "OK"
+    },
+    Withdraw(name, amt) => {
+      if not has(bal, name) { return "ERR unknown" }
+      if amt <= 0 { return "ERR amount" }
+      if amt > bal[name] { return "ERR insufficient" }
+      bal[name] = bal[name] - amt
+      return "OK"
+    },
+    Transfer(from, to, amt) => {
+      if from == to { return "ERR self" }
+      if not has(bal, from) { return "ERR unknown" }
+      if not has(bal, to) { return "ERR unknown" }
+      if amt <= 0 { return "ERR amount" }
+      if amt > bal[from] { return "ERR insufficient" }
+      bal[from] = bal[from] - amt
+      bal[to] = bal[to] + amt
+      return "OK"
+    },
+    Balance(name) => {
+      if not has(bal, name) { return "ERR unknown" }
+      return str(bal[name])
+    }
+  }
+}
+
+fn main() io {
+  let lines = read_lines()
+  let bal: Map[Str, Int] = {}
+  for line in lines {
+    if len(words(line)) == 0 { continue }
+    print(process(line, bal))
+  }
+  let total = 0
+  for v in values(bal) {
+    total = total + v
+  }
+  print("TOTAL " + str(total))
+}
+
+example process("OPEN a", {}) == "OK"
+example process("OPEN a", {"a": 0}) == "ERR exists"
+example process("DEPOSIT a 5", {"a": 0}) == "OK"
+example process("DEPOSIT a 5", {}) == "ERR unknown"
+example process("DEPOSIT a 0", {"a": 10}) == "ERR amount"
+example process("DEPOSIT a -3", {"a": 10}) == "ERR amount"
+example process("WITHDRAW a 11", {"a": 10}) == "ERR insufficient"
+example process("WITHDRAW a 10", {"a": 10}) == "OK"
+example process("TRANSFER a a 5", {"a": 10}) == "ERR self"
+example process("TRANSFER a b 5", {"a": 10}) == "ERR unknown"
+example process("TRANSFER a b 11", {"a": 10, "b": 0}) == "ERR insufficient"
+example process("TRANSFER a b 5", {"a": 10, "b": 0}) == "OK"
+example process("BALANCE a", {"a": 42}) == "42"
+example process("BALANCE a", {}) == "ERR unknown"

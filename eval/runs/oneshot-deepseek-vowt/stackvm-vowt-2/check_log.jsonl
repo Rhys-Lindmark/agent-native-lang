@@ -1,0 +1,2 @@
+{"ts": 1797467370.901491, "static_ok": false, "static_s": 0.023, "passed": 0, "total": 1, "src_bytes": 5893, "diag": "error[E110] at solution.vow:144:36: expected ',' but found '|'\n  fix: insert ','\n1 error; nothing was run\n"}
+{"ts": 1797467378.889188, "static_ok": false, "static_s": 0.027, "passed": 0, "total": 1, "src_bytes": 5343, "diag": "error[E301] at solution.vow:128:25: 'print' does I/O but is called from pure function 'run'\n  fix: mark 'run' as io (fn run(...) io), or move the I/O into main\n1 error; nothing was run\n"}

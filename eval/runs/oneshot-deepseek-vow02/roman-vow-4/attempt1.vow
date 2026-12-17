@@ -1,0 +1,106 @@
+type Pair = {val: Int, sym: Str}
+
+fn symbols() -> List[Pair] {
+  return [
+    {val: 1000, sym: "M"},
+    {val: 900, sym: "CM"},
+    {val: 500, sym: "D"},
+    {val: 400, sym: "CD"},
+    {val: 100, sym: "C"},
+    {val: 90, sym: "XC"},
+    {val: 50, sym: "L"},
+    {val: 40, sym: "XL"},
+    {val: 10, sym: "X"},
+    {val: 9, sym: "IX"},
+    {val: 5, sym: "V"},
+    {val: 4, sym: "IV"},
+    {val: 1, sym: "I"}
+  ]
+}
+
+fn toroman(n: Int) -> Str {
+  if n < 1 or n > 3999 { return "ERR" }
+  let syms = symbols()
+  var result = ""
+  var rem = n
+  for p in syms {
+    while rem >= p.val {
+      result = result + p.sym
+      rem = rem - p.val
+    }
+  }
+  return result
+}
+
+fn fromroman(s: Str) -> Int {
+  if len(s) == 0 { return -1 }
+  let syms = symbols()
+  var total = 0
+  var i = 0
+  while i < len(s) {
+    var matched = false
+    for p in syms {
+      if not matched {
+        let sl = len(p.sym)
+        if i + sl <= len(s) and slice(s, i, i + sl) == p.sym {
+          total = total + p.val
+          i = i + sl
+          matched = true
+        }
+      }
+    }
+    if not matched { return -1 }
+  }
+  if total < 1 or total > 3999 { return -1 }
+  if toroman(total) != s { return -1 }
+  return total
+}
+
+fn is_digit_str(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  return all(chars(s), fn(c) => is_digit(c))
+}
+
+fn valid_num_str(s: Str) -> Bool {
+  if not is_digit_str(s) { return false }
+  if len(s) > 1 and slice(s, 0, 1) == "0" { return false }
+  return true
+}
+
+fn handle(line: Str) -> Str {
+  let toks = split(line, " ")
+  if len(toks) == 0 { return "ERR" }
+  let cmd = toks[0]
+  if cmd == "toroman" {
+    if len(toks) != 2 { return "ERR" }
+    let ns = toks[1]
+    if not valid_num_str(ns) { return "ERR" }
+    let o = parse_int(ns)
+    if not is_some(o) { return "ERR" }
+    let n = unwrap_or(o, 0)
+    if n < 1 or n > 3999 { return "ERR" }
+    return toroman(n)
+  } else if cmd == "fromroman" {
+    if len(toks) != 2 { return "ERR" }
+    let v = fromroman(toks[1])
+    if v < 0 { return "ERR" }
+    return str(v)
+  } else if cmd == "add" {
+    if len(toks) != 3 { return "ERR" }
+    let a = fromroman(toks[1])
+    let b = fromroman(toks[2])
+    if a < 0 or b < 0 { return "ERR" }
+    let sum = a + b
+    if sum < 1 or sum > 3999 { return "ERR" }
+    return toroman(sum)
+  }
+  return "ERR"
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    if len(trim(line)) == 0 { continue }
+    print(handle(line))
+  }
+}

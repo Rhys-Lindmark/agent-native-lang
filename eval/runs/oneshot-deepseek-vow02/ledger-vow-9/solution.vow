@@ -1,0 +1,64 @@
+fn main() io {
+  let lines = read_lines()
+  let bal: Map[Str, Int] = {}
+  for line in lines {
+    let t = trim(line)
+    if t == "" { continue }
+    let parts = words(t)
+    let cmd = parts[0]
+    if cmd == "OPEN" {
+      let name = parts[1]
+      if has(bal, name) { print("ERR exists") }
+      else { bal[name] = 0; print("OK") }
+    } else if cmd == "DEPOSIT" {
+      let name = parts[1]
+      let amt = parse_amt(parts[2])
+      if not has(bal, name) { print("ERR unknown") }
+      else if not is_pos(parts[2]) { print("ERR amount") }
+      else { bal[name] = bal[name] + amt; print("OK") }
+    } else if cmd == "WITHDRAW" {
+      let name = parts[1]
+      let amt = parse_amt(parts[2])
+      if not has(bal, name) { print("ERR unknown") }
+      else if not is_pos(parts[2]) { print("ERR amount") }
+      else if amt > bal[name] { print("ERR insufficient") }
+      else { bal[name] = bal[name] - amt; print("OK") }
+    } else if cmd == "TRANSFER" {
+      let from = parts[1]
+      let to = parts[2]
+      let amt = parse_amt(parts[3])
+      if not has(bal, from) or not has(bal, to) { print("ERR unknown") }
+      else if from == to { print("ERR self") }
+      else if not is_pos(parts[3]) { print("ERR amount") }
+      else if amt > bal[from] { print("ERR insufficient") }
+      else {
+        bal[from] = bal[from] - amt
+        bal[to] = bal[to] + amt
+        print("OK")
+      }
+    } else if cmd == "BALANCE" {
+      let name = parts[1]
+      if not has(bal, name) { print("ERR unknown") }
+      else { print(bal[name]) }
+    }
+  }
+  let total = 0
+  for k in keys(bal) {
+    total = total + bal[k]
+  }
+  print("TOTAL " + str(total))
+}
+
+fn is_pos(s: Str) -> Bool {
+  match parse_int(s) {
+    Some(n) => n > 0,
+    None => false
+  }
+}
+
+fn parse_amt(s: Str) -> Int {
+  match parse_int(s) {
+    Some(n) => n,
+    None => 0
+  }
+}

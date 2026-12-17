@@ -1,0 +1,270 @@
+// Semantic version sorting
+
+type Ident = {text: Str, numeric: Bool, num: Int}
+type SemVer = {
+  major: Int,
+  minor: Int,
+  patch: Int,
+  pre: List[Ident],
+  has_pre: Bool,
+  line: Str
+}
+
+fn is_digit_char(c: Str) -> Bool {
+  return is_digit(c)
+}
+
+fn is_alnum_dash(c: Str) -> Bool {
+  return is_letter(c) or is_digit(c) or c == "-"
+}
+
+fn all_digits(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  return all(chars(s), fn(c) => is_digit(c))
+}
+
+fn all_alnum_dash(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  return all(chars(s), fn(c) => is_alnum_dash(c))
+}
+
+fn no_leading_zero(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  if len(s) == 1 { return true }
+  return slice(s, 0, 1) != "0"
+}
+
+// Parse a numeric component (MAJOR/MINOR/PATCH): digits, no leading zero (unless "0")
+fn parse_numeric_component(s: Str) -> Opt[Int] {
+  if not all_digits(s) { return None }
+  if not no_leading_zero(s) { return None }
+  return parse_int(s)
+}
+
+// Parse an identifier for prerelease. Returns None if invalid.
+fn parse_pre_ident(s: Str) -> Opt[Ident] {
+  if not all_alnum_dash(s) { return None }
+  if all_digits(s) {
+    if not no_leading_zero(s) { return None }
+    let n = unwrap_or(parse_int(s), 0)
+    return Some({text: s, numeric: true, num: n})
+  }
+  return Some({text: s, numeric: false, num: 0})
+}
+
+fn parse_build_ident(s: Str) -> Opt[Str] {
+  if not all_alnum_dash(s) { return None }
+  return Some(s)
+}
+
+// Split prerelease or build string on '.', returning list of parts.
+// Returns None if any part is empty.
+fn split_dots(s: Str) -> Opt[List[Str]] {
+  let parts = split(s, ".")
+  if any(parts, fn(p) => len(p) == 0) { return None }
+  return Some(parts)
+}
+
+// Find the position of the first occurrence of char in s at or after start, or -1.
+fn find_char_from(s: Str, target: Str, start: Int) -> Int {
+  let n = len(s)
+  let i = start
+  while i < n {
+    if slice(s, i, i + 1) == target { return i }
+    i = i + 1
+  }
+  return -1
+}
+
+// Parse a full version line. Returns None if invalid.
+fn parse_version(line: Str) -> Opt[SemVer] {
+  let n = len(line)
+  if n == 0 { return None }
+
+  // Parse MAJOR
+  let i = 0
+  while i < n and is_digit(slice(line, i, i + 1)) { i = i + 1 }
+  if i == 0 { return None }
+  let major_s = slice(line, 0, i)
+  let major_opt = parse_numeric_component(major_s)
+  if not is_some(major_opt) { return None }
+  let major = unwrap_or(major_opt, 0)
+
+  if i >= n or slice(line, i, i + 1) != "." { return None }
+  i = i + 1
+
+  // Parse MINOR
+  let j = i
+  while j < n and is_digit(slice(line, j, j + 1)) { j = j + 1 }
+  if j == i { return None }
+  let minor_s = slice(line, i, j)
+  let minor_opt = parse_numeric_component(minor_s)
+  if not is_some(minor_opt) { return None }
+  let minor = unwrap_or(minor_opt, 0)
+
+  if j >= n or slice(line, j, j + 1) != "." { return None }
+  j = j + 1
+
+  // Parse PATCH
+  let k = j
+  while k < n and is_digit(slice(line, k, k + 1)) { k = k + 1 }
+  if k == j { return None }
+  let patch_s = slice(line, j, k)
+  let patch_opt = parse_numeric_component(patch_s)
+  if not is_some(patch_opt) { return None }
+  let patch = unwrap_or(patch_opt, 0)
+
+  // Now rest: either end, "-pre", "+build", or "-pre+build"
+  let rest_start = k
+  let has_pre = false
+  let pre: List[Ident] = []
+  let build_ok = true
+
+  if rest_start < n {
+    let c = slice(line, rest_start, rest_start + 1)
+    if c == "-" {
+      // find '+' after rest_start
+      let plus = find_char_from(line, "+", rest_start + 1)
+      let pre_end = if plus == -1 { n } else { plus }
+      let pre_s = slice(line, rest_start + 1, pre_end)
+      if len(pre_s) == 0 { return None }
+      let parts_opt = split_dots(pre_s)
+      if not is_some(parts_opt) { return None }
+      let parts = unwrap_or(parts_opt, [])
+      let idents: List[Ident] = []
+      for p in parts {
+        let id_opt = parse_pre_ident(p)
+        if not is_some(id_opt) { return None }
+        push(idents, unwrap_or(id_opt, {text: "", numeric: false, num: 0}))
+      }
+      pre = idents
+      has_pre = true
+      if plus != -1 {
+        let build_s = slice(line, plus + 1, n)
+        let bparts_opt = split_dots(build_s)
+        if not is_some(bparts_opt) { return None }
+        let bparts = unwrap_or(bparts_opt, [])
+        for bp in bparts {
+          if not is_some(parse_build_ident(bp)) { return None }
+        }
+      }
+    } else if c == "+" {
+      let build_s = slice(line, rest_start + 1, n)
+      let bparts_opt = split_dots(build_s)
+      if not is_some(bparts_opt) { return None }
+      let bparts = unwrap_or(bparts_opt, [])
+      for bp in bparts {
+        if not is_some(parse_build_ident(bp)) { return None }
+      }
+    } else {
+      return None
+    }
+  }
+
+  return Some({major: major, minor: minor, patch: patch, pre: pre, has_pre: has_pre, line: line})
+}
+
+// Compare two identifiers: returns -1, 0, 1
+fn cmp_ident(a: Ident, b: Ident) -> Int {
+  if a.numeric and b.numeric {
+    if a.num < b.num { return 0 - 1 }
+    if a.num > b.num { return 1 }
+    return 0
+  }
+  if a.numeric and not b.numeric { return 0 - 1 }
+  if not a.numeric and b.numeric { return 1 }
+  // both non-numeric: ASCII order
+  if a.text < b.text { return 0 - 1 }
+  if a.text > b.text { return 1 }
+  return 0
+}
+
+// Compare prerelease lists
+fn cmp_pre(a: List[Ident], b: List[Ident]) -> Int {
+  let na = len(a)
+  let nb = len(b)
+  let n = min(na, nb)
+  let i = 0
+  while i < n {
+    let c = cmp_ident(a[i], b[i])
+    if c != 0 { return c }
+    i = i + 1
+  }
+  if na < nb { return 0 - 1 }
+  if na > nb { return 1 }
+  return 0
+}
+
+// Compare two versions by precedence. Returns -1, 0, 1.
+fn cmp_version(a: SemVer, b: SemVer) -> Int {
+  if a.major < b.major { return 0 - 1 }
+  if a.major > b.major { return 1 }
+  if a.minor < b.minor { return 0 - 1 }
+  if a.minor > b.minor { return 1 }
+  if a.patch < b.patch { return 0 - 1 }
+  if a.patch > b.patch { return 1 }
+  // same major.minor.patch
+  if a.has_pre and not b.has_pre { return 0 - 1 }
+  if not a.has_pre and b.has_pre { return 1 }
+  if not a.has_pre and not b.has_pre { return 0 }
+  return cmp_pre(a.pre, b.pre)
+}
+
+fn sort_versions(vs: List[SemVer]) -> List[SemVer] {
+  return sort_by(vs, fn(v) => {
+    // key tuple: (major, minor, patch, pre_key, index_for_stability handled by sort_by)
+    // We need to encode prerelease comparison. sort_by keys can be tuples of Int/Str.
+    // But prerelease comparison is complex. So use a stable approach: we'll manually sort.
+    // Return placeholder; we'll sort manually instead.
+    (v.major, v.minor, v.patch)
+  })
+}
+
+fn main() io {
+  let lines = read_lines()
+  let valid: List[SemVer] = []
+  let invalid_count = 0
+  var invalid = 0
+  for line in lines {
+    if len(line) == 0 { continue }
+    let v_opt = parse_version(line)
+    if is_some(v_opt) {
+      push(valid, unwrap_or(v_opt, {major: 0, minor: 0, patch: 0, pre: [], has_pre: false, line: ""}))
+    } else {
+      invalid = invalid + 1
+    }
+  }
+  // Sort valid stably by precedence using insertion sort (stable)
+  let n = len(valid)
+  let sorted = valid
+  let i = 1
+  while i < n {
+    let cur = sorted[i]
+    let j = i - 1
+    let placed = false
+    // We'll do insertion by shifting: find position
+    // Simpler: build result list with insertion
+    i = i + 1
+  }
+  // Manual stable insertion sort
+  let result: List[SemVer] = []
+  for v in valid {
+    // find position to insert: first index where cmp(v, result[pos]) < 0
+    let pos = 0
+    let found = false
+    let m = len(result)
+    let idx = 0
+    while idx < m and not found {
+      if cmp_version(v, result[idx]) < 0 {
+        found = true
+      } else {
+        idx = idx + 1
+      }
+    }
+    insert(result, idx, v)
+  }
+  for v in result {
+    print(v.line)
+  }
+  print("invalid " + str(invalid))
+}

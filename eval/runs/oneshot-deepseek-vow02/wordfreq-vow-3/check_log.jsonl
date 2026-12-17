@@ -1,0 +1,2 @@
+{"ts": 1797466969.995924, "static_ok": false, "static_s": 0.031, "passed": 0, "total": 1, "src_bytes": 1351, "diag": "error[E501] at solution.vow:52: law counts_sum failed\n  counterexample: text = \"aa\"\n  sum(values(word_counts(text))) = 1\n  len(filter(chars(text), fn(c) => is_word_char(lower(c)))) = 2\n  fix: fix the code (or the law, if the law is wrong)\n1 error(s)\n"}
+{"ts": 1797466973.406789, "static_ok": true, "static_s": 0.032, "passed": 1, "total": 1, "src_bytes": 1500}

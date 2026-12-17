@@ -1,0 +1,23 @@
+fn main() io {
+  let lines = read_lines()
+  let xs: List[Int] = []
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 { continue }
+    match parse_int(t) {
+      Some(n) => push(xs, n)
+      None => fail("bad int")
+    }
+  }
+
+  let total = fold(xs, 0, fn(acc: Int, x: Int) => acc + x)
+
+  let best = fold(xs, 0, fn(acc: (Int, Int), x: Int) => {
+    let (sum, mx) = acc
+    let s = sum + x
+    (s, max(mx, s))
+  })
+
+  print(total)
+  print(best.1)
+}

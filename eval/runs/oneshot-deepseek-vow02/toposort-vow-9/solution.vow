@@ -1,0 +1,98 @@
+type Graph = {deps: Map[Str, List[Str]], nodes: List[Str]}
+
+fn add_node(var g: Graph, name: Str) {
+  if not has(g.deps, name) {
+    g.deps[name] = []
+    push(g.nodes, name)
+  }
+}
+
+fn parse_input(lines: List[Str]) -> Graph {
+  let g: Graph = {deps: {}, nodes: []}
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 { continue }
+    let idx = find(t, ":")
+    if idx < 0 { continue }
+    let name = trim(slice(t, 0, idx))
+    let rest = trim(slice(t, idx + 1, len(t)))
+    add_node(g, name)
+    if len(rest) > 0 {
+      let parts = words(rest)
+      for p in parts {
+        add_node(g, p)
+        push(g.deps[name], p)
+      }
+    }
+  }
+  return g
+}
+
+fn topo(g: Graph) -> List[Str] {
+  let indeg: Map[Str, Int] = {}
+  for n in g.nodes { indeg[n] = 0 }
+  for n in g.nodes {
+    for d in g.deps[n] {
+      if has(indeg, d) {
+        indeg[d] = indeg[d] + 1
+      }
+    }
+  }
+  // indeg[n] = number of nodes that depend on n (edges into n as "must come after")
+  // Actually we want: indeg[n] = number of deps of n that are in nodes.
+  // Let's do Kahn's: edge d -> n (d before n). indeg[n] = count of d's.
+  let indeg2: Map[Str, Int] = {}
+  for n in g.nodes { indeg2[n] = 0 }
+  for n in g.nodes {
+    for d in g.deps[n] {
+      if has(indeg2, d) {
+        indeg2[n] = indeg2[n] + 1
+      }
+    }
+  }
+  let ready: List[Str] = []
+  for n in g.nodes {
+    if indeg2[n] == 0 { push(ready, n) }
+  }
+  let result: List[Str] = []
+  while len(ready) > 0 {
+    let sorted = sort(ready)
+    let cur = sorted[0]
+    let newready: List[Str] = []
+    for r in ready {
+      if r != cur { push(newready, r) }
+    }
+    ready = newready
+    push(result, cur)
+    for n in g.nodes {
+      if contains(g.deps[n], cur) {
+        indeg2[n] = indeg2[n] - 1
+        if indeg2[n] == 0 { push(ready, n) }
+      }
+    }
+  }
+  if len(result) != len(g.nodes) {
+    return []
+  }
+  return result
+}
+
+fn main() io {
+  let lines = read_lines()
+  let g = parse_input(lines)
+  let order = topo(g)
+  if len(g.nodes) > 0 and len(order) == 0 {
+    print("CYCLE")
+  } else {
+    for n in order { print(n) }
+  }
+}
+
+example topo({deps: {"build": ["compile", "test"], "test": ["compile"], "compile": []},
+              nodes: ["build", "compile", "test"]}) == ["compile", "test", "build"]
+
+example topo({deps: {"a": ["b"], "b": ["a"]}, nodes: ["a", "b"]}) == []
+
+example topo({deps: {}, nodes: []}) == []
+
+law topo_length(g: Graph) => len(topo(g)) == 0 or len(topo(g)) == len(g.nodes)

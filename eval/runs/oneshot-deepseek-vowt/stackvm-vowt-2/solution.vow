@@ -1,0 +1,197 @@
+// ---------- helpers ----------
+fn is_name_start(c: Str) -> Bool { return is_letter(c) or c == "_" }
+fn is_name_char(c: Str) -> Bool { return is_letter(c) or is_digit(c) or c == "_" }
+
+fn strip_comment(line: Str) -> Str {
+  let i = find(line, "#")
+  if i < 0 { return trim(line) }
+  return trim(slice(line, 0, i))
+}
+
+fn is_label(line: Str) -> Bool {
+  if len(line) == 0 { return false }
+  if line[len(line) - 1] != ":" { return false }
+  let name = slice(line, 0, len(line) - 1)
+  if len(name) == 0 { return false }
+  if not is_name_start(chars(name)[0]) { return false }
+  return all(chars(name), fn(c) => is_name_char(c))
+}
+
+fn label_name(line: Str) -> Str {
+  return slice(line, 0, len(line) - 1)
+}
+
+fn valid_int(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  let body = if s[0] == "-" { slice(s, 1, len(s)) } else { s }
+  if len(body) == 0 { return false }
+  return all(chars(body), fn(c) => is_digit(c))
+}
+
+// returns number of operands expected for opcode, or -1 if unknown
+fn opcode_arity(op: Str) -> Int {
+  match op {
+    "push" => 1
+    "add" => 0
+    "sub" => 0
+    "mul" => 0
+    "div" => 0
+    "mod" => 0
+    "lt" => 0
+    "eq" => 0
+    "dup" => 0
+    "swap" => 0
+    "over" => 0
+    "drop" => 0
+    "print" => 0
+    "jmp" => 1
+    "jz" => 1
+    "call" => 1
+    "ret" => 0
+    "halt" => 0
+    _ => -1
+  }
+}
+
+fn is_jump(op: Str) -> Bool { return op == "jmp" or op == "jz" or op == "call" }
+
+// ---------- parsing ----------
+fn parse_program(lines: List[Str]) -> List[Str] {
+  let out: List[Str] = []
+  for line in lines {
+    let s = strip_comment(line)
+    if len(s) == 0 { continue }
+    if is_label(s) {
+      push(out, "L:" + label_name(s))
+    } else {
+      push(out, "I:" + s)
+    }
+  }
+  return out
+}
+
+fn tokens(s: Str) -> List[Str] {
+  return words(s)
+}
+
+// ---------- validation ----------
+fn validate(items: List[Str]) -> Str {
+  let labels: Map[Str, Int] = {}
+  for it in items {
+    if starts_with(it, "L:") {
+      let name = slice(it, 2, len(it))
+      if has(labels, name) { return "ERR duplicate label" }
+      labels[name] = 1
+    }
+  }
+  for it in items {
+    if starts_with(it, "I:") {
+      let body = slice(it, 2, len(it))
+      let ts = tokens(body)
+      if len(ts) == 0 { return "ERR bad instruction" }
+      let op = ts[0]
+      let arity = opcode_arity(op)
+      if arity < 0 { return "ERR bad instruction" }
+      if len(ts) - 1 != arity { return "ERR bad instruction" }
+      if arity == 1 {
+        let arg = ts[1]
+        if is_jump(op) {
+          if not has(labels, arg) { return "ERR unknown label" }
+        } else {
+          if not valid_int(arg) { return "ERR bad instruction" }
+        }
+      }
+    }
+  }
+  return ""
+}
+
+// ---------- execution ----------
+fn run(items: List[Str]) {
+  let label_at: Map[Str, Int] = {}
+  let instrs: List[Str] = []
+  for it in items {
+    if starts_with(it, "L:") {
+      label_at[slice(it, 2, len(it))] = len(instrs)
+    } else {
+      push(instrs, slice(it, 2, len(it)))
+    }
+  }
+
+  let stack: List[Int] = []
+  let calls: List[Int] = []
+  let pc = 0
+  let steps = 0
+
+  while pc < len(instrs) {
+    steps = steps + 1
+    if steps > 100000 { print("ERR step limit"); return }
+    let ts = tokens(instrs[pc])
+    let op = ts[0]
+    let next = pc + 1
+
+    if op == "push" {
+      push(stack, unwrap_or(parse_int(ts[1]), 0))
+    } else if op == "add" or op == "sub" or op == "mul" or op == "div" or op == "mod" or op == "lt" or op == "eq" {
+      if len(stack) < 2 { print("ERR stack underflow"); return }
+      let b = pop(stack)
+      let a = pop(stack)
+      if (op == "div" or op == "mod") and b == 0 {
+        print("ERR division by zero")
+        return
+      }
+      let r = match op {
+        "add" => a + b
+        "sub" => a - b
+        "mul" => a * b
+        "div" => quot(a, b)
+        "mod" => rem(a, b)
+        "lt" => if a < b { 1 } else { 0 }
+        "eq" => if a == b { 1 } else { 0 }
+        _ => 0
+      }
+      push(stack, r)
+    } else if op == "dup" {
+      if len(stack) < 1 { print("ERR stack underflow"); return }
+      push(stack, stack[len(stack) - 1])
+    } else if op == "swap" {
+      if len(stack) < 2 { print("ERR stack underflow"); return }
+      let b = pop(stack)
+      let a = pop(stack)
+      push(stack, b)
+      push(stack, a)
+    } else if op == "over" {
+      if len(stack) < 2 { print("ERR stack underflow"); return }
+      push(stack, stack[len(stack) - 2])
+    } else if op == "drop" {
+      if len(stack) < 1 { print("ERR stack underflow"); return }
+      let _ = pop(stack)
+    } else if op == "print" {
+      if len(stack) < 1 { print("ERR stack underflow"); return }
+      print(pop(stack))
+    } else if op == "jmp" {
+      next = label_at[ts[1]]
+    } else if op == "jz" {
+      if len(stack) < 1 { print("ERR stack underflow"); return }
+      let v = pop(stack)
+      if v == 0 { next = label_at[ts[1]] }
+    } else if op == "call" {
+      if len(calls) >= 1000 { print("ERR call depth"); return }
+      push(calls, pc + 1)
+      next = label_at[ts[1]]
+    } else if op == "ret" {
+      if len(calls) < 1 { print("ERR return without call"); return }
+      next = pop(calls)
+    } else if op == "halt" {
+      return
+    }
+    pc = next
+  }
+}
+
+fn main() io {
+  let lines = read_lines()
+  let items = parse_program(lines)
+  let err = validate(items)
+  if len(err) > 0 { print(err) } else { run(items) }
+}

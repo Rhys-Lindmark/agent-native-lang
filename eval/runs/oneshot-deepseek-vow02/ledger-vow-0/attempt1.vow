@@ -1,0 +1,86 @@
+type Account = {bal: Int}
+
+fn parse_amt(s: Str) -> Opt[Int] {
+  let n = parse_int(s)
+  match n {
+    None => None,
+    Some(v) => if v > 0 { Some(v) } else { None }
+  }
+}
+
+fn main() io {
+  let accounts: Map[Str, Account] = {}
+  let lines = read_lines()
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 { continue }
+    let parts = words(t)
+    let cmd = parts[0]
+    if cmd == "OPEN" {
+      let name = parts[1]
+      if has(accounts, name) {
+        print("ERR exists")
+      } else {
+        accounts[name] = {bal: 0}
+        print("OK")
+      }
+    } else if cmd == "DEPOSIT" {
+      let name = parts[1]
+      let amt = parse_amt(parts[2])
+      if not has(accounts, name) {
+        print("ERR unknown")
+      } else if not is_some(amt) {
+        print("ERR amount")
+      } else {
+        let a = unwrap_or(amt, 0)
+        accounts[name].bal = accounts[name].bal + a
+        print("OK")
+      }
+    } else if cmd == "WITHDRAW" {
+      let name = parts[1]
+      let amt = parse_amt(parts[2])
+      if not has(accounts, name) {
+        print("ERR unknown")
+      } else if not is_some(amt) {
+        print("ERR amount")
+      } else {
+        let a = unwrap_or(amt, 0)
+        if a > accounts[name].bal {
+          print("ERR insufficient")
+        } else {
+          accounts[name].bal = accounts[name].bal - a
+          print("OK")
+        }
+      }
+    } else if cmd == "TRANSFER" {
+      let from = parts[1]
+      let to = parts[2]
+      let amt = parse_amt(parts[3])
+      if not has(accounts, from) or not has(accounts, to) {
+        print("ERR unknown")
+      } else if from == to {
+        print("ERR self")
+      } else if not is_some(amt) {
+        print("ERR amount")
+      } else {
+        let a = unwrap_or(amt, 0)
+        if a > accounts[from].bal {
+          print("ERR insufficient")
+        } else {
+          accounts[from].bal = accounts[from].bal - a
+          accounts[to].bal = accounts[to].bal + a
+          print("OK")
+        }
+      }
+    } else if cmd == "BALANCE" {
+      let name = parts[1]
+      if not has(accounts, name) {
+        print("ERR unknown")
+      } else {
+        print(str(accounts[name].bal))
+      }
+    }
+  }
+  let total = fold(values(accounts), 0, fn(acc, a) => acc + a.bal)
+  print("TOTAL " + str(total))
+}

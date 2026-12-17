@@ -1,0 +1,65 @@
+fn main() io {
+  let lines = read_lines()
+  let deps: Map[Str, List[Str]] = {}
+  let nodes: Map[Str, Bool] = {}
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 { continue }
+    let colon = find(t, ":")
+    if colon < 0 { continue }
+    let name = trim(slice(t, 0, colon))
+    let rest = trim(slice(t, colon + 1, len(t)))
+    if !has(nodes, name) { nodes[name] = true }
+    if !has(deps, name) { deps[name] = [] }
+    let ds = words(rest)
+    for d in ds {
+      if !has(nodes, d) { nodes[d] = true }
+      if !has(deps, d) { deps[d] = [] }
+      let cur = deps[name]
+      if !contains(cur, d) { push(cur, d) }
+    }
+  }
+  let all: List[Str] = keys(nodes)
+  let sorted = sort(all)
+  // Kahn's algorithm
+  let indeg: Map[Str, Int] = {}
+  for n in sorted { indeg[n] = 0 }
+  // We need reverse edges: task -> dependents. Build deps as "n depends on d",
+  // so edge d -> n. indeg[n] = number of deps.
+  for n in sorted {
+    let ds = deps[n]
+    indeg[n] = len(ds)
+  }
+  // Build reverse adjacency
+  let rev: Map[Str, List[Str]] = {}
+  for n in sorted { rev[n] = [] }
+  for n in sorted {
+    for d in deps[n] {
+      push(rev[d], n)
+    }
+  }
+  let result: List[Str] = []
+  let ready: List[Str] = []
+  for n in sorted {
+    if indeg[n] == 0 { push(ready, n) }
+  }
+  while len(ready) > 0 {
+    let s = sort(ready)
+    let cur = s[0]
+    // remove first
+    let idx = index_of(ready, cur)
+    remove_at(ready, idx)
+    push(result, cur)
+    for m in rev[cur] {
+      indeg[m] = indeg[m] - 1
+      if indeg[m] == 0 { push(ready, m) }
+    }
+  }
+  if len(result) != len(sorted) {
+    print("CYCLE")
+  } else {
+    for r in result { print(r) }
+  }
+}
+
+example main_ok() == true

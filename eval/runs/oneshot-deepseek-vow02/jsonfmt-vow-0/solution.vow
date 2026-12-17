@@ -1,0 +1,419 @@
+// JSON parser and canonical printer in Vow.
+
+type JVal = JNull | JBool(Bool) | JNum(Str) | JStr(Str) | JArr(List[JVal]) | JObj(List[(Str, JVal)])
+
+type Parser = {s: Str, i: Int}
+
+fn peek(p: Parser) -> Str
+  requires p.i >= 0
+{
+  if p.i >= len(p.s) { return "" }
+  return slice(p.s, p.i, p.i + 1)
+}
+
+fn at_end(p: Parser) -> Bool {
+  return p.i >= len(p.s)
+}
+
+fn skip_ws(var p: Parser) {
+  while !at_end(p) {
+    let c = peek(p)
+    if c == " " or c == "\t" or c == "\r" or c == "\n" {
+      p.i = p.i + 1
+    } else {
+      return
+    }
+  }
+}
+
+fn is_digit(c: Str) -> Bool {
+  return c == "0" or c == "1" or c == "2" or c == "3" or c == "4" or c == "5" or c == "6" or c == "7" or c == "8" or c == "9"
+}
+
+fn hexval(c: Str) -> Int {
+  if c >= "0" and c <= "9" { return ord(c) - ord("0") }
+  if c >= "a" and c <= "f" { return ord(c) - ord("a") + 10 }
+  if c >= "A" and c <= "F" { return ord(c) - ord("A") + 10 }
+  return -1
+}
+
+// Parse a JSON string starting at p.i (which must point at the opening quote).
+// Returns Some(decoded string) on success, None on failure. Advances p.i past closing quote.
+fn parse_string(var p: Parser) -> Opt[Str] {
+  if peek(p) != "\"" { return None }
+  p.i = p.i + 1
+  let out = ""
+  let ok = true
+  while ok {
+    if at_end(p) { ok = false; break }
+    let c = peek(p)
+    if c == "\"" {
+      p.i = p.i + 1
+      if ok { return Some(out) }
+      return None
+    }
+    if c == "\\" {
+      p.i = p.i + 1
+      if at_end(p) { ok = false; break }
+      let e = peek(p)
+      p.i = p.i + 1
+      if e == "\"" { out = out + "\"" }
+      else if e == "\\" { out = out + "\\" }
+      else if e == "/" { out = out + "/" }
+      else if e == "b" { out = out + chr(8) }
+      else if e == "f" { out = out + chr(12) }
+      else if e == "n" { out = out + "\n" }
+      else if e == "r" { out = out + "\r" }
+      else if e == "t" { out = out + "\t" }
+      else if e == "u" {
+        // need 4 hex digits
+        if p.i + 4 > len(p.s) { ok = false; break }
+        let h1 = hexval(slice(p.s, p.i, p.i + 1))
+        let h2 = hexval(slice(p.s, p.i + 1, p.i + 2))
+        let h3 = hexval(slice(p.s, p.i + 2, p.i + 3))
+        let h4 = hexval(slice(p.s, p.i + 3, p.i + 4))
+        if h1 < 0 or h2 < 0 or h3 < 0 or h4 < 0 { ok = false; break }
+        p.i = p.i + 4
+        let cp = h1 * 4096 + h2 * 256 + h3 * 16 + h4
+        if cp >= 0xD800 and cp <= 0xDBFF {
+          // high surrogate: try to read low surrogate
+          if p.i + 6 <= len(p.s) and slice(p.s, p.i, p.i + 1) == "\\" and slice(p.s, p.i + 1, p.i + 2) == "u" {
+            let l1 = hexval(slice(p.s, p.i + 2, p.i + 3))
+            let l2 = hexval(slice(p.s, p.i + 3, p.i + 4))
+            let l3 = hexval(slice(p.s, p.i + 4, p.i + 5))
+            let l4 = hexval(slice(p.s, p.i + 5, p.i + 6))
+            if l1 >= 0 and l2 >= 0 and l3 >= 0 and l4 >= 0 {
+              let lo = l1 * 4096 + l2 * 256 + l3 * 16 + l4
+              if lo >= 0xDC00 and lo <= 0xDFFF {
+                p.i = p.i + 6
+                let combined = 0x10000 + (cp - 0xD800) * 1024 + (lo - 0xDC00)
+                out = out + chr(combined)
+              } else {
+                // lone high surrogate: mark as invalid via a sentinel
+                out = out + "\u{FFFD}"
+                // Actually, we need to preserve that it's an unpaired surrogate.
+                // We'll encode it later. Use a private marker: append a special sequence.
+                // Simpler: represent unpaired surrogate as a marker string.
+                // We'll use "\u{10FFFE}" followed by the codepoint in decimal? Too complex.
+                // Alternative: since we must output \uXXXX for unpaired surrogates,
+                // we can just remember it as a special char. Use a marker char U+FFFE
+                // then digits? Let's do: append chr(0xFFFE) + str(cp) + chr(0xFFFE).
+                // But parsing back is messy. Instead, store the surrogate as-is using
+                // a surrogate code point in the string. Vow strings are Unicode code points,
+                // and chr(0xD800) presumably works (produces the surrogate code point).
+                // Then when printing, if we see a code point in [0xD800,0xDFFF], print \uXXXX.
+                // That's clean! So just append chr(cp).
+                out = slice(out, 0, len(out) - 1) + chr(cp)
+              }
+            } else {
+              out = out + chr(cp)
+            }
+          } else {
+            out = out + chr(cp)
+          }
+        } else if cp >= 0xDC00 and cp <= 0xDFFF {
+          // lone low surrogate
+          out = out + chr(cp)
+        } else {
+          out = out + chr(cp)
+        }
+      }
+      else { ok = false; break }
+    } else {
+      let o = ord(c)
+      if o < 0x20 { ok = false; break }
+      out = out + c
+      p.i = p.i + 1
+    }
+  }
+  return None
+}
+
+fn parse_number(var p: Parser) -> Opt[Str] {
+  let start = p.i
+  if peek(p) == "-" { p.i = p.i + 1 }
+  if at_end(p) { p.i = start; return None }
+  let c = peek(p)
+  if c == "0" {
+    p.i = p.i + 1
+  } else if c >= "1" and c <= "9" {
+    p.i = p.i + 1
+    while !at_end(p) and is_digit(peek(p)) { p.i = p.i + 1 }
+  } else {
+    p.i = start
+    return None
+  }
+  if !at_end(p) and peek(p) == "." {
+    p.i = p.i + 1
+    if at_end(p) or !is_digit(peek(p)) { p.i = start; return None }
+    while !at_end(p) and is_digit(peek(p)) { p.i = p.i + 1 }
+  }
+  if !at_end(p) and (peek(p) == "e" or peek(p) == "E") {
+    p.i = p.i + 1
+    if !at_end(p) and (peek(p) == "+" or peek(p) == "-") { p.i = p.i + 1 }
+    if at_end(p) or !is_digit(peek(p)) { p.i = start; return None }
+    while !at_end(p) and is_digit(peek(p)) { p.i = p.i + 1 }
+  }
+  return Some(slice(p.s, start, p.i))
+}
+
+fn parse_value(var p: Parser) -> Opt[JVal] {
+  skip_ws(p)
+  if at_end(p) { return None }
+  let c = peek(p)
+  if c == "n" {
+    if slice(p.s, p.i, p.i + 4) == "null" and p.i + 4 <= len(p.s) {
+      p.i = p.i + 4
+      return Some(JNull)
+    }
+    return None
+  }
+  if c == "t" {
+    if p.i + 4 <= len(p.s) and slice(p.s, p.i, p.i + 4) == "true" {
+      p.i = p.i + 4
+      return Some(JBool(true))
+    }
+    return None
+  }
+  if c == "f" {
+    if p.i + 5 <= len(p.s) and slice(p.s, p.i, p.i + 5) == "false" {
+      p.i = p.i + 5
+      return Some(JBool(false))
+    }
+    return None
+  }
+  if c == "\"" {
+    let s = parse_string(p)
+    match s {
+      Some(v) => return Some(JStr(v)),
+      None => return None
+    }
+  }
+  if c == "-" or is_digit(c) {
+    let n = parse_number(p)
+    match n {
+      Some(v) => return Some(JNum(v)),
+      None => return None
+    }
+  }
+  if c == "[" {
+    p.i = p.i + 1
+    skip_ws(p)
+    let elems: List[JVal] = []
+    if !at_end(p) and peek(p) == "]" {
+      p.i = p.i + 1
+      return Some(JArr(elems))
+    }
+    while true {
+      let v = parse_value(p)
+      match v {
+        Some(x) => push(elems, x),
+        None => return None
+      }
+      skip_ws(p)
+      if at_end(p) { return None }
+      let d = peek(p)
+      if d == "," {
+        p.i = p.i + 1
+        skip_ws(p)
+        continue
+      }
+      if d == "]" {
+        p.i = p.i + 1
+        return Some(JArr(elems))
+      }
+      return None
+    }
+  }
+  if c == "{" {
+    p.i = p.i + 1
+    skip_ws(p)
+    let members: List[(Str, JVal)] = []
+    if !at_end(p) and peek(p) == "}" {
+      p.i = p.i + 1
+      return Some(JObj(members))
+    }
+    while true {
+      skip_ws(p)
+      if at_end(p) or peek(p) != "\"" { return None }
+      let k = parse_string(p)
+      match k {
+        None => return None,
+        Some(kv) => {
+          skip_ws(p)
+          if at_end(p) or peek(p) != ":" { return None }
+          p.i = p.i + 1
+          let v = parse_value(p)
+          match v {
+            None => return None,
+            Some(vv) => {
+              // last value wins: remove existing
+              let found = -1
+              for i in range(0, len(members)) {
+                let (mk, _) = members[i]
+                if mk == kv { found = i }
+              }
+              if found >= 0 { remove_at(members, found) }
+              push(members, (kv, vv))
+            }
+          }
+          skip_ws(p)
+          if at_end(p) { return None }
+          let d = peek(p)
+          if d == "," {
+            p.i = p.i + 1
+            continue
+          }
+          if d == "}" {
+            p.i = p.i + 1
+            return Some(JObj(members))
+          }
+          return None
+        }
+      }
+    }
+  }
+  return None
+}
+
+fn parse_json(s: Str) -> Opt[JVal] {
+  let p: Parser = {s: s, i: 0}
+  skip_ws(p)
+  if at_end(p) { return None }
+  let v = parse_value(p)
+  match v {
+    None => return None,
+    Some(vv) => {
+      skip_ws(p)
+      if !at_end(p) { return None }
+      return Some(vv)
+    }
+  }
+}
+
+// UTF-16 code unit comparison for keys.
+fn utf16_units(s: Str) -> List[Int] {
+  let out: List[Int] = []
+  let cs = chars(s)
+  for c in cs {
+    let cp = ord(c)
+    if cp >= 0x10000 {
+      let v = cp - 0x10000
+      let hi = 0xD800 + quot(v, 1024)
+      let lo = 0xDC00 + rem(v, 1024)
+      push(out, hi)
+      push(out, lo)
+    } else {
+      push(out, cp)
+    }
+  }
+  return out
+}
+
+fn cmp_utf16(a: Str, b: Str) -> Int {
+  let ua = utf16_units(a)
+  let ub = utf16_units(b)
+  let la = len(ua)
+  let lb = len(ub)
+  let n = min(la, lb)
+  for i in range(0, n) {
+    if ua[i] < ub[i] { return -1 }
+    if ua[i] > ub[i] { return 1 }
+  }
+  if la < lb { return -1 }
+  if la > lb { return 1 }
+  return 0
+}
+
+fn hex4(n: Int) -> Str {
+  let digits = "0123456789abcdef"
+  let h1 = quot(n, 4096)
+  let r1 = rem(n, 4096)
+  let h2 = quot(r1, 256)
+  let r2 = rem(r1, 256)
+  let h3 = quot(r2, 16)
+  let h4 = rem(r2, 16)
+  return slice(digits, h1, h1 + 1) + slice(digits, h2, h2 + 1) + slice(digits, h3, h3 + 1) + slice(digits, h4, h4 + 1)
+}
+
+fn escape_string(s: Str) -> Str {
+  let out = "\""
+  let cs = chars(s)
+  for c in cs {
+    let cp = ord(c)
+    if c == "\"" { out = out + "\\\"" }
+    else if c == "\\" { out = out + "\\\\" }
+    else if c == "\n" { out = out + "\\n" }
+    else if c == "\t" { out = out + "\\t" }
+    else if c == "\r" { out = out + "\\r" }
+    else if cp < 0x20 or (cp >= 0xD800 and cp <= 0xDFFF) {
+      out = out + "\\u" + hex4(cp)
+    } else {
+      out = out + c
+    }
+  }
+  return out + "\""
+}
+
+fn indent(n: Int) -> Str {
+  return repeat("  ", n)
+}
+
+fn print_val(v: JVal, level: Int) -> Str {
+  match v {
+    JNull => return "null",
+    JBool(b) => { if b { return "true" } else { return "false" } },
+    JNum(n) => return n,
+    JStr(s) => return escape_string(s),
+    JArr(xs) => {
+      if len(xs) == 0 { return "[]" }
+      let out = "[\n"
+      let inner = indent(level + 1)
+      for i in range(0, len(xs)) {
+        out = out + inner + print_val(xs[i], level + 1)
+        if i < len(xs) - 1 { out = out + "," }
+        out = out + "\n"
+      }
+      out = out + indent(level) + "]"
+      return out
+    },
+    JObj(members) => {
+      if len(members) == 0 { return "{}" }
+      // sort by key utf16
+      let sorted = sort_by(members, fn(m) => m.0)
+      // sort_by uses default comparison; but we need UTF-16 comparison.
+      // sort_by with key returning Str uses Vow's Str comparison (code point),
+      // which differs from UTF-16 for non-BMP. So do manual insertion sort.
+      let arr = members
+      let n = len(arr)
+      for i in range(1, n) {
+        let cur = arr[i]
+        let j = i - 1
+        while j >= 0 and cmp_utf16(arr[j].0, cur.0) > 0 {
+          arr[j + 1] = arr[j]
+          j = j - 1
+        }
+        arr[j + 1] = cur
+      }
+      let out = "{\n"
+      let inner = indent(level + 1)
+      for i in range(0, n) {
+        let (k, vv) = arr[i]
+        out = out + inner + escape_string(k) + ": " + print_val(vv, level + 1)
+        if i < n - 1 { out = out + "," }
+        out = out + "\n"
+      }
+      out = out + indent(level) + "}"
+      return out
+    }
+  }
+}
+
+fn main() io {
+  let input = read_all()
+  let parsed = parse_json(input)
+  match parsed {
+    None => print("ERR"),
+    Some(v) => print(print_val(v, 0))
+  }
+}

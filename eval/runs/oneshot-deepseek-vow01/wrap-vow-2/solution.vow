@@ -1,0 +1,93 @@
+// Word-wrap text to a width.
+
+fn parse_width(line: Str) -> Opt[Int] {
+  let s = trim(line)
+  if len(s) == 0 { return None }
+  let n = parse_int(s)
+  match n {
+    None => None,
+    Some(v) => {
+      if v < 1 or v > 200 { return None }
+      if len(s) > 1 and s[0] == "0" { return None }
+      if not all(chars(s), fn(c) => is_digit(c)) { return None }
+      Some(v)
+    }
+  }
+}
+
+fn split_paragraphs(lines: List[Str]) -> List[List[Str]] {
+  var paras: List[List[Str]] = []
+  var cur: List[Str] = []
+  for line in lines {
+    let ws = words(line)
+    if len(ws) == 0 {
+      if len(cur) > 0 {
+        push(paras, cur)
+        cur = []
+      }
+    } else {
+      for w in ws { push(cur, w) }
+    }
+  }
+  if len(cur) > 0 { push(paras, cur) }
+  return paras
+}
+
+fn wrap_paragraph(words: List[Str], W: Int) -> List[Str] {
+  var out: List[Str] = []
+  var cur: Str = ""
+  var curlen = 0
+  for w in words {
+    if len(w) <= W {
+      if curlen == 0 {
+        cur = w
+        curlen = len(w)
+      } else if curlen + 1 + len(w) <= W {
+        cur = cur + " " + w
+        curlen = curlen + 1 + len(w)
+      } else {
+        push(out, cur)
+        cur = w
+        curlen = len(w)
+      }
+    } else {
+      if curlen > 0 {
+        push(out, cur)
+        cur = ""
+        curlen = 0
+      }
+      var rest = w
+      while len(rest) > W {
+        push(out, slice(rest, 0, W))
+        rest = slice(rest, W, len(rest))
+      }
+      cur = rest
+      curlen = len(rest)
+    }
+  }
+  if curlen > 0 { push(out, cur) }
+  return out
+}
+
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 {
+    print("ERR")
+    return
+  }
+  let w = parse_width(lines[0])
+  match w {
+    None => print("ERR"),
+    Some(W) => {
+      let rest = slice(lines, 1, len(lines))
+      let paras = split_paragraphs(rest)
+      var first = true
+      for p in paras {
+        if not first { print("") }
+        first = false
+        let wrapped = wrap_paragraph(p, W)
+        for ln in wrapped { print(ln) }
+      }
+    }
+  }
+}

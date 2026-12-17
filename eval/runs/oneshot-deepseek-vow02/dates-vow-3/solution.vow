@@ -1,0 +1,189 @@
+type Date = {y: Int, m: Int, d: Int}
+
+fn is_leap(y: Int) -> Bool {
+  if rem(y, 4) != 0 { return false }
+  if rem(y, 100) != 0 { return true }
+  return rem(y, 400) == 0
+}
+
+fn days_in_month(y: Int, m: Int) -> Int {
+  if m == 2 {
+    if is_leap(y) { return 29 }
+    return 28
+  }
+  if m == 4 or m == 6 or m == 9 or m == 11 { return 30 }
+  return 31
+}
+
+fn valid_date(y: Int, m: Int, d: Int) -> Bool {
+  if y < 1 or y > 9999 { return false }
+  if m < 1 or m > 12 { return false }
+  if d < 1 { return false }
+  if d > days_in_month(y, m) { return false }
+  return true
+}
+
+fn days_before_year(y: Int) -> Int {
+  let yy = y - 1
+  return yy * 365 + quot(yy, 4) - quot(yy, 100) + quot(yy, 400)
+}
+
+fn day_of_year(y: Int, m: Int, d: Int) -> Int {
+  let acc = 0
+  let i = 1
+  while i < m {
+    acc = acc + days_in_month(y, i)
+    i = i + 1
+  }
+  return acc + d
+}
+
+fn to_ordinal(y: Int, m: Int, d: Int) -> Int {
+  return days_before_year(y) + day_of_year(y, m, d)
+}
+
+fn from_ordinal(n: Int) -> Date {
+  let y = 1
+  let lo = 1
+  let hi = 9999
+  while lo <= hi {
+    let mid = fdiv(lo + hi, 2)
+    if days_before_year(mid) < n {
+      y = mid
+      lo = mid + 1
+    } else {
+      hi = mid - 1
+    }
+  }
+  let rem_days = n - days_before_year(y)
+  let m = 1
+  while rem_days > days_in_month(y, m) {
+    rem_days = rem_days - days_in_month(y, m)
+    m = m + 1
+  }
+  return {y: y, m: m, d: rem_days}
+}
+
+fn pad2(n: Int) -> Str {
+  if n < 10 { return "0" + str(n) }
+  return str(n)
+}
+
+fn pad4(n: Int) -> Str {
+  let s = str(n)
+  while len(s) < 4 { s = "0" + s }
+  return s
+}
+
+fn fmt_date(dt: Date) -> Str {
+  return pad4(dt.y) + "-" + pad2(dt.m) + "-" + pad2(dt.d)
+}
+
+fn parse_date(s: Str) -> Opt[Date] {
+  if len(s) != 10 { return None }
+  if s[4] != "-" or s[7] != "-" { return None }
+  let ys = slice(s, 0, 4)
+  let ms = slice(s, 5, 7)
+  let ds = slice(s, 8, 10)
+  if not all(chars(ys), fn(c) => is_digit(c)) { return None }
+  if not all(chars(ms), fn(c) => is_digit(c)) { return None }
+  if not all(chars(ds), fn(c) => is_digit(c)) { return None }
+  let y = unwrap_or(parse_int(ys), -1)
+  let m = unwrap_or(parse_int(ms), -1)
+  let d = unwrap_or(parse_int(ds), -1)
+  if y < 0 or m < 0 or d < 0 { return None }
+  if not valid_date(y, m, d) { return None }
+  return Some({y: y, m: m, d: d})
+}
+
+fn parse_int_strict(s: Str) -> Opt[Int] {
+  if len(s) == 0 { return None }
+  let start = 0
+  if s[0] == "-" {
+    if len(s) == 1 { return None }
+    start = 1
+  }
+  let i = start
+  while i < len(s) {
+    if not is_digit(s[i]) { return None }
+    i = i + 1
+  }
+  return parse_int(s)
+}
+
+fn weekday_name(o: Int) -> Str {
+  let k = fmod(o - 1, 7)
+  if k == 0 { return "Monday" }
+  if k == 1 { return "Tuesday" }
+  if k == 2 { return "Wednesday" }
+  if k == 3 { return "Thursday" }
+  if k == 4 { return "Friday" }
+  if k == 5 { return "Saturday" }
+  return "Sunday"
+}
+
+fn process_line(line: Str) -> Str {
+  let parts = split(line, " ")
+  if len(parts) == 3 {
+    if parts[1] == "+" {
+      match parse_date(parts[0]) {
+        Some(d) => {
+          match parse_int_strict(parts[2]) {
+            Some(n) => {
+              let o = to_ordinal(d.y, d.m, d.d) + n
+              if o >= 1 and o <= to_ordinal(9999, 12, 31) {
+                return fmt_date(from_ordinal(o))
+              }
+              return "ERR"
+            }
+            None => { return "ERR" }
+          }
+        }
+        None => { return "ERR" }
+      }
+    }
+    if parts[1] == "-" {
+      match parse_date(parts[0]) {
+        Some(d1) => {
+          match parse_date(parts[2]) {
+            Some(d2) => {
+              return str(to_ordinal(d1.y, d1.m, d1.d) - to_ordinal(d2.y, d2.m, d2.d))
+            }
+            None => { return "ERR" }
+          }
+        }
+        None => { return "ERR" }
+      }
+    }
+  }
+  if len(parts) == 2 {
+    if parts[0] == "weekday" {
+      match parse_date(parts[1]) {
+        Some(d) => {
+          return weekday_name(to_ordinal(d.y, d.m, d.d))
+        }
+        None => { return "ERR" }
+      }
+    }
+  }
+  return "ERR"
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    if len(trim(line)) == 0 { continue }
+    print(process_line(line))
+  }
+}
+
+example process_line("2024-02-28 + 2") == "2024-03-01"
+example process_line("2024-03-01 - 2023-03-01") == "366"
+example process_line("weekday 2024-01-01") == "Monday"
+example process_line("2023-02-29 + 1") == "ERR"
+example process_line("0001-01-01 - 0001-01-01") == "0"
+example process_line("9999-12-31 + 1") == "ERR"
+example process_line("0001-01-01 - 1") == "ERR"
+example process_line("2024-01-01 + -1") == "2023-12-31"
+example process_line("2000-02-29 + 0") == "2000-02-29"
+example process_line("1900-02-29 + 0") == "ERR"

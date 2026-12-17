@@ -1,0 +1,2 @@
+{"ts": 1797466915.283211, "static_ok": false, "static_s": 0.022, "passed": 0, "total": 1, "src_bytes": 1800, "diag": "error[E210] at solution.vow:9:14: type mismatch in '<=': expected Int, found Opt[Int]\n  fix: unwrap the Opt with match, unwrap_or(o, default) or is_some(o)\nerror[E230] at solution.vow:77:36: '%' is not defined on Int\n  fix: use rem(a, b) (sign of a) or fmod(a, b) (sign of b)\n2 errors; nothing was run\n"}
+{"ts": 1797466918.698806, "static_ok": true, "static_s": 0.028, "passed": 0, "total": 1, "src_bytes": 1917}

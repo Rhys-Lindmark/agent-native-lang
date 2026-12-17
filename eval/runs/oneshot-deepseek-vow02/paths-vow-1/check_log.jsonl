@@ -1,0 +1,2 @@
+{"ts": 1797466926.811051, "static_ok": false, "static_s": 0.022, "passed": 0, "total": 1, "src_bytes": 1851, "diag": "error[E230] at solution.vow:38:44: '%' is not defined on Int\n  fix: use rem(a, b) (sign of a) or fmod(a, b) (sign of b)\n1 error; nothing was run\n"}
+{"ts": 1797466931.323571, "static_ok": true, "static_s": 0.027, "passed": 1, "total": 1, "src_bytes": 1853}

@@ -1,0 +1,31 @@
+fn parse_line(s: Str) -> Opt[Int] {
+  let t = trim(s)
+  if len(t) == 0 { return None }
+  return parse_int(t)
+}
+
+fn main() io {
+  let lines = read_lines()
+  let total = 0
+  let best = 0
+  let running = 0
+  for line in lines {
+    match parse_line(line) {
+      Some(x) => {
+        total = total + x
+        running = running + x
+        if running > best { best = running }
+      }
+      None => {}
+    }
+  }
+  print(total)
+  print(best)
+}
+
+example parse_line("3") == Some(3)
+example parse_line("  -10 ") == Some(-10)
+example parse_line("") == None
+example parse_line("   ") == None
+
+law parse_int_roundtrip(x: Int) => parse_int(str(x)) == Some(x)

@@ -1,0 +1,358 @@
+type JVal = JNull | JBool(Bool) | JNum(Str) | JStr(List[Int]) | JArr(List[JVal]) | JObj(List[(List[Int], JVal)])
+
+type PState = {s: Str, i: Int}
+
+fn is_ws(c: Str) -> Bool {
+  return c == " " or c == "\t" or c == "\r" or c == "\n"
+}
+
+fn skip_ws(p: PState) {
+  while p.i < len(p.s) and is_ws(p.s[p.i]) {
+    p.i = p.i + 1
+  }
+}
+
+fn peek(p: PState) -> Str {
+  if p.i >= len(p.s) { return "" }
+  return p.s[p.i]
+}
+
+fn at_end(p: PState) -> Bool {
+  return p.i >= len(p.s)
+}
+
+fn hex_val(c: Str) -> Int {
+  let n = ord(c)
+  if n >= 48 and n <= 57 { return n - 48 }
+  if n >= 97 and n <= 102 { return n - 87 }
+  if n >= 65 and n <= 70 { return n - 55 }
+  return -1
+}
+
+fn parse_string(p: PState) -> Opt[List[Int]] {
+  if peek(p) != "\"" { return None }
+  p.i = p.i + 1
+  let out: List[Int] = []
+  while true {
+    if at_end(p) { return None }
+    let c = p.s[p.i]
+    let n = ord(c)
+    if c == "\"" {
+      p.i = p.i + 1
+      return Some(out)
+    }
+    if n < 32 { return None }
+    if c == "\\" {
+      p.i = p.i + 1
+      if at_end(p) { return None }
+      let e = p.s[p.i]
+      p.i = p.i + 1
+      if e == "\"" { push(out, 34) }
+      else if e == "\\" { push(out, 92) }
+      else if e == "/" { push(out, 47) }
+      else if e == "b" { push(out, 8) }
+      else if e == "f" { push(out, 12) }
+      else if e == "n" { push(out, 10) }
+      else if e == "r" { push(out, 13) }
+      else if e == "t" { push(out, 9) }
+      else if e == "u" {
+        if p.i + 4 > len(p.s) { return None }
+        let h1 = hex_val(p.s[p.i])
+        let h2 = hex_val(p.s[p.i + 1])
+        let h3 = hex_val(p.s[p.i + 2])
+        let h4 = hex_val(p.s[p.i + 3])
+        if h1 < 0 or h2 < 0 or h3 < 0 or h4 < 0 { return None }
+        p.i = p.i + 4
+        let cp = h1 * 4096 + h2 * 256 + h3 * 16 + h4
+        push(out, cp)
+      }
+      else { return None }
+    } else {
+      let cp = ord(c)
+      if cp > 0xFFFF {
+        let v = cp - 0x10000
+        push(out, 0xD800 + quot(v, 0x400))
+        push(out, 0xDC00 + rem(v, 0x400))
+      } else {
+        push(out, cp)
+      }
+      p.i = p.i + 1
+    }
+  }
+  return None
+}
+
+fn parse_number(p: PState) -> Opt[Str] {
+  let start = p.i
+  let s = p.s
+  let n = len(s)
+  if p.i < n and s[p.i] == "-" { p.i = p.i + 1 }
+  if p.i >= n { p.i = start; return None }
+  if s[p.i] == "0" {
+    p.i = p.i + 1
+    if p.i < n and is_digit(s[p.i]) { p.i = start; return None }
+  } else if is_digit(s[p.i]) {
+    while p.i < n and is_digit(s[p.i]) { p.i = p.i + 1 }
+  } else {
+    p.i = start
+    return None
+  }
+  if p.i < n and s[p.i] == "." {
+    p.i = p.i + 1
+    if p.i >= n or not is_digit(s[p.i]) { p.i = start; return None }
+    while p.i < n and is_digit(s[p.i]) { p.i = p.i + 1 }
+  }
+  if p.i < n and (s[p.i] == "e" or s[p.i] == "E") {
+    p.i = p.i + 1
+    if p.i < n and (s[p.i] == "+" or s[p.i] == "-") { p.i = p.i + 1 }
+    if p.i >= n or not is_digit(s[p.i]) { p.i = start; return None }
+    while p.i < n and is_digit(s[p.i]) { p.i = p.i + 1 }
+  }
+  return Some(slice(s, start, p.i))
+}
+
+fn parse_literal(p: PState, lit: Str) -> Bool {
+  let n = len(lit)
+  if p.i + n > len(p.s) { return false }
+  if slice(p.s, p.i, p.i + n) != lit { return false }
+  p.i = p.i + n
+  return true
+}
+
+fn parse_value(p: PState) -> Opt[JVal] {
+  skip_ws(p)
+  if at_end(p) { return None }
+  let c = peek(p)
+  if c == "\"" {
+    let r = parse_string(p)
+    match r {
+      Some(s) => { return Some(JStr(s)) }
+      None => { return None }
+    }
+  }
+  if c == "{" {
+    p.i = p.i + 1
+    let members: List[(List[Int], JVal)] = []
+    skip_ws(p)
+    if peek(p) == "}" {
+      p.i = p.i + 1
+      return Some(JObj(members))
+    }
+    while true {
+      skip_ws(p)
+      let kr = parse_string(p)
+      match kr {
+        None => { return None }
+        Some(k) => {
+          skip_ws(p)
+          if peek(p) != ":" { return None }
+          p.i = p.i + 1
+          let vr = parse_value(p)
+          match vr {
+            None => { return None }
+            Some(v) => {
+              push(members, (k, v))
+            }
+          }
+        }
+      }
+      skip_ws(p)
+      let nc = peek(p)
+      if nc == "," {
+        p.i = p.i + 1
+      } else if nc == "}" {
+        p.i = p.i + 1
+        return Some(JObj(members))
+      } else {
+        return None
+      }
+    }
+  }
+  if c == "[" {
+    p.i = p.i + 1
+    let elems: List[JVal] = []
+    skip_ws(p)
+    if peek(p) == "]" {
+      p.i = p.i + 1
+      return Some(JArr(elems))
+    }
+    while true {
+      let vr = parse_value(p)
+      match vr {
+        None => { return None }
+        Some(v) => {
+          push(elems, v)
+        }
+      }
+      skip_ws(p)
+      let nc = peek(p)
+      if nc == "," {
+        p.i = p.i + 1
+      } else if nc == "]" {
+        p.i = p.i + 1
+        return Some(JArr(elems))
+      } else {
+        return None
+      }
+    }
+  }
+  if c == "t" {
+    if parse_literal(p, "true") { return Some(JBool(true)) }
+    return None
+  }
+  if c == "f" {
+    if parse_literal(p, "false") { return Some(JBool(false)) }
+    return None
+  }
+  if c == "n" {
+    if parse_literal(p, "null") { return Some(JNull) }
+    return None
+  }
+  if c == "-" or is_digit(c) {
+    let nr = parse_number(p)
+    match nr {
+      Some(t) => { return Some(JNum(t)) }
+      None => { return None }
+    }
+  }
+  return None
+}
+
+fn hex4(n: Int) -> Str {
+  let digits = "0123456789abcdef"
+  let d1 = quot(n, 4096)
+  let r1 = rem(n, 4096)
+  let d2 = quot(r1, 256)
+  let r2 = rem(r1, 256)
+  let d3 = quot(r2, 16)
+  let d4 = rem(r2, 16)
+  return chars(digits)[d1] + chars(digits)[d2] + chars(digits)[d3] + chars(digits)[d4]
+}
+
+fn escape_char(c: Str, u: Int) -> Str {
+  if c == "\"" { return "\\\"" }
+  if c == "\\" { return "\\\\" }
+  if u == 10 { return "\\n" }
+  if u == 9 { return "\\t" }
+  if u == 13 { return "\\r" }
+  if u < 32 { return "\\u" + hex4(u) }
+  return c
+}
+
+fn encode_string(cus: List[Int]) -> Str {
+  let out: List[Str] = ["\""]
+  let i = 0
+  let n = len(cus)
+  while i < n {
+    let u = cus[i]
+    if u >= 0xD800 and u <= 0xDBFF and i + 1 < n and cus[i + 1] >= 0xDC00 and cus[i + 1] <= 0xDFFF {
+      let full = 0x10000 + (u - 0xD800) * 0x400 + (cus[i + 1] - 0xDC00)
+      let c = chr(full)
+      push(out, escape_char(c, full))
+      i = i + 2
+    } else if u >= 0xD800 and u <= 0xDFFF {
+      push(out, "\\u" + hex4(u))
+      i = i + 1
+    } else {
+      let c = chr(u)
+      push(out, escape_char(c, u))
+      i = i + 1
+    }
+  }
+  push(out, "\"")
+  return join(out, "")
+}
+
+fn pad5(n: Int) -> Str {
+  let s = str(n)
+  return repeat("0", 5 - len(s)) + s
+}
+
+fn key_ser(cus: List[Int]) -> Str {
+  return join(map(cus, fn(u) => pad5(u)), ",")
+}
+
+fn normalize_obj(members: List[(List[Int], JVal)]) -> List[(List[Int], JVal)] {
+  let m: Map[Str, JVal] = {}
+  let keymap: Map[Str, List[Int]] = {}
+  for (k, v) in members {
+    let ks = key_ser(k)
+    m[ks] = v
+    keymap[ks] = k
+  }
+  let ks_list = keys(m)
+  let sorted = sort_by(ks_list, fn(s) => s)
+  let out: List[(List[Int], JVal)] = []
+  for s in sorted {
+    push(out, (keymap[s], m[s]))
+  }
+  return out
+}
+
+fn render(v: JVal, indent: Int, out: List[Str]) {
+  match v {
+    JNull => { push(out, "null") }
+    JBool(b) => { if b { push(out, "true") } else { push(out, "false") } }
+    JNum(t) => { push(out, t) }
+    JStr(s) => { push(out, encode_string(s)) }
+    JArr(xs) => {
+      if len(xs) == 0 {
+        push(out, "[]")
+      } else {
+        push(out, "[\n")
+        let inner = indent + 2
+        let i = 0
+        let n = len(xs)
+        while i < n {
+          push(out, repeat(" ", inner))
+          render(xs[i], inner, out)
+          if i + 1 < n { push(out, ",\n") } else { push(out, "\n") }
+          i = i + 1
+        }
+        push(out, repeat(" ", indent))
+        push(out, "]")
+      }
+    }
+    JObj(ms) => {
+      let norm = normalize_obj(ms)
+      if len(norm) == 0 {
+        push(out, "{}")
+      } else {
+        push(out, "{\n")
+        let inner = indent + 2
+        let i = 0
+        let n = len(norm)
+        while i < n {
+          let (k, v) = norm[i]
+          push(out, repeat(" ", inner))
+          push(out, encode_string(k))
+          push(out, ": ")
+          render(v, inner, out)
+          if i + 1 < n { push(out, ",\n") } else { push(out, "\n") }
+          i = i + 1
+        }
+        push(out, repeat(" ", indent))
+        push(out, "}")
+      }
+    }
+  }
+}
+
+fn main() io {
+  let input = read_all()
+  let p: PState = {s: input, i: 0}
+  let r = parse_value(p)
+  match r {
+    None => { print("ERR") }
+    Some(v) => {
+      skip_ws(p)
+      if not at_end(p) {
+        print("ERR")
+      } else {
+        let out: List[Str] = []
+        render(v, 0, out)
+        print(join(out, ""))
+      }
+    }
+  }
+}

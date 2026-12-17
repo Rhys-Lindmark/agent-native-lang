@@ -1,0 +1,2 @@
+{"ts": 1797466907.575965, "static_ok": false, "static_s": 0.022, "passed": 0, "total": 2, "src_bytes": 2381, "diag": "error[E204] at solution.vow:1:24: unknown type 'Parser'\n  fix: built-in types: Int Bool Str List[T] Map[K, V] Opt[T]\n1 error; nothing was run\n"}
+{"ts": 1797466914.5819361, "static_ok": true, "static_s": 0.037, "passed": 2, "total": 2, "src_bytes": 9688}

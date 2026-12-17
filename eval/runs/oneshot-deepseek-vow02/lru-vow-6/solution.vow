@@ -1,0 +1,55 @@
+type Entry = {key: Str, val: Str}
+
+fn find_idx(xs: List[Entry], k: Str) -> Int {
+  let i = 0
+  while i < len(xs) {
+    if xs[i].key == k { return i }
+    i = i + 1
+  }
+  return -1
+}
+
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 { return }
+  let cap = unwrap_or(parse_int(lines[0]), 0)
+  var entries: List[Entry] = []
+  let n = len(lines)
+  let i = 1
+  while i < n {
+    let line = lines[i]
+    let parts = words(line)
+    if len(parts) == 0 {
+      i = i + 1
+      continue
+    }
+    let cmd = parts[0]
+    if cmd == "GET" {
+      let k = parts[1]
+      let idx = find_idx(entries, k)
+      if idx < 0 {
+        print("-1")
+      } else {
+        let e = entries[idx]
+        print(e.val)
+        // move to end (most recently used)
+        remove_at(entries, idx)
+        push(entries, e)
+      }
+    } else if cmd == "PUT" {
+      let k = parts[1]
+      let v = parts[2]
+      if cap > 0 {
+        let idx = find_idx(entries, k)
+        if idx >= 0 {
+          remove_at(entries, idx)
+        }
+        push(entries, {key: k, val: v})
+        while len(entries) > cap {
+          remove_at(entries, 0)
+        }
+      }
+    }
+    i = i + 1
+  }
+}

@@ -1,0 +1,158 @@
+// Topological sort with lexicographic tie-breaking.
+
+type Graph = {deps: Map[Str, List[Str]], nodes: List[Str]}
+
+fn parse_lines(lines: List[Str]) -> Graph
+  requires all(lines, fn(l) => true)
+{
+  let deps: Map[Str, List[Str]] = {}
+  let nodes: List[Str] = []
+  let seen: Map[Str, Bool] = {}
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 { continue }
+    let colon = find(t, ":")
+    if colon < 0 { continue }
+    let name = trim(slice(t, 0, colon))
+    let rest = trim(slice(t, colon + 1, len(t)))
+    let ds = words(rest)
+    if not has(seen, name) {
+      seen[name] = true
+      push(nodes, name)
+    }
+    if not has(deps, name) {
+      deps[name] = []
+    }
+    let existing = deps[name]
+    for d in ds {
+      if not contains(existing, d) {
+        push(existing, d)
+      }
+      if not has(seen, d) {
+        seen[d] = true
+        push(nodes, d)
+      }
+    }
+  }
+  return {deps: deps, nodes: nodes}
+}
+
+fn topo(g: Graph) -> Opt[List[Str]]
+  requires all(g.nodes, fn(n) => has(g.deps, n))
+{
+  let indeg: Map[Str, Int] = {}
+  for n in g.nodes {
+    indeg[n] = 0
+  }
+  for n in g.nodes {
+    for d in g.deps[n] {
+      indeg[d] = get_or(indeg, d, 0) + 1
+    }
+  }
+  let rev: Map[Str, List[Str]] = {}
+  for n in g.nodes {
+    rev[n] = []
+  }
+  for n in g.nodes {
+    for d in g.deps[n] {
+      push(rev[d], n)
+    }
+  }
+  let ready: List[Str] = []
+  for n in g.nodes {
+    if indeg[n] == 0 {
+      push(ready, n)
+    }
+  }
+  let result: List[Str] = []
+  while len(ready) > 0 {
+    let sorted = sort(ready)
+    let next = sorted[0]
+    let idx = index_of(ready, next)
+    let _ = remove_at(ready, idx)
+    push(result, next)
+    for m in rev[next] {
+      indeg[m] = indeg[m] - 1
+      if indeg[m] == 0 {
+        push(ready, m)
+      }
+    }
+  }
+  if len(result) != len(g.nodes) {
+    return None
+  }
+  return Some(result)
+}
+
+fn solve(input: Str) -> Str
+  requires true
+{
+  let lines = split(input, "\n")
+  let g = parse_lines(lines)
+  let r = topo(g)
+  match r {
+    None => { return "CYCLE" }
+    Some(order) => {
+      let parts: List[Str] = []
+      for n in order {
+        push(parts, n)
+      }
+      return join(parts, "\n")
+    }
+  }
+}
+
+fn main() io {
+  let input = read_all()
+  let out = solve(input)
+  if len(out) > 0 {
+    print(out)
+  }
+}
+
+// ---- examples ----
+
+example parse_lines(["build: compile test", "test: compile", "compile:"]) ==
+  {deps: {"build": ["compile", "test"], "test": ["compile"], "compile": []},
+   nodes: ["build", "compile", "test"]}
+
+example solve("build: compile test\ntest: compile\ncompile:\n") == "compile\ntest\nbuild"
+example solve("a: b\nb: a\n") == "CYCLE"
+example solve("") == ""
+example solve("\n\n") == ""
+example solve("x:\n") == "x"
+example solve("a: a\n") == "CYCLE"
+example solve("b: a\na:\n") == "a\nb"
+example solve("z: y\ny: x\nx:\n") == "x\ny\nz"
+example solve("m: k\nk:\nn:\n") == "k\nm\nn"
+example solve("b:\na:\n") == "a\nb"
+example solve("c: a b\na:\nb:\n") == "a\nb\nc"
+example solve("a: b\nb: c\nc: a\n") == "CYCLE"
+
+// ---- laws ----
+
+law topo_length(g: Graph)
+  requires all(g.nodes, fn(n) => has(g.deps, n))
+  => match topo(g) {
+       None => true,
+       Some(order) => len(order) == len(g.nodes)
+     }
+
+law topo_deps_before(g: Graph)
+  requires all(g.nodes, fn(n) => has(g.deps, n))
+  => match topo(g) {
+       None => true,
+       Some(order) => all(g.nodes, fn(n) =>
+         all(g.deps[n], fn(d) => index_of(order, d) < index_of(order, n)))
+     }
+
+law solve_no_cycle_prints_all(input: Str)
+  requires true
+  => match topo(parse_lines(split(input, "\n"))) {
+       None => solve(input) == "CYCLE",
+       Some(order) => len(order) == 0 or solve(input) != "CYCLE"
+     }
+
+law solve_empty(input: Str)
+  requires len(trim(input)) == 0
+  => solve(input) == ""

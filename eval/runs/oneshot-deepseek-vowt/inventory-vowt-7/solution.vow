@@ -1,0 +1,239 @@
+type OrderState = Reserved | Shipped | Cancelled
+type Order = {sku: Str, qty: Int, state: OrderState}
+type Stock = {qty: Int, reserved: Int}
+
+fn parse_qty(s: Str) -> Opt[Int] {
+  if len(s) == 0 { return None }
+  if s == "0" { return None }
+  if s[0] == "0" { return None }
+  let cs = chars(s)
+  var ok = true
+  for c in cs {
+    if not is_digit(c) { ok = false }
+  }
+  if not ok { return None }
+  return parse_int(s)
+}
+
+fn is_bad_qty(s: Str) -> Bool {
+  match parse_qty(s) {
+    Some(_) => false,
+    None => true
+  }
+}
+
+fn handle_add(var stocks: Map[Str, Stock], sku: Str, q: Str) -> Str {
+  if is_bad_qty(q) { return "ERR qty" }
+  let n = unwrap_or(parse_qty(q), 0)
+  match get(stocks, sku) {
+    Some(st) => {
+      st.qty = st.qty + n
+      return "OK"
+    },
+    None => {
+      stocks[sku] = {qty: n, reserved: 0}
+      return "OK"
+    }
+  }
+}
+
+fn handle_reserve(var orders: Map[Str, Order], var stocks: Map[Str, Stock],
+                  order: Str, sku: Str, q: Str) -> Str {
+  if has(orders, order) { return "ERR order exists" }
+  if is_bad_qty(q) { return "ERR qty" }
+  let n = unwrap_or(parse_qty(q), 0)
+  match get(stocks, sku) {
+    None => { return "ERR unknown sku" },
+    Some(st) => {
+      let avail = st.qty - st.reserved
+      if n > avail { return "ERR insufficient" }
+      st.reserved = st.reserved + n
+      orders[order] = {sku: sku, qty: n, state: Reserved}
+      return "OK"
+    }
+  }
+}
+
+fn handle_ship(var orders: Map[Str, Order], var stocks: Map[Str, Stock], order: Str) -> Str {
+  match get(orders, order) {
+    None => { return "ERR unknown order" },
+    Some(o) => {
+      match o.state {
+        Reserved => {
+          let st = stocks[o.sku]
+          st.qty = st.qty - o.qty
+          st.reserved = st.reserved - o.qty
+          o.state = Shipped
+          return "OK"
+        },
+        _ => { return "ERR not reserved" }
+      }
+    }
+  }
+}
+
+fn handle_cancel(var orders: Map[Str, Order], var stocks: Map[Str, Stock], order: Str) -> Str {
+  match get(orders, order) {
+    None => { return "ERR unknown order" },
+    Some(o) => {
+      match o.state {
+        Reserved => {
+          let st = stocks[o.sku]
+          st.reserved = st.reserved - o.qty
+          o.state = Cancelled
+          return "OK"
+        },
+        _ => { return "ERR not reserved" }
+      }
+    }
+  }
+}
+
+fn handle_stock(stocks: Map[Str, Stock], sku: Str) -> Str {
+  match get(stocks, sku) {
+    None => { return "ERR unknown sku" },
+    Some(st) => {
+      let avail = st.qty - st.reserved
+      return str(avail) + " " + str(st.reserved)
+    }
+  }
+}
+
+fn process_line(line: Str, var orders: Map[Str, Order], var stocks: Map[Str, Stock]) -> Str {
+  let toks = words(line)
+  if len(toks) == 0 { return "" }
+  let cmd = toks[0]
+  if cmd == "ADD" {
+    if len(toks) != 3 { return "ERR bad command" }
+    return handle_add(stocks, toks[1], toks[2])
+  }
+  if cmd == "RESERVE" {
+    if len(toks) != 4 { return "ERR bad command" }
+    return handle_reserve(orders, stocks, toks[1], toks[2], toks[3])
+  }
+  if cmd == "SHIP" {
+    if len(toks) != 2 { return "ERR bad command" }
+    return handle_ship(orders, stocks, toks[1])
+  }
+  if cmd == "CANCEL" {
+    if len(toks) != 2 { return "ERR bad command" }
+    return handle_cancel(orders, stocks, toks[1])
+  }
+  if cmd == "STOCK" {
+    if len(toks) != 2 { return "ERR bad command" }
+    return handle_stock(stocks, toks[1])
+  }
+  return "ERR bad command"
+}
+
+fn main() io {
+  let lines = read_lines()
+  let orders: Map[Str, Order] = {}
+  let stocks: Map[Str, Stock] = {}
+  for line in lines {
+    if trim(line) == "" { continue }
+    let r = process_line(line, orders, stocks)
+    if r != "" { print(r) }
+  }
+}
+
+// ---------- examples ----------
+
+example is_bad_qty("5") == false
+example is_bad_qty("05") == true
+example is_bad_qty("+5") == true
+example is_bad_qty("0") == true
+example is_bad_qty("-1") == true
+example is_bad_qty("") == true
+example is_bad_qty("abc") == true
+
+fn run_cmds(cmds: List[Str]) -> List[Str] {
+  let orders: Map[Str, Order] = {}
+  let stocks: Map[Str, Stock] = {}
+  let out: List[Str] = []
+  for line in cmds {
+    let r = process_line(line, orders, stocks)
+    if r != "" { push(out, r) }
+  }
+  return out
+}
+
+example run_cmds(["ADD a 5", "RESERVE o1 a 3", "STOCK a", "RESERVE o2 a 3",
+                  "SHIP o1", "STOCK a"])
+  == ["OK", "OK", "2 3", "ERR insufficient", "OK", "2 0"]
+
+example run_cmds(["ADD a 5", "ADD a 2", "STOCK a"]) == ["OK", "OK", "7 0"]
+example run_cmds(["STOCK a"]) == ["ERR unknown sku"]
+example run_cmds(["ADD a 05"]) == ["ERR qty"]
+example run_cmds(["ADD a 0"]) == ["ERR qty"]
+example run_cmds(["ADD a -1"]) == ["ERR qty"]
+example run_cmds(["ADD a +5"]) == ["ERR qty"]
+example run_cmds(["ADD a"]) == ["ERR bad command"]
+example run_cmds(["ADD a 1 2"]) == ["ERR bad command"]
+example run_cmds(["FOO a 1"]) == ["ERR bad command"]
+example run_cmds(["RESERVE o1 a 1"]) == ["ERR unknown sku"]
+example run_cmds(["ADD a 5", "RESERVE o1 a 2", "RESERVE o1 a 1"])
+  == ["OK", "OK", "ERR order exists"]
+example run_cmds(["ADD a 5", "RESERVE o1 a 05"]) == ["OK", "ERR qty"]
+example run_cmds(["ADD a 5", "RESERVE o1 a 6"]) == ["OK", "ERR insufficient"]
+example run_cmds(["SHIP o1"]) == ["ERR unknown order"]
+example run_cmds(["CANCEL o1"]) == ["ERR unknown order"]
+example run_cmds(["ADD a 5", "RESERVE o1 a 2", "SHIP o1", "SHIP o1"])
+  == ["OK", "OK", "OK", "ERR not reserved"]
+example run_cmds(["ADD a 5", "RESERVE o1 a 2", "CANCEL o1", "CANCEL o1"])
+  == ["OK", "OK", "OK", "ERR not reserved"]
+example run_cmds(["ADD a 5", "RESERVE o1 a 2", "CANCEL o1", "RESERVE o1 a 1"])
+  == ["OK", "OK", "OK", "ERR order exists"]
+example run_cmds(["ADD a 5", "RESERVE o1 a 2", "CANCEL o1", "STOCK a"])
+  == ["OK", "OK", "OK", "5 0"]
+example run_cmds(["ADD a 5", "RESERVE o1 a 2", "SHIP o1", "CANCEL o1"])
+  == ["OK", "OK", "OK", "ERR not reserved"]
+example run_cmds(["ADD a 5", "RESERVE o1 a 2", "SHIP o1", "RESERVE o1 a 1"])
+  == ["OK", "OK", "OK", "ERR order exists"]
+
+// ---------- laws ----------
+
+law qty_roundtrip(s: Str)
+  requires not is_bad_qty(s)
+  => unwrap_or(parse_qty(s), 0) > 0
+
+law add_increases_stock(n1: Int, n2: Int)
+  requires n1 > 0 and n2 > 0
+  => {
+    let stocks: Map[Str, Stock] = {}
+    let _ = handle_add(stocks, "x", str(n1))
+    let _ = handle_add(stocks, "x", str(n2))
+    stocks["x"].qty == n1 + n2
+  }
+
+law reserve_then_cancel_restores(n: Int, q: Int)
+  requires n > 0 and q > 0 and q <= n
+  => {
+    let orders: Map[Str, Order] = {}
+    let stocks: Map[Str, Stock] = {}
+    let _ = handle_add(stocks, "x", str(n))
+    let _ = handle_reserve(orders, stocks, "o", "x", str(q))
+    let _ = handle_cancel(orders, stocks, "o")
+    stocks["x"].qty == n and stocks["x"].reserved == 0
+  }
+
+law reserve_then_ship_reduces_stock(n: Int, q: Int)
+  requires n > 0 and q > 0 and q <= n
+  => {
+    let orders: Map[Str, Order] = {}
+    let stocks: Map[Str, Stock] = {}
+    let _ = handle_add(stocks, "x", str(n))
+    let _ = handle_reserve(orders, stocks, "o", "x", str(q))
+    let _ = handle_ship(orders, stocks, "o")
+    stocks["x"].qty == n - q and stocks["x"].reserved == 0
+  }
+
+law reserved_never_exceeds_qty(n: Int, q: Int)
+  requires n > 0 and q > 0
+  => {
+    let orders: Map[Str, Order] = {}
+    let stocks: Map[Str, Stock] = {}
+    let _ = handle_add(stocks, "x", str(n))
+    let _ = handle_reserve(orders, stocks, "o", "x", str(q))
+    stocks["x"].reserved <= stocks["x"].qty
+  }

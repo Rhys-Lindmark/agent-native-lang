@@ -1,0 +1,206 @@
+// CSV parser: parse a full CSV text into a list of records (each a list of fields).
+// Returns None if invalid.
+
+type Parser = {s: Str, i: Int, n: Int}
+
+fn peek(p: Parser) -> Int {
+  if p.i >= p.n { return -1 }
+  return ord(slice(p.s, p.i, p.i + 1))
+}
+
+fn adv(p: Parser) -> Int {
+  let c = ord(slice(p.s, p.i, p.i + 1))
+  p.i = p.i + 1
+  return c
+}
+
+// Parse one field starting at p.i. Returns Some(field) or None on error.
+// Sets p.i to position after the field (at comma, newline, or EOF).
+fn parse_field(p: Parser) -> Opt[Str] {
+  let c = peek(p)
+  if c == 34 {  // '"'
+    let _ = adv(p)
+    let parts: List[Str] = []
+    loop {
+      let d = peek(p)
+      if d == -1 { return None }
+      if d == 34 {
+        let _ = adv(p)
+        let e = peek(p)
+        if e == 34 {
+          let _ = adv(p)
+          push(parts, "\"")
+          continue
+        }
+        // closing quote; next must be comma, newline or EOF
+        if e == -1 or e == 44 or e == 10 { return Some(join(parts, "")) }
+        return None
+      }
+      if d == 10 {
+        push(parts, "\n")
+        let _ = adv(p)
+        continue
+      }
+      push(parts, chr(d))
+      let _ = adv(p)
+    }
+  }
+  // unquoted field
+  let parts: List[Str] = []
+  loop {
+    let d = peek(p)
+    if d == -1 or d == 44 or d == 10 { return Some(join(parts, "")) }
+    if d == 34 { return None }
+    push(parts, chr(d))
+    let _ = adv(p)
+  }
+}
+
+// Parse one record. Returns None on error.
+fn parse_record(p: Parser) -> Opt[List[Str]] {
+  let fields: List[Str] = []
+  loop {
+    match parse_field(p) {
+      None => { return None }
+      Some(f) => { push(fields, f) }
+    }
+    let c = peek(p)
+    if c == 44 {  // comma
+      let _ = adv(p)
+      continue
+    }
+    if c == 10 {  // newline
+      let _ = adv(p)
+      return Some(fields)
+    }
+    if c == -1 {
+      return Some(fields)
+    }
+    return None
+  }
+}
+
+// Parse all records. Returns None on error.
+fn parse_csv(s: Str) -> Opt[List[List[Str]]] {
+  let p: Parser = {s: s, i: 0, n: len(s)}
+  let recs: List[List[Str]] = []
+  while p.i < p.n {
+    // skip empty line (single empty field record)
+    if peek(p) == 10 {
+      let _ = adv(p)
+      continue
+    }
+    match parse_record(p) {
+      None => { return None }
+      Some(r) => {
+        // single empty field => skip
+        if len(r) == 1 and r[0] == "" {
+          continue
+        }
+        push(recs, r)
+      }
+    }
+  }
+  return Some(recs)
+}
+
+fn is_valid_int(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  let start = if s[0] == "-" { 1 } else { 0 }
+  if start >= len(s) { return false }
+  let cs = chars(s)
+  let i = start
+  while i < len(cs) {
+    if not is_digit(cs[i]) { return false }
+    i = i + 1
+  }
+  return true
+}
+
+fn parse_int_field(s: Str) -> Int {
+  let neg = s[0] == "-"
+  let start = if neg { 1 } else { 0 }
+  let cs = chars(s)
+  let acc = 0
+  let i = start
+  while i < len(cs) {
+    acc = acc * 10 + (ord(cs[i]) - 48)
+    i = i + 1
+  }
+  if neg { return 0 - acc }
+  return acc
+}
+
+fn find_col(header: List[Str], name: Str) -> Int {
+  let i = 0
+  while i < len(header) {
+    if header[i] == name { return i }
+    i = i + 1
+  }
+  return -1
+}
+
+fn process(input: Str) -> Str {
+  // first line is "G V"
+  let nl = find(input, "\n")
+  let first_line = if nl == -1 { input } else { slice(input, 0, nl) }
+  let rest = if nl == -1 { "" } else { slice(input, nl + 1, len(input)) }
+  let parts = split(first_line, " ")
+  if len(parts) != 2 { return "ERR" }
+  let gname = parts[0]
+  let vname = parts[1]
+  if gname == "" or vname == "" { return "ERR" }
+
+  match parse_csv(rest) {
+    None => { return "ERR" }
+    Some(recs) => {
+      if len(recs) == 0 { return "" }
+      let header = recs[0]
+      // distinct header names
+      let i = 0
+      while i < len(header) {
+        let j = i + 1
+        while j < len(header) {
+          if header[i] == header[j] { return "ERR" }
+          j = j + 1
+        }
+        i = i + 1
+      }
+      let gi = find_col(header, gname)
+      let vi = find_col(header, vname)
+      if gi == -1 or vi == -1 { return "ERR" }
+      let sums: Map[Str, Int] = {}
+      let k = 1
+      while k < len(recs) {
+        let r = recs[k]
+        if len(r) != len(header) { return "ERR" }
+        let vs = r[vi]
+        if not is_valid_int(vs) { return "ERR" }
+        let v = parse_int_field(vs)
+        let g = r[gi]
+        let cur = get_or(sums, g, 0)
+        sums[g] = cur + v
+        k = k + 1
+      }
+      if len(sums) == 0 { return "" }
+      let ks = sort(keys(sums))
+      let out: List[Str] = []
+      let m = 0
+      while m < len(ks) {
+        push(out, ks[m] + "\t" + str(sums[ks[m]]))
+        m = m + 1
+      }
+      return join(out, "\n") + "\n"
+    }
+  }
+}
+
+fn main() io {
+  let input = read_all()
+  let result = process(input)
+  if result == "" {
+    // print nothing
+  } else {
+    write(result)
+  }
+}

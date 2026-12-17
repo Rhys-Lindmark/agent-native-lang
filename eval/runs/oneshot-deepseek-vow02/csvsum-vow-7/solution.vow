@@ -1,0 +1,243 @@
+// CSV column-sum grouped by another column.
+
+type Cell = {text: Str, quoted: Bool}
+type Row = List[Cell]
+
+// Result of parsing: either error or list of rows.
+type ParseRes = Ok(List[Row]) | Bad
+
+fn parse_field(s: Str, i: Int) -> (Cell, Int)
+  requires i >= 0 and i <= len(s)
+  ensures result.1 >= i
+{
+  if i < len(s) and s[i] == "\"" {
+    // quoted field
+    let j = i + 1
+    let buf = ""
+    let k = j
+    let done = false
+    let bad = false
+    while not done {
+      if k >= len(s) {
+        bad = true
+        done = true
+      } else if s[k] == "\"" {
+        if k + 1 < len(s) and s[k + 1] == "\"" {
+          buf = buf + "\""
+          k = k + 2
+        } else {
+          // closing quote
+          k = k + 1
+          done = true
+        }
+      } else {
+        buf = buf + s[k]
+        k = k + 1
+      }
+    }
+    if bad {
+      // signal error by returning a sentinel cell with quoted=true and an
+      // out-of-range index; caller checks
+      return ({text: "", quoted: true}, -1)
+    }
+    // closing quote must be followed by , \n or end
+    if k < len(s) and s[k] != "," and s[k] != "\n" {
+      return ({text: "", quoted: true}, -1)
+    }
+    return ({text: buf, quoted: true}, k)
+  } else {
+    // unquoted field: read until , or \n or end
+    let k = i
+    let buf = ""
+    while k < len(s) and s[k] != "," and s[k] != "\n" {
+      if s[k] == "\"" {
+        return ({text: "", quoted: false}, -1)
+      }
+      buf = buf + s[k]
+      k = k + 1
+    }
+    return ({text: buf, quoted: false}, k)
+  }
+}
+
+// Parse one record starting at index i (i < len(s)).
+// Returns (Row, next_index) or (empty row, -1) on error.
+fn parse_record(s: Str, i: Int) -> (Row, Int) {
+  let row: Row = []
+  let pos = i
+  let err = false
+  let done = false
+  while not done {
+    let (cell, np) = parse_field(s, pos)
+    if np < 0 {
+      err = true
+      done = true
+    } else {
+      push(row, cell)
+      if np >= len(s) {
+        done = true
+        pos = np
+      } else if s[np] == "," {
+        pos = np + 1
+      } else {
+        // must be newline
+        done = true
+        pos = np + 1
+      }
+    }
+  }
+  if err {
+    return (row, -1)
+  }
+  return (row, pos)
+}
+
+fn parse_all(s: Str) -> ParseRes {
+  let rows: List[Row] = []
+  let i = 0
+  let n = len(s)
+  let err = false
+  while i < n and not err {
+    // skip empty records: a record that is a single empty field
+    if s[i] == "\n" {
+      i = i + 1
+    } else {
+      let (row, np) = parse_record(s, i)
+      if np < 0 {
+        err = true
+      } else {
+        push(rows, row)
+        i = np
+      }
+    }
+  }
+  if err {
+    return Bad
+  }
+  return Ok(rows)
+}
+
+fn parse_int_opt(s: Str) -> Opt[Int] {
+  if len(s) == 0 {
+    return None
+  }
+  let start = 0
+  if s[0] == "-" {
+    start = 1
+  }
+  if start >= len(s) {
+    return None
+  }
+  let i = start
+  while i < len(s) {
+    let c = s[i]
+    if c < "0" or c > "9" {
+      return None
+    }
+    i = i + 1
+  }
+  return parse_int(s)
+}
+
+fn find_col(header: Row, name: Str) -> Int {
+  let i = 0
+  while i < len(header) {
+    if header[i].text == name {
+      return i
+    }
+    i = i + 1
+  }
+  return -1
+}
+
+fn main() io {
+  let all = read_all()
+  // first line: "G V"
+  let nl = find(all, "\n")
+  let first_line = if nl < 0 { all } else { slice(all, 0, nl) }
+  let rest_start = if nl < 0 { len(all) } else { nl + 1 }
+
+  let parts = split(first_line, " ")
+  if len(parts) != 2 {
+    print("ERR")
+    return
+  }
+  let gname = parts[0]
+  let vname = parts[1]
+  if len(gname) == 0 or len(vname) == 0 {
+    print("ERR")
+    return
+  }
+
+  let body = slice(all, rest_start, len(all))
+  let parsed = parse_all(body)
+  match parsed {
+    Bad => {
+      print("ERR")
+      return
+    }
+    Ok(rows) => {
+      if len(rows) == 0 {
+        // no header -> invalid
+        print("ERR")
+        return
+      }
+      let header = rows[0]
+      // header names distinct
+      let seen: Map[Str, Int] = {}
+      let i = 0
+      while i < len(header) {
+        let nm = header[i].text
+        if has(seen, nm) {
+          print("ERR")
+          return
+        }
+        seen[nm] = 1
+        i = i + 1
+      }
+      let gi = find_col(header, gname)
+      let vi = find_col(header, vname)
+      if gi < 0 or vi < 0 {
+        print("ERR")
+        return
+      }
+      let ncols = len(header)
+      let sums: Map[Str, Int] = {}
+      let order: List[Str] = []
+      let r = 1
+      while r < len(rows) {
+        let row = rows[r]
+        if len(row) != ncols {
+          print("ERR")
+          return
+        }
+        let vcell = row[vi]
+        // value must be integer; quoted is fine as long as content matches
+        let parsed_v = parse_int_opt(vcell.text)
+        match parsed_v {
+          None => {
+            print("ERR")
+            return
+          }
+          Some(v) => {
+            let g = row[gi].text
+            if has(sums, g) {
+              sums[g] = sums[g] + v
+            } else {
+              sums[g] = v
+              push(order, g)
+            }
+          }
+        }
+        r = r + 1
+      }
+      let sorted_keys = sort(order)
+      let k = 0
+      while k < len(sorted_keys) {
+        let g = sorted_keys[k]
+        print(g + "\t" + str(sums[g]))
+        k = k + 1
+      }
+    }
+  }
+}

@@ -1,0 +1,2 @@
+{"ts": 1797467460.534886, "static_ok": false, "static_s": 0.066, "passed": 0, "total": 1, "src_bytes": 5294, "diag": "error[E501] at solution.vow:199: law split_words_roundtrip failed\n  counterexample: text = \"a a\"\n  join(split_words(text), \" \") = \"a a\"\n  join(filter(chars(text), fn(c) => not is_ws(c)), \"\") = \"aa\"\n  fix: fix the code (or the law, if the law is wrong)\n1 error(s)\n"}
+{"ts": 1797467466.48316, "static_ok": true, "static_s": 0.063, "passed": 1, "total": 1, "src_bytes": 5242}

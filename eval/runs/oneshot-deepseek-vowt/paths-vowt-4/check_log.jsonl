@@ -1,0 +1,2 @@
+{"ts": 1797467155.290609, "static_ok": false, "static_s": 0.022, "passed": 0, "total": 1, "src_bytes": 4633, "diag": "error[E110] at solution.vow:147:1: expected '=>' but found '{'\n  fix: laws are written law name(x: T) => condition\n1 error; nothing was run\n"}
+{"ts": 1797467159.882453, "static_ok": false, "static_s": 0.028, "passed": 0, "total": 1, "src_bytes": 4383, "diag": "error[E123] at solution.vow:147:6: expected an expression but found 'let'\n1 error; nothing was run\n"}

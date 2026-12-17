@@ -1,0 +1,92 @@
+fn is_word_char(c: Str) -> Bool {
+  if len(c) != 1 { return false }
+  let o = ord(c)
+  return (o >= ord("a") and o <= ord("z")) or (o >= ord("0") and o <= ord("9"))
+}
+
+fn is_upper(c: Str) -> Bool {
+  if len(c) != 1 { return false }
+  let o = ord(c)
+  return o >= ord("A") and o <= ord("Z")
+}
+
+fn tokenize(s: Str) -> List[Str] {
+  let out: List[Str] = []
+  let cur = ""
+  let i = 0
+  let n = len(s)
+  while i < n {
+    let c = s[i]
+    if is_upper(c) {
+      cur = cur + lower(c)
+    } else if is_word_char(c) {
+      cur = cur + c
+    } else {
+      if len(cur) > 0 {
+        push(out, cur)
+        cur = ""
+      }
+    }
+    i = i + 1
+  }
+  if len(cur) > 0 {
+    push(out, cur)
+  }
+  return out
+}
+
+fn count_words(ws: List[Str]) -> Map[Str, Int] {
+  let m: Map[Str, Int] = {}
+  for w in ws {
+    if has(m, w) {
+      m[w] = m[w] + 1
+    } else {
+      m[w] = 1
+    }
+  }
+  return m
+}
+
+fn sort_entries(entries: List[(Str, Int)]) -> List[(Str, Int)] {
+  return sort_by(entries, fn(e) => (0 - e.1, e.0))
+}
+
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 {
+    return
+  }
+  let k_opt = parse_int(trim(lines[0]))
+  let k = unwrap_or(k_opt, 0)
+  if k <= 0 {
+    return
+  }
+  let text_parts: List[Str] = []
+  let i = 1
+  while i < len(lines) {
+    push(text_parts, lines[i])
+    i = i + 1
+  }
+  let text = join(text_parts, "\n")
+  let ws = tokenize(text)
+  let counts = count_words(ws)
+  let entries: List[(Str, Int)] = []
+  for w in keys(counts) {
+    push(entries, (w, counts[w]))
+  }
+  let sorted = sort_entries(entries)
+  let limit = min(k, len(sorted))
+  let j = 0
+  while j < limit {
+    let e = sorted[j]
+    print(e.0 + " " + str(e.1))
+    j = j + 1
+  }
+}
+
+example tokenize("the cat and the hat\nThe end") == ["the", "cat", "and", "the", "hat", "the", "end"]
+example tokenize("a-b'c") == ["a", "b", "c"]
+example tokenize("") == []
+example tokenize("Hello, WORLD! 42") == ["hello", "world", "42"]
+law tokenize_lower(xs: List[Str]) => tokenize(join(xs, " ")) == tokenize(join(xs, " "))
+law count_nonneg(xs: List[Str]) => all(values(count_words(xs)), fn(v) => v > 0)

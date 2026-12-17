@@ -1,0 +1,58 @@
+fn solve(xs: List[Int]) -> (Int, Int)
+  ensures true
+{
+  let total = fold(xs, 0, fn(acc, x) => acc + x)
+  let best = fold(xs, 0, fn(acc, x) => max(acc + x, 0))
+  (total, best)
+}
+
+fn main() io {
+  let lines = read_lines()
+  let xs = fold(lines, [], fn(acc, l) => {
+    let t = trim(l)
+    if len(t) == 0 { acc } else {
+      match parse_int(t) {
+        Some(n) => push(acc, n),
+        None => acc
+      }
+    }
+  })
+  let (total, best) = solve(xs)
+  print(total)
+  print(best)
+}
+
+example solve([]) == (0, 0)
+example solve([3, -10, 4]) == (-3, 3)
+example solve([-5, -5]) == (-10, 0)
+example solve([0]) == (0, 0)
+example solve([1000000000000000000, 1000000000000000000]) == (2000000000000000000, 2000000000000000000)
+example solve([-1000000000000000000, -1000000000000000000]) == (-2000000000000000000, 0)
+example solve([5, -10, 3]) == (-2, 5)
+example solve([-1, 2, -3, 4]) == (2, 4)
+
+law best_at_least_zero(xs: List[Int]) => {
+  let (_, b) = solve(xs)
+  b >= 0
+}
+
+law total_is_sum(xs: List[Int]) => {
+  let (t, _) = solve(xs)
+  t == fold(xs, 0, fn(acc, x) => acc + x)
+}
+
+law best_is_max_prefix(xs: List[Int]) => {
+  let (_, b) = solve(xs)
+  b == fold(xs, 0, fn(acc, x) => max(acc + x, 0))
+}
+
+law best_at_least_total_or_zero(xs: List[Int]) => {
+  let (t, b) = solve(xs)
+  b >= t or b >= 0
+}
+
+law solve_append(xs: List[Int], y: Int) => {
+  let (_, b) = solve(xs)
+  let (_, b2) = solve(append_copy(xs, y))
+  b2 == max(b + y, 0)
+}

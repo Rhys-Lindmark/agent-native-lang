@@ -1,0 +1,2 @@
+{"ts": 1797466864.2607481, "static_ok": false, "static_s": 0.021, "passed": 0, "total": 1, "src_bytes": 2491, "diag": "error[E111] at solution.vow:89:22: expected a field name but found '1'\n1 error; nothing was run\n"}
+{"ts": 1797466867.1278741, "static_ok": false, "static_s": 0.03, "passed": 0, "total": 1, "src_bytes": 2417, "diag": "error[E230] at solution.vow:40:45: '%' is not defined on Int\n  fix: use rem(a, b) (sign of a) or fmod(a, b) (sign of b)\n1 error; nothing was run\n"}

@@ -1,0 +1,5 @@
+fn paren_sum(a: Int, b: Int) -> Str {
+  return "(" + str(a) + ")+(" + str(b) + ")"
+}
+law parens_ok(a: Int, b: Int) requires a >= 0 and b >= 0
+  => eval_line(paren_sum(a, b)) == str(a + b)

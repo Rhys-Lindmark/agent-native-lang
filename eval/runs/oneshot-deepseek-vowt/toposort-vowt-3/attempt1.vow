@@ -1,0 +1,158 @@
+// Task ordering: topological sort with lexicographic tie-breaking.
+
+type Graph = {nodes: List[Str], deps: Map[Str, List[Str]]}
+
+fn tokenize(s: Str) -> List[Str] {
+  return words(s)
+}
+
+// Parse one line "name: dep1 dep2 ..." into (name, deps). Returns None for blank lines.
+fn parse_line(line: Str) -> Opt[(Str, List[Str])] {
+  let t = trim(line)
+  if len(t) == 0 { return None }
+  let colon = find(t, ":")
+  if colon < 0 { return None }
+  let name = trim(slice(t, 0, colon))
+  let rest = trim(slice(t, colon + 1, len(t)))
+  let deps = words(rest)
+  return Some((name, deps))
+}
+
+fn build_graph(lines: List[Str]) -> Graph {
+  let nodes: List[Str] = []
+  let deps: Map[Str, List[Str]] = {}
+  for line in lines {
+    match parse_line(line) {
+      None => {}
+      Some(p) => {
+        let (name, ds) = p
+        if !contains(nodes, name) { push(nodes, name) }
+        if !has(deps, name) { deps[name] = [] }
+        for d in ds {
+          if !contains(nodes, d) { push(nodes, d) }
+          if !has(deps, d) { deps[d] = [] }
+          if !contains(deps[name], d) { push(deps[name], d) }
+        }
+      }
+    }
+  }
+  return {nodes: nodes, deps: deps}
+}
+
+fn in_degree(g: Graph) -> Map[Str, Int] {
+  let deg: Map[Str, Int] = {}
+  for n in g.nodes { deg[n] = 0 }
+  for n in g.nodes {
+    for d in g.deps[n] {
+      deg[d] = get_or(deg, d, 0) + 1
+    }
+  }
+  return deg
+}
+
+// Kahn's algorithm with lexicographic smallest ready task first.
+fn topo_order(g: Graph) -> Opt[List[Str]] {
+  let deg = in_degree(g)
+  let ready: List[Str] = []
+  for n in g.nodes {
+    if deg[n] == 0 { push(ready, n) }
+  }
+  let result: List[Str] = []
+  while len(ready) > 0 {
+    let sorted = sort(ready)
+    let pick = sorted[0]
+    // remove pick from ready
+    let new_ready: List[Str] = []
+    for r in ready {
+      if r != pick { push(new_ready, r) }
+    }
+    ready = new_ready
+    push(result, pick)
+    for d in g.deps[pick] {
+      deg[d] = deg[d] - 1
+      if deg[d] == 0 { push(ready, d) }
+    }
+  }
+  if len(result) != len(g.nodes) { return None }
+  return Some(result)
+}
+
+fn solve(input: Str) -> Str {
+  let lines = split(input, "\n")
+  let g = build_graph(lines)
+  match topo_order(g) {
+    None => { return "CYCLE" }
+    Some(order) => {
+      if len(order) == 0 { return "" }
+      return join(order, "\n")
+    }
+  }
+}
+
+fn main() io {
+  let input = read_all()
+  let out = solve(input)
+  if len(out) > 0 {
+    print(out)
+  }
+}
+
+// ---- examples ----
+
+example solve("build: compile test\ntest: compile\ncompile:\n") == "compile\ntest\nbuild"
+example solve("a: b\nb: a\n") == "CYCLE"
+example solve("") == ""
+example solve("\n\n") == ""
+example solve("x:\n") == "x"
+example solve("a:\nb:\n") == "a\nb"
+example solve("b:\na:\n") == "a\nb"
+example solve("a: a\n") == "CYCLE"
+// union of deps across duplicate lines
+example solve("a: b\na: c\nb:\nc:\n") == "b\nc\na"
+// dependency-only name becomes a task
+example solve("a: b\n") == "b\na"
+// lexicographic tie-break among ready tasks
+example solve("z:\ny:\nm:\n") == "m\ny\nz"
+// chain
+example solve("c: b\nb: a\na:\n") == "a\nb\nc"
+
+// ---- laws ----
+
+// Output is either "CYCLE" or a newline-joined permutation of all task names.
+law topo_permutation(input: Str) => {
+  let lines = split(input, "\n")
+  let g = build_graph(lines)
+  let out = solve(input)
+  if out == "CYCLE" {
+    true
+  } else if len(g.nodes) == 0 {
+    out == ""
+  } else {
+    let got = split(out, "\n")
+    len(got) == len(g.nodes) && all(g.nodes, fn(n) => contains(got, n))
+  }
+}
+
+// Every dependency appears before the task that depends on it in a successful order.
+law topo_respects_deps(input: Str) => {
+  let lines = split(input, "\n")
+  let g = build_graph(lines)
+  let out = solve(input)
+  if out == "CYCLE" {
+    true
+  } else if len(g.nodes) == 0 {
+    true
+  } else {
+    let got = split(out, "\n")
+    all(g.nodes, fn(n) =>
+      all(g.deps[n], fn(d) => index_of(got, d) < index_of(got, n)))
+  }
+}
+
+// A single task with no deps solves to itself.
+law single_task(n: Str) requires len(words(n)) == 1 && find(n, ":") < 0
+  => solve(n + ":\n") == n
+
+// Self-dependency is always a cycle.
+law self_cycle(n: Str) requires len(words(n)) == 1 && find(n, ":") < 0
+  => solve(n + ": " + n + "\n") == "CYCLE"

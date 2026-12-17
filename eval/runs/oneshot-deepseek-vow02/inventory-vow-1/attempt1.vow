@@ -1,0 +1,132 @@
+type OrderState = Reserved | Shipped | Cancelled
+
+fn valid_qty(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  let cs = chars(s)
+  if not all(cs, fn(c) => is_digit(c)) { return false }
+  if cs[0] == "0" { return false }
+  return true
+}
+
+fn main() io {
+  let stock: Map[Str, Int] = {}
+  let order_sku: Map[Str, Str] = {}
+  let order_qty: Map[Str, Int] = {}
+  let order_state: Map[Str, OrderState] = {}
+
+  let lines = read_lines()
+  for line in lines {
+    let t = words(line)
+    if len(t) == 0 { continue }
+    let cmd = t[0]
+    if cmd == "ADD" {
+      if len(t) != 3 {
+        print("ERR bad command")
+        continue
+      }
+      if not valid_qty(t[2]) {
+        print("ERR qty")
+        continue
+      }
+      let sku = t[1]
+      let q = parse_int(t[2])
+      let qv = unwrap_or(q, 0)
+      if has(stock, sku) {
+        stock[sku] = stock[sku] + qv
+      } else {
+        stock[sku] = qv
+      }
+      print("OK")
+    } else if cmd == "RESERVE" {
+      if len(t) != 4 {
+        print("ERR bad command")
+        continue
+      }
+      let order = t[1]
+      let sku = t[2]
+      if has(order_sku, order) {
+        print("ERR order exists")
+        continue
+      }
+      if not valid_qty(t[3]) {
+        print("ERR qty")
+        continue
+      }
+      if not has(stock, sku) {
+        print("ERR unknown sku")
+        continue
+      }
+      let qv = unwrap_or(parse_int(t[3]), 0)
+      let held = 0
+      for o in keys(order_state) {
+        if order_state[o] == Reserved and order_sku[o] == sku {
+          held = held + order_qty[o]
+        }
+      }
+      let avail = stock[sku] - held
+      if qv > avail {
+        print("ERR insufficient")
+        continue
+      }
+      order_sku[order] = sku
+      order_qty[order] = qv
+      order_state[order] = Reserved
+      print("OK")
+    } else if cmd == "SHIP" {
+      if len(t) != 2 {
+        print("ERR bad command")
+        continue
+      }
+      let order = t[1]
+      if not has(order_sku, order) {
+        print("ERR unknown order")
+        continue
+      }
+      if order_state[order] != Reserved {
+        print("ERR not reserved")
+        continue
+      }
+      let sku = order_sku[order]
+      let qv = order_qty[order]
+      stock[sku] = stock[sku] - qv
+      order_state[order] = Shipped
+      print("OK")
+    } else if cmd == "CANCEL" {
+      if len(t) != 2 {
+        print("ERR bad command")
+        continue
+      }
+      let order = t[1]
+      if not has(order_sku, order) {
+        print("ERR unknown order")
+        continue
+      }
+      if order_state[order] != Reserved {
+        print("ERR not reserved")
+        continue
+      }
+      order_state[order] = Cancelled
+      print("OK")
+    } else if cmd == "STOCK" {
+      if len(t) != 2 {
+        print("ERR bad command")
+        continue
+      }
+      let sku = t[1]
+      if not has(stock, sku) {
+        print("ERR unknown sku")
+        continue
+      }
+      let held = 0
+      for o in keys(order_state) {
+        if order_state[o] == Reserved and order_sku[o] == sku {
+          held = held + order_qty[o]
+        }
+      }
+      let avail = stock[sku] - held
+      print(str(avail) + " " + str(held))
+    } else {
+      print("ERR bad command")
+    }
+  }
+}

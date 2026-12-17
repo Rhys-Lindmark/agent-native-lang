@@ -1,0 +1,124 @@
+fn parse_width(line: Str) -> Opt[Int] {
+  if len(line) == 0 { return None }
+  if len(line) > 1 and line[0] == "0" { return None }
+  let chars_list = chars(line)
+  for c in chars_list {
+    if not is_digit(c) { return None }
+  }
+  let n = unwrap_or(parse_int(line), -1)
+  if n < 1 or n > 200 { return None }
+  return Some(n)
+}
+
+fn split_words(s: Str) -> List[Str] {
+  let out: List[Str] = []
+  let cur = ""
+  for c in chars(s) {
+    if c == " " or c == "\n" {
+      if len(cur) > 0 {
+        push(out, cur)
+        cur = ""
+      }
+    } else {
+      cur = cur + c
+    }
+  }
+  if len(cur) > 0 {
+    push(out, cur)
+  }
+  return out
+}
+
+fn split_paragraphs(lines: List[Str]) -> List[List[Str]] {
+  let paras: List[List[Str]] = []
+  let cur: List[Str] = []
+  for line in lines {
+    let ws = split_words(line)
+    if len(ws) == 0 {
+      if len(cur) > 0 {
+        push(paras, cur)
+        cur = []
+      }
+    } else {
+      for w in ws {
+        push(cur, w)
+      }
+    }
+  }
+  if len(cur) > 0 {
+    push(paras, cur)
+  }
+  return paras
+}
+
+fn wrap_paragraph(words_list: List[Str], w: Int) -> List[Str] {
+  let out: List[Str] = []
+  let cur = ""
+  for word in words_list {
+    if len(word) > w {
+      // flush current line if non-empty
+      if len(cur) > 0 {
+        push(out, cur)
+        cur = ""
+      }
+      // cut word into pieces of exactly w
+      let i = 0
+      while i + w <= len(word) {
+        push(out, slice(word, i, i + w))
+        i = i + w
+      }
+      if i < len(word) {
+        cur = slice(word, i, len(word))
+      }
+    } else {
+      if len(cur) == 0 {
+        cur = word
+      } else if len(cur) + 1 + len(word) <= w {
+        cur = cur + " " + word
+      } else {
+        push(out, cur)
+        cur = word
+      }
+    }
+  }
+  if len(cur) > 0 {
+    push(out, cur)
+  }
+  return out
+}
+
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 {
+    print("ERR")
+    return
+  }
+  let first = lines[0]
+  let maybe_w = parse_width(first)
+  match maybe_w {
+    None => { print("ERR") }
+    Some(w) => {
+      let rest: List[Str] = []
+      let i = 1
+      while i < len(lines) {
+        push(rest, lines[i])
+        i = i + 1
+      }
+      let paras = split_paragraphs(rest)
+      if len(paras) == 0 {
+        return
+      }
+      let p = 0
+      while p < len(paras) {
+        if p > 0 {
+          print("")
+        }
+        let wrapped = wrap_paragraph(paras[p], w)
+        for line in wrapped {
+          print(line)
+        }
+        p = p + 1
+      }
+    }
+  }
+}

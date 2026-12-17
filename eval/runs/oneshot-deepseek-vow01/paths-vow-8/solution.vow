@@ -1,0 +1,88 @@
+// Shortest paths with path counts in a weighted directed graph.
+
+type Edge = {to: Int, w: Int}
+
+fn main() io {
+  let data = read_all()
+  let toks = words(data)
+  var idx = 0
+  let n = unwrap_or(parse_int(toks[idx]), 0)
+  idx = idx + 1
+  let m = unwrap_or(parse_int(toks[idx]), 0)
+  idx = idx + 1
+
+  var adj: List[List[Edge]] = []
+  for i in range(0, n + 1) {
+    push(adj, [])
+  }
+  for e in range(0, m) {
+    let u = unwrap_or(parse_int(toks[idx]), 0)
+    idx = idx + 1
+    let v = unwrap_or(parse_int(toks[idx]), 0)
+    idx = idx + 1
+    let w = unwrap_or(parse_int(toks[idx]), 0)
+    idx = idx + 1
+    push(adj[u], {to: v, w: w})
+  }
+
+  let q = unwrap_or(parse_int(toks[idx]), 0)
+  idx = idx + 1
+
+  let MOD = 1000000007
+  let INF = 1000000000000000000
+
+  for qi in range(0, q) {
+    let s = unwrap_or(parse_int(toks[idx]), 0)
+    idx = idx + 1
+    let t = unwrap_or(parse_int(toks[idx]), 0)
+    idx = idx + 1
+    let res = solve(n, adj, s, t, INF, MOD)
+    print(str(res[0]) + " " + str(res[1]))
+  }
+}
+
+fn solve(n: Int, adj: List[List[Edge]], s: Int, t: Int, INF: Int, MOD: Int) -> List[Int] {
+  var dist: List[Int] = []
+  var cnt: List[Int] = []
+  var done: List[Bool] = []
+  for i in range(0, n + 1) {
+    push(dist, INF)
+    push(cnt, 0)
+    push(done, false)
+  }
+  dist[s] = 0
+  cnt[s] = 1
+
+  // Dijkstra with O(N^2) selection (N <= 3000, fine).
+  for iter in range(0, n) {
+    // pick min undist
+    var best = -1
+    var bestd = INF
+    for v in range(1, n + 1) {
+      if not done[v] and dist[v] < bestd {
+        bestd = dist[v]
+        best = v
+      }
+    }
+    if best == -1 {
+      break
+    }
+    done[best] = true
+    let edges = adj[best]
+    for k in range(0, len(edges)) {
+      let e = edges[k]
+      let nd = dist[best] + e.w
+      if nd < dist[e.to] {
+        dist[e.to] = nd
+        cnt[e.to] = cnt[best]
+      } else if nd == dist[e.to] {
+        cnt[e.to] = fmod(cnt[e.to] + cnt[best], MOD)
+      }
+    }
+  }
+
+  if dist[t] == INF {
+    return [-1, 0]
+  }
+  return [dist[t], cnt[t]]
+}

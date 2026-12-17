@@ -1,0 +1,162 @@
+// Roman numeral conversion with validation.
+
+type Pair = {val: Int, sym: Str}
+
+fn table() -> List[Pair] {
+  return [
+    {val: 1000, sym: "M"},
+    {val: 900, sym: "CM"},
+    {val: 500, sym: "D"},
+    {val: 400, sym: "CD"},
+    {val: 100, sym: "C"},
+    {val: 90, sym: "XC"},
+    {val: 50, sym: "L"},
+    {val: 40, sym: "XL"},
+    {val: 10, sym: "X"},
+    {val: 9, sym: "IX"},
+    {val: 5, sym: "V"},
+    {val: 4, sym: "IV"},
+    {val: 1, sym: "I"}
+  ]
+}
+
+fn toroman(n: Int) -> Str
+  requires n >= 1 && n <= 3999
+{
+  let t = table()
+  let mut s = ""
+  let mut r = n
+  for p in t {
+    while r >= p.val {
+      s = s + p.sym
+      r = r - p.val
+    }
+  }
+  return s
+}
+
+fn fromroman(s: Str) -> Opt[Int] {
+  let t = table()
+  let mut i = 0
+  let mut total = 0
+  let n = len(s)
+  if n == 0 { return None }
+  while i < n {
+    let mut matched = false
+    for p in t {
+      if not matched && i + len(p.sym) <= n && slice(s, i, i + len(p.sym)) == p.sym {
+        total = total + p.val
+        i = i + len(p.sym)
+        matched = true
+      }
+    }
+    if not matched { return None }
+  }
+  if total < 1 || total > 3999 { return None }
+  if toroman(total) != s { return None }
+  return Some(total)
+}
+
+fn valid_numeral(s: Str) -> Bool {
+  return is_some(fromroman(s))
+}
+
+fn numeral_value(s: Str) -> Int {
+  return unwrap_or(fromroman(s), 0)
+}
+
+fn parse_unsigned(s: Str) -> Opt[Int] {
+  if len(s) == 0 { return None }
+  if s == "0" { return Some(0) }
+  if slice(s, 0, 1) == "0" { return None }
+  let mut v = 0
+  for c in chars(s) {
+    if not is_digit(c) { return None }
+    v = v * 10 + (ord(c) - ord("0"))
+  }
+  return Some(v)
+}
+
+fn process(line: Str) -> Str {
+  let toks = split(line, " ")
+  let n = len(toks)
+  if n == 0 { return "ERR" }
+  let cmd = toks[0]
+  if cmd == "toroman" && n == 2 {
+    match parse_unsigned(toks[1]) {
+      Some(v) => {
+        if v >= 1 && v <= 3999 { return toroman(v) }
+        return "ERR"
+      }
+      None => { return "ERR" }
+    }
+  }
+  if cmd == "fromroman" && n == 2 {
+    match fromroman(toks[1]) {
+      Some(v) => { return str(v) }
+      None => { return "ERR" }
+    }
+  }
+  if cmd == "add" && n == 3 {
+    let a = fromroman(toks[1])
+    let b = fromroman(toks[2])
+    if not is_some(a) || not is_some(b) { return "ERR" }
+    let sum = unwrap_or(a, 0) + unwrap_or(b, 0)
+    if sum < 1 || sum > 3999 { return "ERR" }
+    return toroman(sum)
+  }
+  return "ERR"
+}
+
+example toroman(1) == "I"
+example toroman(4) == "IV"
+example toroman(9) == "IX"
+example toroman(14) == "XIV"
+example toroman(40) == "XL"
+example toroman(90) == "XC"
+example toroman(400) == "CD"
+example toroman(900) == "CM"
+example toroman(1994) == "MCMXCIV"
+example toroman(3999) == "MMMCMXCIX"
+example toroman(2024) == "MMXXIV"
+example fromroman("XIV") == Some(14)
+example fromroman("IIII") == None
+example fromroman("IC") == None
+example fromroman("VX") == None
+example fromroman("MMMM") == None
+example fromroman("xiv") == None
+example fromroman("") == None
+example fromroman("MCMXCIV") == Some(1994)
+example fromroman("MMMCMXCIX") == Some(3999)
+example process("toroman 1994") == "MCMXCIV"
+example process("fromroman XIV") == "14"
+example process("fromroman IIII") == "ERR"
+example process("add X V") == "XV"
+example process("add MMM MMM") == "ERR"
+example process("toroman 0") == "ERR"
+example process("toroman 4000") == "ERR"
+example process("toroman 01") == "ERR"
+example process("toroman -5") == "ERR"
+example process("fromroman MMMM") == "ERR"
+example process("foo 1") == "ERR"
+example process("toroman") == "ERR"
+example process("add X") == "ERR"
+example process("fromroman") == "ERR"
+
+law roundtrip(n: Int) requires n >= 1 && n <= 3999
+  => fromroman(toroman(n)) == Some(n)
+
+law canon(n: Int) requires n >= 1 && n <= 3999
+  => toroman(numeral_value(toroman(n))) == toroman(n)
+
+law add_commutes(a: Int, b: Int) requires a >= 1 && a <= 3999 && b >= 1 && b <= 3999 && a + b <= 3999
+  => numeral_value(toroman(a + b)) == a + b
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    if len(trim(line)) > 0 {
+      print(process(line))
+    }
+  }
+}

@@ -1,0 +1,2 @@
+{"ts": 1797467472.58339, "static_ok": false, "static_s": 0.288, "passed": 0, "total": 1, "src_bytes": 6767, "diag": "error[E501] at solution.vow:208: law wrap_word_count_preserved failed\n  counterexample: text = \"aa\", W = 1\n  fix: fix the code (or the law, if the law is wrong)\n1 error(s)\n"}
+{"ts": 1797467479.082159, "static_ok": true, "static_s": 0.053, "passed": 1, "total": 1, "src_bytes": 6610}

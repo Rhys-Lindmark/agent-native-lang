@@ -1,0 +1,155 @@
+fn is_dig(c: Str) -> Bool {
+  return c >= "0" and c <= "9"
+}
+
+fn valid_width(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  if len(s) > 1 and slice(s, 0, 1) == "0" { return false }
+  for c in chars(s) {
+    if not is_dig(c) { return false }
+  }
+  let n = unwrap_or(parse_int(s), -1)
+  return n >= 1 and n <= 200
+}
+
+fn line_words(line: Str) -> List[Str] {
+  return filter(split(line, " "), fn(w) => len(w) > 0)
+}
+
+fn wrap(words: List[Str], w: Int) -> List[Str] {
+  let out: List[Str] = []
+  let cur = ""
+  let cur_empty = true
+  for word in words {
+    if len(word) > w {
+      if not cur_empty {
+        push(out, cur)
+        cur = ""
+        cur_empty = true
+      }
+      let i = 0
+      while i + w < len(word) {
+        push(out, slice(word, i, i + w))
+        i = i + w
+      }
+      cur = slice(word, i, len(word))
+      cur_empty = false
+    } else {
+      if cur_empty {
+        cur = word
+        cur_empty = false
+      } else if len(cur) + 1 + len(word) <= w {
+        cur = cur + " " + word
+      } else {
+        push(out, cur)
+        cur = word
+      }
+    }
+  }
+  if not cur_empty {
+    push(out, cur)
+  }
+  return out
+}
+
+fn solve(w: Int, lines: List[Str]) -> List[Str] {
+  let paras: List[List[Str]] = []
+  let para: List[Str] = []
+  let in_para = false
+  for line in lines {
+    if len(trim(line)) > 0 {
+      for word in line_words(line) {
+        push(para, word)
+      }
+      in_para = true
+    } else {
+      if in_para {
+        push(paras, wrap(para, w))
+        para = []
+        in_para = false
+      }
+    }
+  }
+  if in_para {
+    push(paras, wrap(para, w))
+  }
+  let out: List[Str] = []
+  let first = true
+  for p in paras {
+    if not first {
+      push(out, "")
+    }
+    first = false
+    for l in p {
+      push(out, l)
+    }
+  }
+  return out
+}
+
+fn nospace(s: Str) -> Str {
+  return fold(chars(s), "", fn(acc, c) => if c == " " { acc } else { acc + c })
+}
+
+fn has_any_word(lines: List[Str]) -> Bool {
+  return any(lines, fn(l) => len(trim(l)) > 0)
+}
+
+example wrap(["a", "b", "c"], 3) == ["a b", "c"]
+example wrap(["abc"], 3) == ["abc"]
+example wrap(["abcd"], 3) == ["abc", "d"]
+example wrap(["abcdef"], 3) == ["abc", "def"]
+example wrap([], 5) == []
+example wrap(["hello"], 5) == ["hello"]
+example wrap(["hello"], 4) == ["hell", "o"]
+example wrap(["abcdefg", "hi"], 5) == ["abcde", "fg hi"]
+
+example solve(10, ["the quick brown fox jumps over the lazy dog", "", "second paragraph"]) == ["the quick", "brown fox", "jumps over", "the lazy", "dog", "", "second", "paragraph"]
+example solve(5, ["", "  ", "hi there", "", "", "bye"]) == ["hi", "there", "", "bye"]
+example solve(10, []) == []
+example solve(10, ["", "  "]) == []
+
+example valid_width("10") == true
+example valid_width("1") == true
+example valid_width("200") == true
+example valid_width("201") == false
+example valid_width("0") == false
+example valid_width("01") == false
+example valid_width("+5") == false
+example valid_width("-5") == false
+
+law wrap_lines_fit(words: List[Str], w: Int)
+  requires w >= 1 and all(words, fn(x) => len(x) > 0)
+  => all(wrap(words, w), fn(l) => len(l) <= w)
+
+law wrap_preserves_chars(words: List[Str], w: Int)
+  requires w >= 1 and all(words, fn(x) => len(x) > 0 and not contains(chars(x), " "))
+  => fold(wrap(words, w), "", fn(acc, l) => acc + nospace(l)) == fold(words, "", fn(acc, x) => acc + x)
+
+law solve_empty_when_no_words(lines: List[Str], w: Int)
+  requires w >= 1 and not has_any_word(lines)
+  => len(solve(w, lines)) == 0
+
+law solve_no_lead_trail_empty(lines: List[Str], w: Int)
+  requires w >= 1
+  => len(solve(w, lines)) == 0 or (solve(w, lines)[0] != "" and solve(w, lines)[len(solve(w, lines)) - 1] != "")
+
+fn main() io {
+  let raw = read_all()
+  let lines = split(raw, "\n")
+  if len(lines) == 0 {
+    print("ERR")
+    return
+  }
+  let wline = lines[0]
+  if not valid_width(wline) {
+    print("ERR")
+    return
+  }
+  let w = unwrap_or(parse_int(wline), 1)
+  let text = slice(lines, 1, len(lines))
+  let out = solve(w, text)
+  for l in out {
+    print(l)
+  }
+}

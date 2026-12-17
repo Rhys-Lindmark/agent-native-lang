@@ -1,0 +1,248 @@
+// Semantic version parsing and sorting.
+
+type Ver = {
+  major: Int,
+  minor: Int,
+  patch: Int,
+  pre: List[Str],
+  has_pre: Bool,
+  raw: Str,
+  idx: Int
+}
+
+fn is_alnum_dash(c: Str) -> Bool {
+  if c == "" { return false }
+  if is_digit(c) { return true }
+  if is_letter(c) { return true }
+  if c == "-" { return true }
+  return false
+}
+
+fn all_digits(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  return all(chars(s), fn(c) => is_digit(c))
+}
+
+fn all_alnum_dash(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  return all(chars(s), fn(c) => is_alnum_dash(c))
+}
+
+// parse a non-negative decimal with no leading zero (unless "0")
+fn parse_num(s: Str) -> Opt[Int] {
+  if len(s) == 0 { return None }
+  if not all(chars(s), fn(c) => is_digit(c)) { return None }
+  if len(s) > 1 and s[0] == "0" { return None }
+  return parse_int(s)
+}
+
+// parse an identifier list separated by '.', each non-empty alnum-dash.
+// numeric_only: if true, identifiers that are all digits must not have leading zero.
+fn parse_ident_list(s: Str, numeric_only: Bool) -> Opt[List[Str]] {
+  if len(s) == 0 { return None }
+  let parts = split(s, ".")
+  let ok = true
+  for p in parts {
+    if not all_alnum_dash(p) { ok = false }
+    if numeric_only and all_digits(p) and len(p) > 1 and p[0] == "0" { ok = false }
+  }
+  if not ok { return None }
+  return Some(parts)
+}
+
+fn parse_version(line: Str, idx: Int) -> Opt[Ver] {
+  // split off build: first '+'
+  let plus = find(line, "+")
+  let core = line
+  let build_ok = true
+  if plus >= 0 {
+    let build = slice(line, plus + 1, len(line))
+    core = slice(line, 0, plus)
+    if parse_ident_list(build, false) == None { build_ok = false }
+  }
+  if not build_ok { return None }
+  // split off prerelease: first '-'
+  let dash = find(core, "-")
+  let main = core
+  let pre: List[Str] = []
+  let has_pre = false
+  if dash >= 0 {
+    let prestr = slice(core, dash + 1, len(core))
+    main = slice(core, 0, dash)
+    let p = parse_ident_list(prestr, true)
+    if p == None { return None }
+    pre = unwrap_or(p, [])
+    has_pre = true
+  }
+  // main must be MAJOR.MINOR.PATCH
+  let parts = split(main, ".")
+  if len(parts) != 3 { return None }
+  let ma = parse_num(parts[0])
+  let mi = parse_num(parts[1])
+  let pa = parse_num(parts[2])
+  if ma == None or mi == None or pa == None { return None }
+  return Some({
+    major: unwrap_or(ma, 0),
+    minor: unwrap_or(mi, 0),
+    patch: unwrap_or(pa, 0),
+    pre: pre,
+    has_pre: has_pre,
+    raw: line,
+    idx: idx
+  })
+}
+
+fn cmp_int(a: Int, b: Int) -> Int {
+  if a < b { return -1 }
+  if a > b { return 1 }
+  return 0
+}
+
+fn cmp_str(a: Str, b: Str) -> Int {
+  if a < b { return -1 }
+  if a > b { return 1 }
+  return 0
+}
+
+fn is_numeric_ident(s: Str) -> Bool {
+  return all_digits(s)
+}
+
+fn cmp_ident(a: Str, b: Str) -> Int {
+  let na = is_numeric_ident(a)
+  let nb = is_numeric_ident(b)
+  if na and nb {
+    let va = unwrap_or(parse_int(a), 0)
+    let vb = unwrap_or(parse_int(b), 0)
+    return cmp_int(va, vb)
+  }
+  if na and not nb { return -1 }
+  if not na and nb { return 1 }
+  return cmp_str(a, b)
+}
+
+fn cmp_pre(a: List[Str], b: List[Str]) -> Int {
+  let n = min(len(a), len(b))
+  let i = 0
+  while i < n {
+    let c = cmp_ident(a[i], b[i])
+    if c != 0 { return c }
+    i = i + 1
+  }
+  return cmp_int(len(a), len(b))
+}
+
+fn cmp_ver(a: Ver, b: Ver) -> Int {
+  let c = cmp_int(a.major, b.major)
+  if c != 0 { return c }
+  c = cmp_int(a.minor, b.minor)
+  if c != 0 { return c }
+  c = cmp_int(a.patch, b.patch)
+  if c != 0 { return c }
+  if a.has_pre and not b.has_pre { return -1 }
+  if not a.has_pre and b.has_pre { return 1 }
+  if not a.has_pre and not b.has_pre { return 0 }
+  return cmp_pre(a.pre, b.pre)
+}
+
+fn insertion_sort(vs: List[Ver]) -> List[Ver] {
+  let out: List[Ver] = []
+  for v in vs {
+    let pos = len(out)
+    let i = 0
+    let placed = false
+    while i < len(out) and not placed {
+      if cmp_ver(v, out[i]) < 0 {
+        insert(out, i, v)
+        placed = true
+      }
+      i = i + 1
+    }
+    if not placed { push(out, v) }
+  }
+  return out
+}
+
+fn process(lines: List[Str]) -> List[Str] {
+  let valid: List[Ver] = []
+  let invalid = 0
+  let idx = 0
+  for line in lines {
+    if len(line) == 0 {
+      // skip empty
+    } else {
+      let p = parse_version(line, idx)
+      if p == None {
+        invalid = invalid + 1
+      } else {
+        push(valid, unwrap_or(p, {major: 0, minor: 0, patch: 0, pre: [], has_pre: false, raw: line, idx: idx}))
+      }
+    }
+    idx = idx + 1
+  }
+  let sorted = insertion_sort(valid)
+  let out: List[Str] = []
+  for v in sorted {
+    push(out, v.raw)
+  }
+  push(out, "invalid " + str(invalid))
+  return out
+}
+
+fn main() io {
+  let lines = read_lines()
+  let out = process(lines)
+  for l in out {
+    print(l)
+  }
+}
+
+// ---- Examples ----
+
+example parse_version("1.0.0", 0) == Some({major: 1, minor: 0, patch: 0, pre: [], has_pre: false, raw: "1.0.0", idx: 0})
+example parse_version("01.0.0", 0) == None
+example parse_version("1.0.0-alpha", 0) == Some({major: 1, minor: 0, patch: 0, pre: ["alpha"], has_pre: true, raw: "1.0.0-alpha", idx: 0})
+example parse_version("1.0.0-alpha.1", 0) == Some({major: 1, minor: 0, patch: 0, pre: ["alpha", "1"], has_pre: true, raw: "1.0.0-alpha.1", idx: 0})
+example parse_version("1.0.0-01", 0) == None
+example parse_version("1.0.0-0", 0) == Some({major: 1, minor: 0, patch: 0, pre: ["0"], has_pre: true, raw: "1.0.0-0", idx: 0})
+example parse_version("1.0.0+build.5", 0) == Some({major: 1, minor: 0, patch: 0, pre: [], has_pre: false, raw: "1.0.0+build.5", idx: 0})
+example parse_version("1.0.0+01.5", 0) == Some({major: 1, minor: 0, patch: 0, pre: [], has_pre: false, raw: "1.0.0+01.5", idx: 0})
+example parse_version("1.0.0-", 0) == None
+example parse_version("1.0.0+", 0) == None
+example parse_version("1.0", 0) == None
+example parse_version("1.0.0.0", 0) == None
+example parse_version("1.0.0 ", 0) == None
+example parse_version("", 0) == None
+example parse_version("1.0.0-a..b", 0) == None
+example parse_version("1.0.0-a_b", 0) == None
+
+example process(["1.0.0", "1.0.0-alpha", "1.0.0-alpha.1", "1.0.0-beta.11", "1.0.0-beta.2", "01.0.0", "2.0.0+build.5"]) == ["1.0.0-alpha", "1.0.0-alpha.1", "1.0.0-beta.2", "1.0.0-beta.11", "1.0.0", "2.0.0+build.5", "invalid 1"]
+example process([]) == ["invalid 0"]
+example process(["", ""]) == ["invalid 0"]
+example process(["1.0.0", "1.0.0"]) == ["1.0.0", "1.0.0", "invalid 0"]
+
+// ---- Laws (bodies must be expressions, not statements with return) ----
+
+law cmp_ver_reflexive(a: Ver) => cmp_ver(a, a) == 0
+
+law cmp_ver_antisym(a: Ver, b: Ver) => {
+  let c = cmp_ver(a, b)
+  let d = cmp_ver(b, a)
+  (c == 0 and d == 0) or (c < 0 and d > 0) or (c > 0 and d < 0)
+}
+
+law cmp_ver_transitive(a: Ver, b: Ver, c: Ver) => {
+  let ab = cmp_ver(a, b)
+  let bc = cmp_ver(b, c)
+  let ac = cmp_ver(a, c)
+  (ab > 0 or bc > 0 or ac <= 0) and (ab < 0 or bc < 0 or ac >= 0)
+}
+
+law invalid_count(lines: List[Str]) => {
+  let out = process(lines)
+  let last = out[len(out) - 1]
+  let k = unwrap_or(parse_int(slice(last, 8, len(last))), -1)
+  let nonempty = filter(lines, fn(l) => len(l) > 0)
+  let valid_count = len(out) - 1
+  k == len(nonempty) - valid_count
+}

@@ -1,0 +1,159 @@
+// Roman numeral conversion — Vow v0.2
+
+type ParseResult = Ok(Int) | Bad
+
+fn digit_val(c: Str) -> Int {
+  if c == "I" { return 1 }
+  if c == "V" { return 5 }
+  if c == "X" { return 10 }
+  if c == "L" { return 50 }
+  if c == "C" { return 100 }
+  if c == "D" { return 500 }
+  if c == "M" { return 1000 }
+  return -1
+}
+
+fn to_roman(n: Int) -> Str {
+  if n < 1 or n > 3999 { return "ERR" }
+  let vals: List[Int] = [1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1]
+  let syms: List[Str] = ["M", "CM", "D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I"]
+  var out = ""
+  var rem = n
+  for i in range(0, len(vals)) {
+    while rem >= vals[i] {
+      out = out + syms[i]
+      rem = rem - vals[i]
+    }
+  }
+  return out
+}
+
+// Returns -1 if invalid (not canonical or out of range)
+fn from_roman(s: Str) -> Int {
+  if len(s) == 0 { return -1 }
+  var total = 0
+  var i = 0
+  while i < len(s) {
+    let c = slice(s, i, i + 1)
+    let v = digit_val(c)
+    if v < 0 { return -1 }
+    if i + 1 < len(s) {
+      let c2 = slice(s, i + 1, i + 2)
+      let v2 = digit_val(c2)
+      if v2 < 0 { return -1 }
+      if v < v2 {
+        total = total + (v2 - v)
+        i = i + 2
+        continue
+      }
+    }
+    total = total + v
+    i = i + 1
+  }
+  if total < 1 or total > 3999 { return -1 }
+  // canonical check
+  if to_roman(total) != s { return -1 }
+  return total
+}
+
+fn is_digits(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  for c in chars(s) {
+    if not is_digit(c) { return false }
+  }
+  return true
+}
+
+fn parse_positive(s: Str) -> Int {
+  // no sign, no leading zero, digits only, 1..3999
+  if not is_digits(s) { return -1 }
+  if len(s) > 1 and slice(s, 0, 1) == "0" { return -1 }
+  if s == "0" { return -1 }
+  match parse_int(s) {
+    Some(n) => {
+      if n < 1 or n > 3999 { return -1 }
+      return n
+    }
+    None => { return -1 }
+  }
+}
+
+fn handle(tokens: List[Str]) -> Str {
+  if len(tokens) == 0 { return "ERR" }
+  let cmd = tokens[0]
+  if cmd == "toroman" {
+    if len(tokens) != 2 { return "ERR" }
+    let n = parse_positive(tokens[1])
+    if n < 0 { return "ERR" }
+    return to_roman(n)
+  }
+  if cmd == "fromroman" {
+    if len(tokens) != 2 { return "ERR" }
+    let v = from_roman(tokens[1])
+    if v < 0 { return "ERR" }
+    return str(v)
+  }
+  if cmd == "add" {
+    if len(tokens) != 3 { return "ERR" }
+    let a = from_roman(tokens[1])
+    if a < 0 { return "ERR" }
+    let b = from_roman(tokens[2])
+    if b < 0 { return "ERR" }
+    let sum = a + b
+    if sum < 1 or sum > 3999 { return "ERR" }
+    return to_roman(sum)
+  }
+  return "ERR"
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 { continue }
+    let parts = split(t, " ")
+    print(handle(parts))
+  }
+}
+
+// --- examples and laws ---
+
+example to_roman(1994) == "MCMXCIV"
+example to_roman(4) == "IV"
+example to_roman(9) == "IX"
+example to_roman(40) == "XL"
+example to_roman(90) == "XC"
+example to_roman(400) == "CD"
+example to_roman(900) == "CM"
+example to_roman(1) == "I"
+example to_roman(3999) == "MMMCMXCIX"
+example from_roman("XIV") == 14
+example from_roman("IIII") == -1
+example from_roman("IC") == -1
+example from_roman("VX") == -1
+example from_roman("MMMM") == -1
+example from_roman("xiv") == -1
+example from_roman("MCMXCIV") == 1994
+example from_roman("I") == 1
+example from_roman("MMMCMXCIX") == 3999
+example handle(["toroman", "1994"]) == "MCMXCIV"
+example handle(["fromroman", "XIV"]) == "14"
+example handle(["fromroman", "IIII"]) == "ERR"
+example handle(["add", "X", "V"]) == "XV"
+example handle(["add", "MMM", "M"]) == "ERR"
+example handle(["toroman", "0"]) == "ERR"
+example handle(["toroman", "040"]) == "ERR"
+example handle(["toroman", "+40"]) == "ERR"
+example handle(["toroman", "4000"]) == "ERR"
+example handle(["bogus", "1"]) == "ERR"
+example handle(["toroman"]) == "ERR"
+example handle(["add", "X"]) == "ERR"
+
+law roundtrip(n: Int) requires n >= 1 and n <= 3999
+  => from_roman(to_roman(n)) == n
+
+law from_roman_canonical(s: Str) requires len(s) > 0
+  => from_roman(s) < 0 or to_roman(from_roman(s)) == s
+
+law add_commutes(a: Int, b: Int) requires a >= 1 and a <= 1999 and b >= 1 and b <= 1999
+  => handle(["add", to_roman(a), to_roman(b)]) == handle(["add", to_roman(b), to_roman(a)])

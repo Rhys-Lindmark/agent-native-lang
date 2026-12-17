@@ -1,0 +1,120 @@
+// Topological sort with lexicographic tie-breaking.
+
+type Graph = {nodes: Map[Str, Bool], edges: Map[Str, List[Str]]}
+
+fn parse_lines(lines: List[Str]) -> Graph {
+  let nodes: Map[Str, Bool] = {}
+  let edges: Map[Str, List[Str]] = {}
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 { continue }
+    // Split at first ':'
+    let idx = find(t, ":")
+    let name = trim(slice(t, 0, idx))
+    let rest = trim(slice(t, idx + 1, len(t)))
+    nodes[name] = true
+    if !has(edges, name) { edges[name] = [] }
+    let deps = words(rest)
+    for d in deps {
+      nodes[d] = true
+      push(edges[name], d)
+    }
+  }
+  return {nodes: nodes, edges: edges}
+}
+
+// Kahn's algorithm with lexicographic selection.
+// Returns the order; if a cycle exists, returns a list containing "CYCLE".
+fn topo(g: Graph) -> List[Str] {
+  // Build indegree: for each node, count of dependencies (edges point from task to its deps).
+  // We want tasks printed after their deps, so we process nodes with zero remaining deps.
+  let indeg: Map[Str, Int] = {}
+  let rdeps: Map[Str, List[Str]] = {}
+  for n in keys(g.nodes) {
+    indeg[n] = 0
+    rdeps[n] = []
+  }
+  for n in keys(g.edges) {
+    for d in g.edges[n] {
+      // n depends on d: edge d -> n in the "print order" graph
+      indeg[n] = indeg[n] + 1
+      push(rdeps[d], n)
+    }
+  }
+  // Collect ready nodes (indeg == 0), keep sorted.
+  let ready: List[Str] = []
+  for n in keys(g.nodes) {
+    if indeg[n] == 0 { push(ready, n) }
+  }
+  let ready_sorted = sort(ready)
+  let out: List[Str] = []
+  // Use a simple approach: repeatedly pick smallest ready.
+  while len(ready) > 0 {
+    // Find smallest
+    let best_i = 0
+    let best = ready[0]
+    for i in range(1, len(ready)) {
+      if ready[i] < best { best = ready[i]; best_i = i }
+    }
+    remove_at(ready, best_i)
+    push(out, best)
+    for m in rdeps[best] {
+      indeg[m] = indeg[m] - 1
+      if indeg[m] == 0 { push(ready, m) }
+    }
+  }
+  if len(out) != len(keys(g.nodes)) {
+    return ["CYCLE"]
+  }
+  return out
+}
+
+fn solve(lines: List[Str]) -> List[Str] {
+  let g = parse_lines(lines)
+  if len(keys(g.nodes)) == 0 { return [] }
+  return topo(g)
+}
+
+// ---- Examples ----
+
+example solve(["build: compile test", "test: compile", "compile:"]) == ["compile", "test", "build"]
+example solve(["a: b", "b: a"]) == ["CYCLE"]
+example solve([]) == []
+example solve([""]) == []
+example solve(["a:"]) == ["a"]
+example solve(["a: a"]) == ["CYCLE"]
+example solve(["b:", "a:"]) == ["a", "b"]
+example solve(["a: c", "b: c", "c:"]) == ["c", "a", "b"]
+example solve(["x: y", "y:"]) == ["y", "x"]
+example solve(["a: b", "a: c", "b:", "c:"]) == ["b", "c", "a"]
+example solve(["z: y", "y: x", "x:"]) == ["x", "y", "z"]
+
+// ---- Laws ----
+
+// Every task appears exactly once in the output (when no cycle).
+law output_length(g_lines: List[Str])
+  requires len(solve(g_lines)) == 0 or solve(g_lines)[0] != "CYCLE"
+  => len(solve(g_lines)) == len(keys(parse_lines(g_lines).nodes))
+
+// If output is not CYCLE, it contains no "CYCLE" marker unless there really is a cycle.
+law cycle_marker(g_lines: List[Str])
+  => (len(solve(g_lines)) == 1 and solve(g_lines)[0] == "CYCLE")
+     or (len(solve(g_lines)) == 0 or solve(g_lines)[0] != "CYCLE")
+
+// For every task in the output, all its dependencies appear earlier.
+law deps_before(g_lines: List[Str])
+  requires len(solve(g_lines)) > 0 and solve(g_lines)[0] != "CYCLE"
+  => {
+    let out = solve(g_lines)
+    let g = parse_lines(g_lines)
+    let pos: Map[Str, Int] = {}
+    for i in range(0, len(out)) { pos[out[i]] = i }
+    all(keys(g.edges), fn(n) =>
+      all(g.edges[n], fn(d) => pos[d] < pos[n]))
+  }
+
+fn main() io {
+  let lines = read_lines()
+  let out = solve(lines)
+  for x in out { print(x) }
+}

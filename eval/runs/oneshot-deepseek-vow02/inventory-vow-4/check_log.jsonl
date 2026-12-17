@@ -1,0 +1,2 @@
+{"ts": 1797466872.9408908, "static_ok": false, "static_s": 0.037, "passed": 0, "total": 1, "src_bytes": 3226, "diag": "error[E229] at solution.vow:65:7: cannot unpack Str into (_1, o)\n  fix: only tuples can be unpacked\n1 error; nothing was run\n"}
+{"ts": 1797466876.237858, "static_ok": true, "static_s": 0.032, "passed": 1, "total": 1, "src_bytes": 3292}

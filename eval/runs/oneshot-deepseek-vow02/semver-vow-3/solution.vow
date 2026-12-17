@@ -1,0 +1,244 @@
+// Semantic version sorting.
+
+type Ident = {num: Bool, val: Int, raw: Str}
+type Ver = {major: Int, minor: Int, patch: Int, pre: List[Ident], hasPre: Bool, raw: Str, idx: Int}
+
+fn is_digit(c: Str) -> Bool { return is_digit_char(c) }
+
+fn is_digit_char(c: Str) -> Bool {
+  if len(c) != 1 { return false }
+  let n = ord(c)
+  return n >= 48 and n <= 57
+}
+
+fn is_alnum_dash(c: Str) -> Bool {
+  if len(c) != 1 { return false }
+  let n = ord(c)
+  if n >= 48 and n <= 57 { return true }
+  if n >= 65 and n <= 90 { return true }
+  if n >= 97 and n <= 122 { return true }
+  if n == 45 { return true }
+  return false
+}
+
+fn all_chars(s: Str, pred: fn(Str) -> Bool) -> Bool {
+  for c in chars(s) {
+    if not pred(c) { return false }
+  }
+  return true
+}
+
+// Parse a decimal integer with no leading zeros. Returns None if invalid.
+// Also return the number of chars consumed via the result tuple? We'll do simpler:
+// parse the whole token.
+fn parse_num_token(s: Str) -> Opt[Int] {
+  if len(s) == 0 { return None }
+  if not all_chars(s, fn(c) => is_digit(c)) { return None }
+  if len(s) > 1 and chars(s)[0] == "0" { return None }
+  let o = parse_int(s)
+  return o
+}
+
+// Find first occurrence of a char in s starting at from. Returns -1 if not found.
+fn find_char(s: Str, ch: Str, from: Int) -> Int {
+  let cs = chars(s)
+  let i = from
+  while i < len(cs) {
+    if cs[i] == ch { return i }
+    i = i + 1
+  }
+  return -1
+}
+
+// Split s on ch into list of substrings (may include empty).
+fn split_char(s: Str, ch: Str) -> List[Str] {
+  let cs = chars(s)
+  let out: List[Str] = []
+  let cur = ""
+  for c in cs {
+    if c == ch {
+      push(out, cur)
+      cur = ""
+    } else {
+      cur = cur + c
+    }
+  }
+  push(out, cur)
+  return out
+}
+
+// Validate a build identifier: non-empty alnum-dash
+fn valid_build_ident(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  return all_chars(s, fn(c) => is_alnum_dash(c))
+}
+
+// Validate a prerelease identifier
+fn valid_pre_ident(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  if not all_chars(s, fn(c) => is_alnum_dash(c)) { return false }
+  // if all digits, no leading zero unless it's "0"
+  let all_dig = all_chars(s, fn(c) => is_digit(c))
+  if all_dig {
+    if len(s) > 1 and chars(s)[0] == "0" { return false }
+  }
+  return true
+}
+
+fn parse_pre_ident(s: Str) -> Ident {
+  let all_dig = all_chars(s, fn(c) => is_digit(c))
+  if all_dig {
+    let o = parse_int(s)
+    match o {
+      Some(n) => { return {num: true, val: n, raw: s} }
+      None => { return {num: false, val: 0, raw: s} }
+    }
+  }
+  return {num: false, val: 0, raw: s}
+}
+
+// Parse version line. Returns None if invalid.
+fn parse_version(line: Str, idx: Int) -> Opt[Ver] {
+  let n = len(line)
+  if n == 0 { return None }
+  // find '+' for build
+  let plus_pos = find_char(line, "+", 0)
+  let before_build = if plus_pos == -1 { line } else { slice(line, 0, plus_pos) }
+  if plus_pos != -1 {
+    let build = slice(line, plus_pos + 1, n)
+    // validate build: one or more idents sep by '.'
+    if len(build) == 0 { return None }
+    let bparts = split_char(build, ".")
+    for b in bparts {
+      if not valid_build_ident(b) { return None }
+    }
+  }
+  // find '-' for prerelease (first '-' in before_build)
+  let dash_pos = find_char(before_build, "-", 0)
+  let core = if dash_pos == -1 { before_build } else { slice(before_build, 0, len(before_build)) }
+  // Actually core should be before_build up to dash
+  let core_str = if dash_pos == -1 { before_build } else { slice(before_build, 0, dash_pos) }
+  let pre_str = if dash_pos == -1 { "" } else { slice(before_build, dash_pos + 1, len(before_build)) }
+  // parse core: MAJOR.MINOR.PATCH
+  let cparts = split_char(core_str, ".")
+  if len(cparts) != 3 { return None }
+  let mo = parse_num_token(cparts[0])
+  let mio = parse_num_token(cparts[1])
+  let po = parse_num_token(cparts[2])
+  match mo {
+    None => { return None }
+    Some(major) => {
+      match mio {
+        None => { return None }
+        Some(minor) => {
+          match po {
+            None => { return None }
+            Some(patch) => {
+              let pre: List[Ident] = []
+              let has_pre = dash_pos != -1
+              if has_pre {
+                if len(pre_str) == 0 { return None }
+                let pparts = split_char(pre_str, ".")
+                for p in pparts {
+                  if not valid_pre_ident(p) { return None }
+                  push(pre, parse_pre_ident(p))
+                }
+              }
+              return Some({major: major, minor: minor, patch: patch, pre: pre, hasPre: has_pre, raw: line, idx: idx})
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+fn cmp_int(a: Int, b: Int) -> Int {
+  if a < b { return -1 }
+  if a > b { return 1 }
+  return 0
+}
+
+fn cmp_ident(a: Ident, b: Ident) -> Int {
+  if a.num and b.num {
+    return cmp_int(a.val, b.val)
+  }
+  if a.num and not b.num { return -1 }
+  if not a.num and b.num { return 1 }
+  // both non-numeric: ASCII order
+  let ca = chars(a.raw)
+  let cb = chars(b.raw)
+  let i = 0
+  while i < len(ca) and i < len(cb) {
+    let x = ord(ca[i])
+    let y = ord(cb[i])
+    if x < y { return -1 }
+    if x > y { return 1 }
+    i = i + 1
+  }
+  return cmp_int(len(ca), len(cb))
+}
+
+fn cmp_ver(a: Ver, b: Ver) -> Int {
+  let c = cmp_int(a.major, b.major)
+  if c != 0 { return c }
+  c = cmp_int(a.minor, b.minor)
+  if c != 0 { return c }
+  c = cmp_int(a.patch, b.patch)
+  if c != 0 { return c }
+  if a.hasPre and not b.hasPre { return -1 }
+  if not a.hasPre and b.hasPre { return 1 }
+  if not a.hasPre and not b.hasPre { return 0 }
+  let i = 0
+  while i < len(a.pre) and i < len(b.pre) {
+    let ci = cmp_ident(a.pre[i], b.pre[i])
+    if ci != 0 { return ci }
+    i = i + 1
+  }
+  return cmp_int(len(a.pre), len(b.pre))
+}
+
+fn main() io {
+  let lines = read_lines()
+  let valid: List[Ver] = []
+  let invalid = 0
+  let idx = 0
+  for line in lines {
+    if len(line) == 0 { continue }
+    let o = parse_version(line, idx)
+    match o {
+      Some(v) => { push(valid, v) }
+      None => { invalid = invalid + 1 }
+    }
+    idx = idx + 1
+  }
+  // stable sort by precedence (cmp_ver), tie-break by idx
+  let sorted = sort_by(valid, fn(v) => {
+    // We need composite key; but keys must be Int/Str/tuple of them.
+    // Instead, do insertion sort manually for stability.
+    return v.idx
+  })
+  // sort_by with idx only sorts by idx; we need precedence first.
+  // Do a manual stable sort.
+  let result: List[Ver] = []
+  for v in valid {
+    // insert v into result at correct position (stable: insert after equal elements)
+    let pos = len(result)
+    let i = 0
+    let found = false
+    while i < len(result) and not found {
+      let c = cmp_ver(v, result[i])
+      if c < 0 {
+        pos = i
+        found = true
+      }
+      i = i + 1
+    }
+    // insert at pos
+    insert(result, pos, v)
+  }
+  for v in result {
+    print(v.raw)
+  }
+  print("invalid " + str(invalid))
+}

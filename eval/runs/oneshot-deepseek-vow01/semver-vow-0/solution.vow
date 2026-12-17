@@ -1,0 +1,196 @@
+type Ver = {
+  major: Int,
+  minor: Int,
+  patch: Int,
+  has_pre: Bool,
+  pre: List[Str],
+  raw: Str
+}
+
+fn is_digit_char(c: Str) -> Bool {
+  if len(c) != 1 { return false }
+  let n = ord(c)
+  return n >= 48 and n <= 57
+}
+
+fn is_alpha_char(c: Str) -> Bool {
+  if len(c) != 1 { return false }
+  let n = ord(c)
+  return (n >= 48 and n <= 57) or (n >= 65 and n <= 90) or (n >= 97 and n <= 122) or n == 45
+}
+
+fn all_digits(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  for c in chars(s) {
+    if not is_digit_char(c) { return false }
+  }
+  return true
+}
+
+fn valid_identifier_free(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  for c in chars(s) {
+    if not is_alpha_char(c) { return false }
+  }
+  return true
+}
+
+fn valid_prerelease_id(s: Str) -> Bool {
+  if not valid_identifier_free(s) { return false }
+  if all_digits(s) {
+    if len(s) > 1 and chars(s)[0] == "0" { return false }
+  }
+  return true
+}
+
+fn valid_build_id(s: Str) -> Bool {
+  return valid_identifier_free(s)
+}
+
+fn parse_num(s: Str) -> Opt[Int] {
+  if not all_digits(s) { return None }
+  if len(s) > 1 and chars(s)[0] == "0" { return None }
+  if len(s) > 30 { return None }
+  return parse_int(s)
+}
+
+fn split_on(s: Str, sep: Str) -> List[Str] {
+  return split(s, sep)
+}
+
+fn parse_version(line: Str) -> Opt[Ver] {
+  if len(line) == 0 { return None }
+  let plus = find(line, "+")
+  var core_and_pre = line
+  if plus >= 0 {
+    let build = slice(line, plus + 1, len(line))
+    core_and_pre = slice(line, 0, plus)
+    if len(build) == 0 { return None }
+    for id in split_on(build, ".") {
+      if not valid_build_id(id) { return None }
+    }
+  }
+  let dash = find(core_and_pre, "-")
+  var core = core_and_pre
+  var pre_str = ""
+  var has_pre = false
+  if dash >= 0 {
+    has_pre = true
+    pre_str = slice(core_and_pre, dash + 1, len(core_and_pre))
+    core = slice(core_and_pre, 0, dash)
+    if len(pre_str) == 0 { return None }
+  }
+  let parts = split_on(core, ".")
+  if len(parts) != 3 { return None }
+  let mj = parse_num(parts[0])
+  let mi = parse_num(parts[1])
+  let pa = parse_num(parts[2])
+  match mj {
+    None => { return None }
+    Some(a) => {
+      match mi {
+        None => { return None }
+        Some(b) => {
+          match pa {
+            None => { return None }
+            Some(c) => {
+              var pre: List[Str] = []
+              if has_pre {
+                let ids = split_on(pre_str, ".")
+                for id in ids {
+                  if not valid_prerelease_id(id) { return None }
+                }
+                pre = ids
+              }
+              return Some({major: a, minor: b, patch: c, has_pre: has_pre, pre: pre, raw: line})
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+fn cmp_int(a: Int, b: Int) -> Int {
+  if a < b { return -1 }
+  if a > b { return 1 }
+  return 0
+}
+
+fn cmp_str_ascii(a: Str, b: Str) -> Int {
+  if a < b { return -1 }
+  if a > b { return 1 }
+  return 0
+}
+
+fn cmp_pre_id(a: Str, b: Str) -> Int {
+  let a_num = all_digits(a)
+  let b_num = all_digits(b)
+  if a_num and b_num {
+    let av = parse_int(a)
+    let bv = parse_int(b)
+    match av {
+      None => { return 0 }
+      Some(x) => {
+        match bv {
+          None => { return 0 }
+          Some(y) => { return cmp_int(x, y) }
+        }
+      }
+    }
+  }
+  if a_num and not b_num { return -1 }
+  if not a_num and b_num { return 1 }
+  return cmp_str_ascii(a, b)
+}
+
+fn cmp_pre(a: List[Str], b: List[Str]) -> Int {
+  let n = min(len(a), len(b))
+  for i in range(0, n) {
+    let c = cmp_pre_id(a[i], b[i])
+    if c != 0 { return c }
+  }
+  return cmp_int(len(a), len(b))
+}
+
+fn cmp_ver(a: Ver, b: Ver) -> Int {
+  var c = cmp_int(a.major, b.major)
+  if c != 0 { return c }
+  c = cmp_int(a.minor, b.minor)
+  if c != 0 { return c }
+  c = cmp_int(a.patch, b.patch)
+  if c != 0 { return c }
+  if a.has_pre and not b.has_pre { return -1 }
+  if not a.has_pre and b.has_pre { return 1 }
+  if not a.has_pre and not b.has_pre { return 0 }
+  return cmp_pre(a.pre, b.pre)
+}
+
+fn main() io {
+  let lines = read_lines()
+  var valid: List[Ver] = []
+  var invalid = 0
+  for line in lines {
+    if len(line) == 0 { continue }
+    let p = parse_version(line)
+    match p {
+      None => { invalid = invalid + 1 }
+      Some(v) => { push(valid, v) }
+    }
+  }
+  var arr = valid
+  let n = len(arr)
+  for i in range(1, n) {
+    let cur = arr[i]
+    var j = i - 1
+    while j >= 0 and cmp_ver(arr[j], cur) > 0 {
+      arr[j + 1] = arr[j]
+      j = j - 1
+    }
+    arr[j + 1] = cur
+  }
+  for v in arr {
+    print(v.raw)
+  }
+  print("invalid " + str(invalid))
+}

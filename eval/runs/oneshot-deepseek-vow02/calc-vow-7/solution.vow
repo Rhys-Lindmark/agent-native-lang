@@ -1,0 +1,197 @@
+type Tok = Num(Int) | Op(Str) | End
+type Parser = {toks: List[Tok], pos: Int}
+
+fn tokenize(s: Str) -> Opt[List[Tok]] {
+  let toks: List[Tok] = []
+  let i = 0
+  let n = len(s)
+  while i < n {
+    let c = slice(s, i, i + 1)
+    if c == " " || c == "\t" || c == "\r" {
+      i = i + 1
+    } else if c == "+" || c == "-" || c == "*" || c == "/" || c == "%" || c == "(" || c == ")" {
+      push(toks, Op(c))
+      i = i + 1
+    } else if is_digit(c) {
+      let j = i
+      while j < n && is_digit(slice(s, j, j + 1)) {
+        j = j + 1
+      }
+      let num = parse_int(slice(s, i, j))
+      match num {
+        Some(v) => push(toks, Num(v)),
+        None => return None
+      }
+      i = j
+    } else {
+      return None
+    }
+  }
+  push(toks, End)
+  return Some(toks)
+}
+
+fn peek(p: Parser) -> Tok {
+  return p.toks[p.pos]
+}
+
+fn advance(var p: Parser) {
+  p.pos = p.pos + 1
+}
+
+fn parse_expr(var p: Parser) -> Opt[Int] {
+  let left = parse_term(p)
+  match left {
+    Some(v) => {
+      let acc = v
+      while true {
+        let t = peek(p)
+        match t {
+          Op(o) => {
+            if o == "+" || o == "-" {
+              advance(p)
+              let right = parse_term(p)
+              match right {
+                Some(r) => {
+                  if o == "+" { acc = acc + r } else { acc = acc - r }
+                },
+                None => return None
+              }
+            } else {
+              break
+            }
+          },
+          _ => break
+        }
+      }
+      return Some(acc)
+    },
+    None => return None
+  }
+}
+
+fn parse_term(var p: Parser) -> Opt[Int] {
+  let left = parse_unary(p)
+  match left {
+    Some(v) => {
+      let acc = v
+      while true {
+        let t = peek(p)
+        match t {
+          Op(o) => {
+            if o == "*" || o == "/" || o == "%" {
+              advance(p)
+              let right = parse_unary(p)
+              match right {
+                Some(r) => {
+                  if o == "*" {
+                    acc = acc * r
+                  } else if o == "/" {
+                    if r == 0 { fail("div0") }
+                    acc = quot(acc, r)
+                  } else {
+                    if r == 0 { fail("div0") }
+                    acc = rem(acc, r)
+                  }
+                },
+                None => return None
+              }
+            } else {
+              break
+            }
+          },
+          _ => break
+        }
+      }
+      return Some(acc)
+    },
+    None => return None
+  }
+}
+
+fn parse_unary(var p: Parser) -> Opt[Int] {
+  let t = peek(p)
+  match t {
+    Op(o) => {
+      if o == "-" {
+        advance(p)
+        let v = parse_unary(p)
+        match v {
+          Some(x) => return Some(0 - x),
+          None => return None
+        }
+      } else {
+        return parse_atom(p)
+      }
+    },
+    _ => return parse_atom(p)
+  }
+}
+
+fn parse_atom(var p: Parser) -> Opt[Int] {
+  let t = peek(p)
+  match t {
+    Num(n) => {
+      advance(p)
+      return Some(n)
+    },
+    Op(o) => {
+      if o == "(" {
+        advance(p)
+        let v = parse_expr(p)
+        match v {
+          Some(x) => {
+            let t2 = peek(p)
+            match t2 {
+              Op(o2) => {
+                if o2 == ")" {
+                  advance(p)
+                  return Some(x)
+                } else {
+                  return None
+                }
+              },
+              _ => return None
+            }
+          },
+          None => return None
+        }
+      } else {
+        return None
+      }
+    },
+    _ => return None
+  }
+}
+
+fn eval_line(s: Str) -> Str {
+  let toks = tokenize(s)
+  match toks {
+    None => return "ERR parse",
+    Some(ts) => {
+      let p: Parser = {toks: ts, pos: 0}
+      let v = parse_expr(p)
+      match v {
+        None => return "ERR parse",
+        Some(x) => {
+          let t = peek(p)
+          match t {
+            End => return str(x),
+            _ => return "ERR parse"
+          }
+        }
+      }
+    }
+  }
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    if len(trim(line)) == 0 {
+      continue
+    }
+    let res = eval_line(line)
+    print(res)
+  }
+}

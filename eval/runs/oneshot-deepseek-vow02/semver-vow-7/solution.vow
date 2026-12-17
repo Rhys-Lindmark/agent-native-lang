@@ -1,0 +1,215 @@
+// Semantic Version sorting
+
+type SemVer = {major: Int, minor: Int, patch: Int, pre: List[Str], has_pre: Bool, raw: Str}
+
+fn is_digit_char(c: Str) -> Bool {
+  if len(c) != 1 { return false }
+  let n = ord(c)
+  return n >= 48 and n <= 57
+}
+
+fn is_alnum_dash(c: Str) -> Bool {
+  if len(c) != 1 { return false }
+  let n = ord(c)
+  if n >= 48 and n <= 57 { return true }
+  if n >= 65 and n <= 90 { return true }
+  if n >= 97 and n <= 122 { return true }
+  if n == 45 { return true }
+  return false
+}
+
+fn all_digits(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  for c in chars(s) {
+    if not is_digit_char(c) { return false }
+  }
+  return true
+}
+
+fn valid_num(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  if not all_digits(s) { return false }
+  if len(s) > 1 and s[0] == "0" { return false }
+  return true
+}
+
+fn valid_ident(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  for c in chars(s) {
+    if not is_alnum_dash(c) { return false }
+  }
+  return true
+}
+
+fn valid_pre_ident(s: Str) -> Bool {
+  if not valid_ident(s) { return false }
+  if all_digits(s) {
+    if len(s) > 1 and s[0] == "0" { return false }
+  }
+  return true
+}
+
+fn split_keep(s: Str, sep: Str) -> List[Str] {
+  // split on single-char sep, keeping empty parts
+  let out: List[Str] = []
+  let cur = ""
+  for c in chars(s) {
+    if c == sep {
+      push(out, cur)
+      cur = ""
+    } else {
+      cur = cur + c
+    }
+  }
+  push(out, cur)
+  return out
+}
+
+fn parse_digits(s: Str) -> Opt[Int] {
+  if not all_digits(s) { return None }
+  // parse as Int (up to 30 digits fine for Int unbounded)
+  let n = 0
+  for c in chars(s) {
+    n = n * 10 + (ord(c) - 48)
+  }
+  return Some(n)
+}
+
+fn parse_semver(line: Str) -> Opt[SemVer] {
+  // split on '+'
+  let plus_parts = split_keep(line, "+")
+  if len(plus_parts) > 2 { return None }
+  let core_pre = plus_parts[0]
+  // validate build if present
+  if len(plus_parts) == 2 {
+    let build = plus_parts[1]
+    if len(build) == 0 { return None }
+    for id in split_keep(build, ".") {
+      if not valid_ident(id) { return None }
+    }
+  }
+  // split on '-'
+  let dash_parts = split_keep(core_pre, "-")
+  if len(dash_parts) > 2 { return None }
+  let core = dash_parts[0]
+  let pre_str = ""
+  let has_pre = false
+  if len(dash_parts) == 2 {
+    pre_str = dash_parts[1]
+    has_pre = true
+    if len(pre_str) == 0 { return None }
+  }
+  // core: MAJOR.MINOR.PATCH
+  let nums = split_keep(core, ".")
+  if len(nums) != 3 { return None }
+  if not valid_num(nums[0]) { return None }
+  if not valid_num(nums[1]) { return None }
+  if not valid_num(nums[2]) { return None }
+  let major = unwrap_or(parse_digits(nums[0]), 0)
+  let minor = unwrap_or(parse_digits(nums[1]), 0)
+  let patch = unwrap_or(parse_digits(nums[2]), 0)
+  let pre: List[Str] = []
+  if has_pre {
+    for id in split_keep(pre_str, ".") {
+      if not valid_pre_ident(id) { return None }
+      push(pre, id)
+    }
+  }
+  return Some({major: major, minor: minor, patch: patch, pre: pre, has_pre: has_pre, raw: line})
+}
+
+fn cmp_int(a: Int, b: Int) -> Int {
+  if a < b { return 0 - 1 }
+  if a > b { return 1 }
+  return 0
+}
+
+fn cmp_str_ascii(a: Str, b: Str) -> Int {
+  let ca = chars(a)
+  let cb = chars(b)
+  let n = min(len(ca), len(cb))
+  let i = 0
+  while i < n {
+    let x = ord(ca[i])
+    let y = ord(cb[i])
+    if x < y { return 0 - 1 }
+    if x > y { return 1 }
+    i = i + 1
+  }
+  return cmp_int(len(ca), len(cb))
+}
+
+fn cmp_pre_ident(a: Str, b: Str) -> Int {
+  let na = all_digits(a)
+  let nb = all_digits(b)
+  if na and nb {
+    let ia = unwrap_or(parse_digits(a), 0)
+    let ib = unwrap_or(parse_digits(b), 0)
+    return cmp_int(ia, ib)
+  }
+  if na and not nb { return 0 - 1 }
+  if not na and nb { return 1 }
+  return cmp_str_ascii(a, b)
+}
+
+fn cmp_pre(a: List[Str], b: List[Str]) -> Int {
+  let n = min(len(a), len(b))
+  let i = 0
+  while i < n {
+    let c = cmp_pre_ident(a[i], b[i])
+    if c != 0 { return c }
+    i = i + 1
+  }
+  return cmp_int(len(a), len(b))
+}
+
+fn cmp_semver(a: SemVer, b: SemVer) -> Int {
+  let c = cmp_int(a.major, b.major)
+  if c != 0 { return c }
+  c = cmp_int(a.minor, b.minor)
+  if c != 0 { return c }
+  c = cmp_int(a.patch, b.patch)
+  if c != 0 { return c }
+  if a.has_pre and not b.has_pre { return 0 - 1 }
+  if not a.has_pre and b.has_pre { return 1 }
+  if not a.has_pre and not b.has_pre { return 0 }
+  return cmp_pre(a.pre, b.pre)
+}
+
+fn stable_sort(xs: List[SemVer]) -> List[SemVer] {
+  // simple stable insertion sort
+  let out: List[SemVer] = []
+  for x in xs {
+    let placed = false
+    let i = 0
+    while i < len(out) and not placed {
+      if cmp_semver(x, out[i]) < 0 {
+        insert(out, i, x)
+        placed = true
+      }
+      i = i + 1
+    }
+    if not placed {
+      push(out, x)
+    }
+  }
+  return out
+}
+
+fn main() io {
+  let lines = read_lines()
+  let valid: List[SemVer] = []
+  let invalid = 0
+  for line in lines {
+    if len(line) == 0 { continue }
+    match parse_semver(line) {
+      Some(v) => push(valid, v),
+      None => invalid = invalid + 1
+    }
+  }
+  let sorted = stable_sort(valid)
+  for v in sorted {
+    print(v.raw)
+  }
+  print("invalid " + str(invalid))
+}

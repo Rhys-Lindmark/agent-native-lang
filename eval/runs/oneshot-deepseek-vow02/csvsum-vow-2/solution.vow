@@ -1,0 +1,202 @@
+type Parse = {ok: Bool, fields: List[Str]}
+
+fn parse_field(line: Str, start: Int, end: Int) -> Opt[(Str, Int)]
+  requires start <= end
+  ensures match result { Some(p) => p.1 <= end, None => true }
+{
+  if start >= end {
+    return Some(("", start))
+  }
+  if line[start] == "\"" {
+    let mut i = start + 1
+    let mut buf = ""
+    let mut closed = false
+    while i < end {
+      let c = slice(line, i, i + 1)
+      if c == "\"" {
+        if i + 1 < end and slice(line, i + 1, i + 2) == "\"" {
+          buf = buf + "\""
+          i = i + 2
+        } else {
+          closed = true
+          i = i + 1
+          break
+        }
+      } else {
+        buf = buf + c
+        i = i + 1
+      }
+    }
+    if not closed {
+      return None
+    }
+    if i < end and slice(line, i, i + 1) != "," {
+      return None
+    }
+    return Some((buf, i))
+  }
+  let mut i = start
+  let mut buf = ""
+  while i < end and slice(line, i, i + 1) != "," {
+    if slice(line, i, i + 1) == "\"" {
+      return None
+    }
+    buf = buf + slice(line, i, i + 1)
+    i = i + 1
+  }
+  return Some((buf, i))
+}
+
+fn parse_record(line: Str) -> Opt[List[Str]]
+{
+  if len(line) == 0 {
+    return Some([])
+  }
+  let mut fields: List[Str] = []
+  let mut pos = 0
+  while pos <= len(line) {
+    let r = parse_field(line, pos, len(line))
+    match r {
+      None => { return None }
+      Some(p) => {
+        push(fields, p.0)
+        if p.1 >= len(line) {
+          return Some(fields)
+        }
+        pos = p.1 + 1
+      }
+    }
+  }
+  return Some(fields)
+}
+
+fn parse_int_strict(s: Str) -> Opt[Int]
+{
+  if len(s) == 0 {
+    return None
+  }
+  if s == "-" {
+    return None
+  }
+  if slice(s, 0, 1) == "-" {
+    if len(s) == 1 {
+      return None
+    }
+    let rest = parse_int(slice(s, 1, len(s)))
+    match rest {
+      None => { return None }
+      Some(n) => { return Some(0 - n) }
+    }
+  }
+  return parse_int(s)
+}
+
+fn main() io {
+  let all = read_all()
+  let mut lines: List[Str] = []
+  let mut start = 0
+  let mut i = 0
+  while i < len(all) {
+    if slice(all, i, i + 1) == "\n" {
+      push(lines, slice(all, start, i))
+      start = i + 1
+    }
+    i = i + 1
+  }
+  if start < len(all) {
+    push(lines, slice(all, start, len(all)))
+  }
+
+  if len(lines) == 0 {
+    print("ERR")
+    return
+  }
+
+  let first = lines[0]
+  let sp = find(first, " ")
+  if sp < 0 {
+    print("ERR")
+    return
+  }
+  let gname = slice(first, 0, sp)
+  let vname = slice(first, sp + 1, len(first))
+  if len(gname) == 0 or len(vname) == 0 {
+    print("ERR")
+    return
+  }
+  if find(gname, ",") >= 0 or find(vname, ",") >= 0 or find(gname, "\"") >= 0 or find(vname, "\"") >= 0 {
+    print("ERR")
+    return
+  }
+
+  let hdr = parse_record(first)
+  match hdr {
+    None => { print("ERR"); return }
+    Some(h) => {
+      if len(h) == 0 {
+        print("ERR")
+        return
+      }
+      let mut gi = -1
+      let mut vi = -1
+      let mut j = 0
+      while j < len(h) {
+        if h[j] == gname {
+          if gi >= 0 { print("ERR"); return }
+          gi = j
+        } else if h[j] == vname {
+          if vi >= 0 { print("ERR"); return }
+          vi = j
+        }
+        let k = j + 1
+        while k < len(h) {
+          if h[k] == h[j] {
+            print("ERR")
+            return
+          }
+          k = k + 1
+        }
+        j = j + 1
+      }
+      if gi < 0 or vi < 0 {
+        print("ERR")
+        return
+      }
+
+      let mut groups: Map[Str, Int] = {}
+      let mut r = 1
+      while r < len(lines) {
+        let rec = parse_record(lines[r])
+        match rec {
+          None => { print("ERR"); return }
+          Some(f) => {
+            if len(f) > 0 {
+              if len(f) != len(h) {
+                print("ERR")
+                return
+              }
+              let pv = parse_int_strict(f[vi])
+              match pv {
+                None => { print("ERR"); return }
+                Some(n) => {
+                  let g = f[gi]
+                  if has(groups, g) {
+                    groups[g] = get_or(groups, g, 0) + n
+                  } else {
+                    groups[g] = n
+                  }
+                }
+              }
+            }
+          }
+        }
+        r = r + 1
+      }
+
+      let ks = sort(keys(groups))
+      for k in ks {
+        print(k + "\t" + str(groups[k]))
+      }
+    }
+  }
+}

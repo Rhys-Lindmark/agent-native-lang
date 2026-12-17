@@ -1,0 +1,110 @@
+fn parse_width(line: Str) -> Opt[Int] {
+  if len(line) == 0 { return None }
+  let cs = chars(line)
+  for c in cs {
+    if not is_digit(c) { return None }
+  }
+  if len(cs) > 1 and cs[0] == "0" { return None }
+  let n = unwrap_or(parse_int(line), -1)
+  if n < 1 or n > 200 { return None }
+  return Some(n)
+}
+
+fn is_word_char(c: Str) -> Bool {
+  return c != " " and c != "\n"
+}
+
+fn split_words(line: Str) -> List[Str] {
+  let out: List[Str] = []
+  var cur = ""
+  for c in chars(line) {
+    if is_word_char(c) {
+      cur = cur + c
+    } else {
+      if len(cur) > 0 {
+        push(out, cur)
+        cur = ""
+      }
+    }
+  }
+  if len(cur) > 0 { push(out, cur) }
+  return out
+}
+
+fn wrap_paragraph(words: List[Str], w: Int) -> List[Str] {
+  let lines: List[Str] = []
+  var cur = ""
+  var cur_has = false
+  for word in words {
+    if len(word) <= w {
+      if not cur_has {
+        cur = word
+        cur_has = true
+      } else if len(cur) + 1 + len(word) <= w {
+        cur = cur + " " + word
+      } else {
+        push(lines, cur)
+        cur = word
+      }
+    } else {
+      // Long word: if current line non-empty, flush it.
+      if cur_has {
+        push(lines, cur)
+        cur = ""
+        cur_has = false
+      }
+      var rest = word
+      while len(rest) > w {
+        push(lines, slice(rest, 0, w))
+        rest = slice(rest, w, len(rest))
+      }
+      // remainder shorter than w (or empty)
+      if len(rest) > 0 {
+        cur = rest
+        cur_has = true
+      }
+    }
+  }
+  if cur_has { push(lines, cur) }
+  return lines
+}
+
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 {
+    print("ERR")
+    return
+  }
+  let wopt = parse_width(lines[0])
+  match wopt {
+    None => { print("ERR") }
+    Some(w) => {
+      let out: List[Str] = []
+      var para: List[Str] = []
+      var have_para = false
+      var first_para = true
+      for i in range(1, len(lines)) {
+        let ws = split_words(lines[i])
+        if len(ws) == 0 {
+          if have_para {
+            let wrapped = wrap_paragraph(para, w)
+            if not first_para { push(out, "") }
+            for l in wrapped { push(out, l) }
+            first_para = false
+            para = []
+            have_para = false
+          }
+        } else {
+          for x in ws { push(para, x) }
+          have_para = true
+        }
+      }
+      if have_para {
+        let wrapped = wrap_paragraph(para, w)
+        if not first_para { push(out, "") }
+        for l in wrapped { push(out, l) }
+      }
+      for l in out { print(l) }
+    }
+  }
+}

@@ -1,0 +1,2 @@
+{"ts": 1797467450.4601002, "static_ok": false, "static_s": 0.021, "passed": 0, "total": 1, "src_bytes": 4613, "diag": "error[E112] at solution.vow:160:68: expected end of line but found '|'\n  fix: put each statement on its own line\n1 error; nothing was run\n"}
+{"ts": 1797467454.500586, "static_ok": false, "static_s": 0.021, "passed": 0, "total": 1, "src_bytes": 4561, "diag": "error[E123] at solution.vow:163:8: expected an expression but found 'let'\n1 error; nothing was run\n"}

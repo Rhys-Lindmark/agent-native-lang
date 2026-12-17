@@ -1,0 +1,93 @@
+type Edge = {to: Int, w: Int}
+
+fn dijkstra(n: Int, adj: List[List[Edge]], s: Int) -> {dist: List[Int], cnt: List[Int]} {
+  let INF = 1000000000000000000
+  let dist: List[Int] = []
+  let cnt: List[Int] = []
+  var i = 0
+  while i < n {
+    push(dist, INF)
+    push(cnt, 0)
+    i = i + 1
+  }
+  dist[s] = 0
+  cnt[s] = 1
+  // simple O(V^2 + E) Dijkstra; n <= 3000
+  let done: List[Bool] = []
+  i = 0
+  while i < n {
+    push(done, false)
+    i = i + 1
+  }
+  var iter = 0
+  while iter < n {
+    // find min
+    var u = -1
+    var best = INF
+    var j = 0
+    while j < n {
+      if !done[j] && dist[j] < best {
+        best = dist[j]
+        u = j
+      }
+      j = j + 1
+    }
+    if u == -1 { break }
+    done[u] = true
+    for e in adj[u] {
+      let nd = dist[u] + e.w
+      if nd < dist[e.to] {
+        dist[e.to] = nd
+        cnt[e.to] = cnt[u]
+      } else if nd == dist[e.to] {
+        cnt[e.to] = (cnt[e.to] + cnt[u]) % 1000000007
+      }
+    }
+    iter = iter + 1
+  }
+  return {dist: dist, cnt: cnt}
+}
+
+fn main() io {
+  let toks = words(read_all())
+  var pos = 0
+  let n = unwrap_or(parse_int(toks[pos]), 0)
+  pos = pos + 1
+  let m = unwrap_or(parse_int(toks[pos]), 0)
+  pos = pos + 1
+  let adj: List[List[Edge]] = []
+  var i = 0
+  while i < n {
+    let empty: List[Edge] = []
+    push(adj, empty)
+    i = i + 1
+  }
+  i = 0
+  while i < m {
+    let u = unwrap_or(parse_int(toks[pos]), 0) - 1
+    pos = pos + 1
+    let v = unwrap_or(parse_int(toks[pos]), 0) - 1
+    pos = pos + 1
+    let w = unwrap_or(parse_int(toks[pos]), 0)
+    pos = pos + 1
+    push(adj[u], {to: v, w: w})
+    i = i + 1
+  }
+  let q = unwrap_or(parse_int(toks[pos]), 0)
+  pos = pos + 1
+  var qi = 0
+  let INF = 1000000000000000000
+  while qi < q {
+    let s = unwrap_or(parse_int(toks[pos]), 0) - 1
+    pos = pos + 1
+    let t = unwrap_or(parse_int(toks[pos]), 0) - 1
+    pos = pos + 1
+    let r = dijkstra(n, adj, s)
+    if r.dist[t] == INF {
+      print("-1 0")
+    } else {
+      print(str(r.dist[t]) + " " + str(r.cnt[t]))
+    }
+    qi = qi + 1
+  }
+}

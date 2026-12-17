@@ -1,0 +1,52 @@
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 {
+    return
+  }
+  let k = unwrap_or(parse_int(lines[0]), 0)
+  let rest = slice(lines, 1, len(lines))
+  let text = join(rest, "\n")
+  let counts = word_counts(text)
+  let words = keys(counts)
+  let sorted = sort_by(words, fn(w) => (0 - counts[w], w))
+  let n = min(k, len(sorted))
+  let i = 0
+  while i < n {
+    let w = sorted[i]
+    print(w + " " + str(counts[w]))
+    i = i + 1
+  }
+}
+
+fn is_word_char(c: Str) -> Bool {
+  return is_digit(c) or (c >= "a" and c <= "z")
+}
+
+fn word_counts(text: Str) -> Map[Str, Int] {
+  let counts: Map[Str, Int] = {}
+  let cur = ""
+  let cs = chars(text)
+  for c in cs {
+    let lc = lower(c)
+    if is_word_char(lc) {
+      cur = cur + lc
+    } else {
+      if len(cur) > 0 {
+        counts[cur] = get_or(counts, cur, 0) + 1
+        cur = ""
+      }
+    }
+  }
+  if len(cur) > 0 {
+    counts[cur] = get_or(counts, cur, 0) + 1
+  }
+  return counts
+}
+
+example word_counts("the cat and the hat\nThe end") == {"the": 3, "cat": 1, "and": 1, "hat": 1, "end": 1}
+example word_counts("") == {}
+example word_counts("a-b") == {"a": 1, "b": 1}
+example word_counts("A1 B2") == {"a1": 1, "b2": 1}
+example word_counts("it's") == {"it": 1, "s": 1}
+
+law counts_sum(text: Str) => sum(values(word_counts(text))) == len(filter(chars(text), fn(c) => is_word_char(lower(c))))

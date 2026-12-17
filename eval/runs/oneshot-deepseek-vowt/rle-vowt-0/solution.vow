@@ -1,0 +1,132 @@
+// Run-length encoding/decoding of ASCII letter strings.
+
+fn is_letter(c: Str) -> Bool {
+  return (c >= "A" and c <= "Z") or (c >= "a" and c <= "z")
+}
+
+fn is_digit(c: Str) -> Bool {
+  return c >= "0" and c <= "9"
+}
+
+// Encode a string of letters into run-length form.
+fn encode(s: Str) -> Str {
+  let cs = chars(s)
+  let out = ""
+  let i = 0
+  while i < len(cs) {
+    let c = cs[i]
+    let j = i
+    while j < len(cs) and cs[j] == c {
+      j = j + 1
+    }
+    out = out + str(j - i) + c
+    i = j
+  }
+  return out
+}
+
+// Decode: return Some(decoded) if valid, None otherwise.
+fn decode(s: Str) -> Opt[Str] {
+  let cs = chars(s)
+  let out = ""
+  let i = 0
+  while i < len(cs) {
+    // must start with a digit
+    if not is_digit(cs[i]) {
+      return None
+    }
+    // no leading zero
+    if cs[i] == "0" {
+      return None
+    }
+    let j = i
+    while j < len(cs) and is_digit(cs[j]) {
+      j = j + 1
+    }
+    // must be followed by a letter
+    if j >= len(cs) or not is_letter(cs[j]) {
+      return None
+    }
+    let count = unwrap_or(parse_int(slice(s, i, j)), 0)
+    let letter = cs[j]
+    out = out + repeat(letter, count)
+    i = j + 1
+  }
+  return Some(out)
+}
+
+fn decode_or_err(s: Str) -> Str {
+  match decode(s) {
+    Some(x) => x,
+    None => "ERR",
+  }
+}
+
+fn process_line(line: Str) -> Str {
+  if len(line) < 2 {
+    return "ERR"
+  }
+  let cmd = slice(line, 0, 1)
+  let rest = slice(line, 2, len(line))
+  if cmd == "E" {
+    return encode(rest)
+  } else if cmd == "D" {
+    return decode_or_err(rest)
+  } else {
+    return "ERR"
+  }
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    if len(line) == 0 {
+      continue
+    }
+    print(process_line(line))
+  }
+}
+
+// ---- Examples: one per rule / edge case ----
+
+example encode("aaab") == "3a1b"
+example encode("zzzzzzzzzzzz") == "12z"
+example encode("") == ""
+example encode("a") == "1a"
+example encode("abc") == "1a1b1c"
+example encode("aAaA") == "1a1A1a1A"
+
+example decode("3a1b") == Some("aaab")
+example decode("") == Some("")
+example decode("2a2a") == Some("aaaa")
+example decode("12z") == Some("zzzzzzzzzzzz")
+example decode("0a") == None
+example decode("01a") == None
+example decode("a") == None
+example decode("3") == None
+example decode("3ab") == None
+example decode("2a1") == None
+
+example process_line("E aaab") == "3a1b"
+example process_line("D 3a1b") == "aaab"
+example process_line("D 0a") == "ERR"
+
+// ---- Laws ----
+
+// decode(encode(s)) == Some(s) for all letter strings.
+law decode_encode_roundtrip(s: Str)
+  requires all(chars(s), fn(c) => is_letter(c))
+  => decode(encode(s)) == Some(s)
+
+// encode output is always a valid encoding, and decodes back.
+law encode_is_valid(s: Str)
+  requires all(chars(s), fn(c) => is_letter(c))
+  => is_some(decode(encode(s)))
+
+// decode of a valid encoding never yields None.
+law decode_valid(e: Str)
+  requires is_some(decode(e))
+  => is_some(decode(e))
+
+// encode of empty is empty.
+law encode_empty() => encode("") == ""

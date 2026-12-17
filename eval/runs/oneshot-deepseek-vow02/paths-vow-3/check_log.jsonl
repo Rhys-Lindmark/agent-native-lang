@@ -1,0 +1,2 @@
+{"ts": 1797466918.191942, "static_ok": false, "static_s": 0.025, "passed": 0, "total": 1, "src_bytes": 2695, "diag": "error[E210] at solution.vow:101:13: type mismatch in '<': expected Int, found Opt[Int]\n  fix: unwrap the Opt with match, unwrap_or(o, default) or is_some(o)\n1 error; nothing was run\n"}
+{"ts": 1797466921.3809972, "static_ok": true, "static_s": 0.03, "passed": 1, "total": 1, "src_bytes": 2807}

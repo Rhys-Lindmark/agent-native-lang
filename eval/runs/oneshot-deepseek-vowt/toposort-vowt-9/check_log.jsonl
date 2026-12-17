@@ -1,0 +1,2 @@
+{"ts": 1797467441.873388, "static_ok": false, "static_s": 0.023, "passed": 0, "total": 2, "src_bytes": 4157, "diag": "error[E123] at solution.vow:6:29: expected an expression but found '>'\n1 error; nothing was run\n"}
+{"ts": 1797467446.7103722, "static_ok": false, "static_s": 0.02, "passed": 0, "total": 2, "src_bytes": 4056, "diag": "error[E123] at solution.vow:6:29: expected an expression but found '>'\n1 error; nothing was run\n"}

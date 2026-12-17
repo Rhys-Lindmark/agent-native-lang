@@ -1,0 +1,2 @@
+{"ts": 1797466822.29205, "static_ok": false, "static_s": 0.031, "passed": 0, "total": 1, "src_bytes": 460, "diag": "error[E210] at solution.vow:18:5: type mismatch in return value: expected Int, found (Int, Int)\n1 error; nothing was run\n"}
+{"ts": 1797466824.2340329, "static_ok": true, "static_s": 0.054, "passed": 1, "total": 1, "src_bytes": 465}

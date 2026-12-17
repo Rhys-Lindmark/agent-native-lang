@@ -1,0 +1,274 @@
+type Instr = Push(Int) | Add | Sub | Mul | Div | Mod | Lt | Eq | Dup | Swap | Over | Drop | Print | Jmp(Str) | Jz(Str) | Call(Str) | Ret | Halt
+
+type Prog = {instrs: List[Instr], labels: Map[Str, Int]}
+
+fn is_label_char(c: Str) -> Bool {
+  is_letter(c) or is_digit(c) or c == "_"
+}
+
+fn is_label_name(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  let cs = chars(s)
+  let first = cs[0]
+  if not (is_letter(first) or first == "_") { return false }
+  return all(cs, fn(c) => is_label_char(c))
+}
+
+fn strip_comment(line: Str) -> Str {
+  let idx = find(line, "#")
+  if idx < 0 { return line }
+  return slice(line, 0, idx)
+}
+
+fn parse_int_opt(s: Str) -> Opt[Int] {
+  return parse_int(s)
+}
+
+// Parse a single instruction line (already trimmed, non-empty, not a label).
+// Returns None if malformed.
+fn parse_instr(line: Str) -> Opt[Instr] {
+  let toks = words(line)
+  if len(toks) == 0 { return None }
+  let op = toks[0]
+  let n = len(toks)
+  if op == "push" {
+    if n != 2 { return None }
+    match parse_int(toks[1]) {
+      Some(v) => return Some(Push(v)),
+      None => return None
+    }
+  }
+  if op == "add" { if n != 1 { return None } return Some(Add) }
+  if op == "sub" { if n != 1 { return None } return Some(Sub) }
+  if op == "mul" { if n != 1 { return None } return Some(Mul) }
+  if op == "div" { if n != 1 { return None } return Some(Div) }
+  if op == "mod" { if n != 1 { return None } return Some(Mod) }
+  if op == "lt" { if n != 1 { return None } return Some(Lt) }
+  if op == "eq" { if n != 1 { return None } return Some(Eq) }
+  if op == "dup" { if n != 1 { return None } return Some(Dup) }
+  if op == "swap" { if n != 1 { return None } return Some(Swap) }
+  if op == "over" { if n != 1 { return None } return Some(Over) }
+  if op == "drop" { if n != 1 { return None } return Some(Drop) }
+  if op == "print" { if n != 1 { return None } return Some(Print) }
+  if op == "jmp" { if n != 2 { return None } return Some(Jmp(toks[1])) }
+  if op == "jz" { if n != 2 { return None } return Some(Jz(toks[1])) }
+  if op == "call" { if n != 2 { return None } return Some(Call(toks[1])) }
+  if op == "ret" { if n != 1 { return None } return Some(Ret) }
+  if op == "halt" { if n != 1 { return None } return Some(Halt) }
+  return None
+}
+
+// A parsed line: either a label def or an instruction.
+type Line = Lbl(Str) | Ins(Instr) | Bad
+
+fn parse_line(line: Str) -> Line {
+  let t = trim(line)
+  // label: ends with ':' and the part before is a valid name
+  if len(t) > 0 and ends_with(t, ":") {
+    let name = slice(t, 0, len(t) - 1)
+    if is_label_name(name) {
+      return Lbl(name)
+    }
+    return Bad
+  }
+  match parse_instr(t) {
+    Some(i) => return Ins(i),
+    None => return Bad
+  }
+}
+
+fn label_target(instr: Instr) -> Opt[Str] {
+  match instr {
+    Jmp(l) => return Some(l),
+    Jz(l) => return Some(l),
+    Call(l) => return Some(l),
+    _ => return None
+  }
+}
+
+fn main() io {
+  let raw = read_lines()
+  // Build parsed lines
+  let lines: List[Line] = []
+  for l in raw {
+    let s = strip_comment(l)
+    let t = trim(s)
+    if len(t) == 0 { continue }
+    push(lines, parse_line(t))
+  }
+
+  // First: check duplicate labels (over whole program, before instruction errors)
+  let seen: Map[Str, Bool] = {}
+  var dup = false
+  for ln in lines {
+    match ln {
+      Lbl(name) => {
+        if has(seen, name) { dup = true }
+        seen[name] = true
+      },
+      _ => {}
+    }
+  }
+  if dup {
+    print("ERR duplicate label")
+    return
+  }
+
+  // Second: scan instructions in order for bad instruction / unknown label.
+  // But we need labels map first to check unknown labels... The spec says:
+  // "ERR bad instruction ... or ERR unknown label" scanning instructions in order.
+  // So we first collect labels (from Lbl lines), then scan instructions.
+  let labels: Map[Str, Int] = {}
+  let instrs: List[Instr] = []
+  for ln in lines {
+    match ln {
+      Lbl(name) => { labels[name] = len(instrs) },
+      Ins(i) => { push(instrs, i) },
+      Bad => {
+        // We must handle bad in order. But we need to know if an earlier
+        // instruction had an unknown label. Since we process in order below,
+        // mark bad by inserting a sentinel. Simpler: do the ordered scan now.
+      }
+    }
+  }
+
+  // Ordered scan: iterate original lines, tracking instruction index, checking
+  // each instruction (bad or unknown label) in order.
+  var idx = 0
+  for ln in lines {
+    match ln {
+      Lbl(_) => {},
+      Bad => {
+        print("ERR bad instruction")
+        return
+      },
+      Ins(i) => {
+        match label_target(i) {
+          Some(l) => {
+            if not has(labels, l) {
+              print("ERR unknown label")
+              return
+            }
+          },
+          None => {}
+        }
+        idx = idx + 1
+      }
+    }
+  }
+
+  // Run
+  let stack: List[Int] = []
+  let calls: List[Int] = []
+  var pc = 0
+  var steps = 0
+  var halted = false
+
+  while not halted {
+    if steps >= 100000 {
+      print("ERR step limit")
+      return
+    }
+    if pc >= len(instrs) {
+      halted = true
+      continue
+    }
+    steps = steps + 1
+    let ins = instrs[pc]
+    var next = pc + 1
+    match ins {
+      Push(v) => { push(stack, v) },
+      Add => {
+        if len(stack) < 2 { print("ERR stack underflow"); return }
+        let b = pop(stack)
+        let a = pop(stack)
+        push(stack, a + b)
+      },
+      Sub => {
+        if len(stack) < 2 { print("ERR stack underflow"); return }
+        let b = pop(stack)
+        let a = pop(stack)
+        push(stack, a - b)
+      },
+      Mul => {
+        if len(stack) < 2 { print("ERR stack underflow"); return }
+        let b = pop(stack)
+        let a = pop(stack)
+        push(stack, a * b)
+      },
+      Div => {
+        if len(stack) < 2 { print("ERR stack underflow"); return }
+        let b = pop(stack)
+        let a = pop(stack)
+        if b == 0 { print("ERR division by zero"); return }
+        push(stack, quot(a, b))
+      },
+      Mod => {
+        if len(stack) < 2 { print("ERR stack underflow"); return }
+        let b = pop(stack)
+        let a = pop(stack)
+        if b == 0 { print("ERR division by zero"); return }
+        push(stack, rem(a, b))
+      },
+      Lt => {
+        if len(stack) < 2 { print("ERR stack underflow"); return }
+        let b = pop(stack)
+        let a = pop(stack)
+        push(stack, if a < b { 1 } else { 0 })
+      },
+      Eq => {
+        if len(stack) < 2 { print("ERR stack underflow"); return }
+        let b = pop(stack)
+        let a = pop(stack)
+        push(stack, if a == b { 1 } else { 0 })
+      },
+      Dup => {
+        if len(stack) < 1 { print("ERR stack underflow"); return }
+        let a = stack[len(stack) - 1]
+        push(stack, a)
+      },
+      Swap => {
+        if len(stack) < 2 { print("ERR stack underflow"); return }
+        let b = pop(stack)
+        let a = pop(stack)
+        push(stack, b)
+        push(stack, a)
+      },
+      Over => {
+        if len(stack) < 2 { print("ERR stack underflow"); return }
+        let a = stack[len(stack) - 2]
+        push(stack, a)
+      },
+      Drop => {
+        if len(stack) < 1 { print("ERR stack underflow"); return }
+        let _ = pop(stack)
+      },
+      Print => {
+        if len(stack) < 1 { print("ERR stack underflow"); return }
+        let v = pop(stack)
+        print(v)
+      },
+      Jmp(l) => {
+        next = labels[l]
+      },
+      Jz(l) => {
+        if len(stack) < 1 { print("ERR stack underflow"); return }
+        let v = pop(stack)
+        if v == 0 { next = labels[l] }
+      },
+      Call(l) => {
+        if len(calls) >= 1000 { print("ERR call depth"); return }
+        push(calls, pc + 1)
+        next = labels[l]
+      },
+      Ret => {
+        if len(calls) == 0 { print("ERR return without call"); return }
+        next = pop(calls)
+      },
+      Halt => {
+        halted = true
+      }
+    }
+    pc = next
+  }
+}

@@ -1,0 +1,2 @@
+{"ts": 1797467010.602839, "static_ok": false, "static_s": 0.028, "passed": 0, "total": 1, "src_bytes": 7527, "diag": "error[E123] at solution.vow:227:6: expected an expression but found 'let'\n1 error; nothing was run\n"}
+{"ts": 1797467017.120716, "static_ok": false, "static_s": 0.022, "passed": 0, "total": 1, "src_bytes": 7387, "diag": "error[E123] at solution.vow:223:6: expected an expression but found 'let'\n1 error; nothing was run\n"}

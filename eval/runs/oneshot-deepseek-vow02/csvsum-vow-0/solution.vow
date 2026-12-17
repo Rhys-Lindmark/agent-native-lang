@@ -1,0 +1,121 @@
+type Record = {fields: List[Str]}
+
+fn parse_csv(s: Str) -> Opt[List[List[Str]]] {
+  let records: List[List[Str]] = []
+  let i = 0
+  let n = len(s)
+  while i < n {
+    let fields: List[Str] = []
+    let cur = ""
+    let done = false
+    while !done {
+      // start of a field
+      if i < n && s[i] == "\"" {
+        // quoted field
+        i = i + 1
+        let q = "\""
+        let closed = false
+        while i < n && !closed {
+          if s[i] == "\"" {
+            if i + 1 < n && s[i + 1] == "\"" {
+              cur = cur + "\""
+              i = i + 2
+            } else {
+              closed = true
+              i = i + 1
+            }
+          } else {
+            cur = cur + s[i]
+            i = i + 1
+          }
+        }
+        if !closed { return None }
+        // after closing quote must be comma, newline, or end
+        if i < n && s[i] != "," && s[i] != "\n" { return None }
+      } else {
+        // unquoted field
+        while i < n && s[i] != "," && s[i] != "\n" {
+          if s[i] == "\"" { return None }
+          cur = cur + s[i]
+          i = i + 1
+        }
+      }
+      push(fields, cur)
+      cur = ""
+      if i < n && s[i] == "," {
+        i = i + 1
+      } else {
+        done = true
+      }
+    }
+    if i < n && s[i] == "\n" { i = i + 1 }
+    // skip empty records
+    if len(fields) == 1 && fields[0] == "" {
+    } else {
+      push(records, fields)
+    }
+  }
+  Some(records)
+}
+
+fn parse_int_field(s: Str) -> Opt[Int] {
+  if len(s) == 0 { return None }
+  let i = 0
+  let neg = false
+  if s[0] == "-" {
+    neg = true
+    i = 1
+    if len(s) == 1 { return None }
+  }
+  let acc = 0
+  while i < len(s) {
+    let c = s[i]
+    if !is_digit(c) { return None }
+    acc = acc * 10 + (ord(c) - ord("0"))
+    i = i + 1
+  }
+  if neg { Some(0 - acc) } else { Some(acc) }
+}
+
+fn main() io {
+  let all = read_all()
+  // first line: "G V"
+  let nl = find(all, "\n")
+  let first = if nl == -1 { all } else { slice(all, 0, nl) }
+  let rest = if nl == -1 { "" } else { slice(all, nl + 1, len(all)) }
+  let sp = find(first, " ")
+  if sp == -1 { print("ERR"); return }
+  let gname = slice(first, 0, sp)
+  let vname = slice(first, sp + 1, len(first))
+  if gname == "" || vname == "" { print("ERR"); return }
+  if find(vname, " ") != -1 { print("ERR"); return }
+  let parsed = parse_csv(rest)
+  if !is_some(parsed) { print("ERR"); return }
+  let records = unwrap_or(parsed, [])
+  if len(records) == 0 { print("ERR"); return }
+  let header = records[0]
+  // distinct names
+  let seen: Map[Str, Int] = {}
+  for h in header {
+    if has(seen, h) { print("ERR"); return }
+    seen[h] = 1
+  }
+  let gi = index_of(header, gname)
+  let vi = index_of(header, vname)
+  if gi == -1 || vi == -1 { print("ERR"); return }
+  let sums: Map[Str, Int] = {}
+  let k = 1
+  while k < len(records) {
+    let rec = records[k]
+    if len(rec) != len(header) { print("ERR"); return }
+    let v = parse_int_field(rec[vi])
+    if !is_some(v) { print("ERR"); return }
+    let g = rec[gi]
+    sums[g] = get_or(sums, g, 0) + unwrap_or(v, 0)
+    k = k + 1
+  }
+  let ks = sort(keys(sums))
+  for g in ks {
+    print(g + "\t" + str(sums[g]))
+  }
+}

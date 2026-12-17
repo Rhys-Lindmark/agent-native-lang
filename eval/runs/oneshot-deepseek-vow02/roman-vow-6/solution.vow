@@ -1,0 +1,134 @@
+fn digit_val(c: Str) -> Int {
+  if c == "I" { return 1 }
+  if c == "V" { return 5 }
+  if c == "X" { return 10 }
+  if c == "L" { return 50 }
+  if c == "C" { return 100 }
+  if c == "D" { return 500 }
+  if c == "M" { return 1000 }
+  return -1
+}
+
+fn to_roman(n: Int) -> Str {
+  var result = ""
+  var v = n
+  while v >= 1000 { result = result + "M"; v = v - 1000 }
+  if v >= 900 { result = result + "CM"; v = v - 900 }
+  if v >= 500 { result = result + "D"; v = v - 500 }
+  if v >= 400 { result = result + "CD"; v = v - 400 }
+  while v >= 100 { result = result + "C"; v = v - 100 }
+  if v >= 90 { result = result + "XC"; v = v - 90 }
+  if v >= 50 { result = result + "L"; v = v - 50 }
+  if v >= 40 { result = result + "XL"; v = v - 40 }
+  while v >= 10 { result = result + "X"; v = v - 10 }
+  if v >= 9 { result = result + "IX"; v = v - 9 }
+  if v >= 5 { result = result + "V"; v = v - 5 }
+  if v >= 4 { result = result + "IV"; v = v - 4 }
+  while v >= 1 { result = result + "I"; v = v - 1 }
+  return result
+}
+
+fn is_canonical(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  var i = 0
+  while i < len(s) {
+    if digit_val(s[i]) < 0 { return false }
+    i = i + 1
+  }
+  // check ordering: non-increasing value, except subtractive pairs
+  i = 0
+  while i < len(s) - 1 {
+    let a = digit_val(s[i])
+    let b = digit_val(s[i + 1])
+    if a < b {
+      // only allowed pairs: IV, IX, XL, XC, CD, CM
+      let ok = (a == 1 and (b == 5 or b == 10))
+            or (a == 10 and (b == 50 or b == 100))
+            or (a == 100 and (b == 500 or b == 1000))
+      if not ok { return false }
+      // subtractive pair must not be followed by anything >= a
+      if i + 2 < len(s) {
+        if digit_val(s[i + 2]) >= a { return false }
+      }
+    }
+    i = i + 1
+  }
+  return true
+}
+
+fn from_roman(s: Str) -> Int {
+  var total = 0
+  var i = 0
+  while i < len(s) {
+    let v = digit_val(s[i])
+    if i + 1 < len(s) {
+      let nv = digit_val(s[i + 1])
+      if v < nv {
+        total = total + (nv - v)
+        i = i + 2
+        continue
+      }
+    }
+    total = total + v
+    i = i + 1
+  }
+  return total
+}
+
+fn parse_unsigned(s: Str) -> Opt[Int] {
+  if len(s) == 0 { return None }
+  if s[0] == "0" and len(s) > 1 { return None }
+  var i = 0
+  while i < len(s) {
+    let c = s[i]
+    if c < "0" or c > "9" { return None }
+    i = i + 1
+  }
+  return parse_int(s)
+}
+
+fn process(line: Str) -> Str {
+  let toks = split(trim(line), " ")
+  if len(toks) == 2 and toks[0] == "toroman" {
+    let n = parse_unsigned(toks[1])
+    match n {
+      None => { return "ERR" }
+      Some(v) => {
+        if v < 1 or v > 3999 { return "ERR" }
+        return to_roman(v)
+      }
+    }
+  }
+  if len(toks) == 2 and toks[0] == "fromroman" {
+    let s = toks[1]
+    if not is_canonical(s) { return "ERR" }
+    let v = from_roman(s)
+    if v < 1 or v > 3999 { return "ERR" }
+    if to_roman(v) != s { return "ERR" }
+    return str(v)
+  }
+  if len(toks) == 3 and toks[0] == "add" {
+    let a = toks[1]
+    let b = toks[2]
+    if not is_canonical(a) { return "ERR" }
+    if not is_canonical(b) { return "ERR" }
+    let va = from_roman(a)
+    let vb = from_roman(b)
+    if va < 1 or va > 3999 { return "ERR" }
+    if vb < 1 or vb > 3999 { return "ERR" }
+    if to_roman(va) != a { return "ERR" }
+    if to_roman(vb) != b { return "ERR" }
+    let sum = va + vb
+    if sum < 1 or sum > 3999 { return "ERR" }
+    return to_roman(sum)
+  }
+  return "ERR"
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    if trim(line) == "" { continue }
+    print(process(line))
+  }
+}

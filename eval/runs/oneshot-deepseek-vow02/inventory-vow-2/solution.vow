@@ -1,0 +1,142 @@
+type Order = {sku: Str, qty: Int, active: Bool}
+type Stock = Map[Str, Int]
+type Orders = Map[Str, Order]
+
+fn parse_qty(s: Str) -> Opt[Int] {
+  if len(s) == 0 { return None }
+  if s == "0" { return None }
+  if starts_with(s, "+") or starts_with(s, "-") { return None }
+  if starts_with(s, "0") { return None }
+  let o = parse_int(s)
+  match o {
+    None => None
+    Some(n) => if n > 0 { Some(n) } else { None }
+  }
+}
+
+fn cmd_add(var stock: Stock, sku: Str, qs: Str) -> Str {
+  let q = parse_qty(qs)
+  match q {
+    None => "ERR qty"
+    Some(n) => {
+      let cur = get_or(stock, sku, 0)
+      stock[sku] = cur + n
+      "OK"
+    }
+  }
+}
+
+fn held(orders: Orders, sku: Str) -> Int {
+  fold(keys(orders), 0, fn(acc, id) => {
+    let o = get_or(orders, id, {sku: "", qty: 0, active: false})
+    if o.active and o.sku == sku { acc + o.qty } else { acc }
+  })
+}
+
+fn available(stock: Stock, orders: Orders, sku: Str) -> Int {
+  get_or(stock, sku, 0) - held(orders, sku)
+}
+
+fn cmd_reserve(var stock: Stock, var orders: Orders, id: Str, sku: Str, qs: Str) -> Str {
+  if has(orders, id) { return "ERR order exists" }
+  let q = parse_qty(qs)
+  match q {
+    None => "ERR qty"
+    Some(n) => {
+      if not has(stock, sku) { return "ERR unknown sku" }
+      let avail = available(stock, orders, sku)
+      if n > avail { return "ERR insufficient" }
+      orders[id] = {sku: sku, qty: n, active: true}
+      "OK"
+    }
+  }
+}
+
+fn cmd_ship(var stock: Stock, var orders: Orders, id: Str) -> Str {
+  match get(orders, id) {
+    None => "ERR unknown order"
+    Some(o) => if o.active {
+      orders[id] = {sku: o.sku, qty: o.qty, active: false}
+      stock[o.sku] = get_or(stock, o.sku, 0) - o.qty
+      "OK"
+    } else {
+      "ERR not reserved"
+    }
+  }
+}
+
+fn cmd_cancel(var orders: Orders, id: Str) -> Str {
+  match get(orders, id) {
+    None => "ERR unknown order"
+    Some(o) => if o.active {
+      orders[id] = {sku: o.sku, qty: o.qty, active: false}
+      "OK"
+    } else {
+      "ERR not reserved"
+    }
+  }
+}
+
+fn cmd_stock(stock: Stock, orders: Orders, sku: Str) -> Str {
+  if not has(stock, sku) { return "ERR unknown sku" }
+  let a = available(stock, orders, sku)
+  str(a) + " " + str(held(orders, sku))
+}
+
+fn handle(var stock: Stock, var orders: Orders, line: Str) -> Str {
+  let toks = words(line)
+  let n = len(toks)
+  if n == 0 { return "" }
+  let c = toks[0]
+  if c == "ADD" {
+    if n != 3 { return "ERR bad command" }
+    return cmd_add(stock, toks[1], toks[2])
+  }
+  if c == "RESERVE" {
+    if n != 4 { return "ERR bad command" }
+    return cmd_reserve(stock, orders, toks[1], toks[2], toks[3])
+  }
+  if c == "SHIP" {
+    if n != 2 { return "ERR bad command" }
+    return cmd_ship(stock, orders, toks[1])
+  }
+  if c == "CANCEL" {
+    if n != 2 { return "ERR bad command" }
+    return cmd_cancel(orders, toks[1])
+  }
+  if c == "STOCK" {
+    if n != 2 { return "ERR bad command" }
+    return cmd_stock(stock, orders, toks[1])
+  }
+  "ERR bad command"
+}
+
+fn main() io {
+  let lines = read_lines()
+  let stock: Map[Str, Int] = {}
+  let orders: Map[Str, Order] = {}
+  for line in lines {
+    if trim(line) == "" { continue }
+    let r = handle(stock, orders, line)
+    if r != "" { print(r) }
+  }
+}
+
+example handle({}, {}, "ADD a 5") == "OK"
+example handle({}, {}, "ADD a 05") == "ERR qty"
+example handle({}, {}, "ADD a +5") == "ERR qty"
+example handle({}, {}, "ADD a 0") == "ERR qty"
+example handle({}, {}, "ADD a -1") == "ERR qty"
+example handle({}, {}, "ADD a") == "ERR bad command"
+example handle({}, {}, "FOO a 1") == "ERR bad command"
+example handle({}, {}, "ADD a 1 extra") == "ERR bad command"
+example handle({"a": 5}, {}, "STOCK a") == "5 0"
+example handle({}, {}, "STOCK a") == "ERR unknown sku"
+example handle({}, {}, "RESERVE o a 1") == "ERR unknown sku"
+example handle({"a": 5}, {}, "RESERVE o a 6") == "ERR insufficient"
+example handle({"a": 5}, {}, "RESERVE o a 5") == "OK"
+example handle({}, {"o": {sku: "a", qty: 1, active: true}}, "RESERVE o a 1") == "ERR order exists"
+example handle({}, {"o": {sku: "a", qty: 1, active: false}}, "SHIP o") == "ERR not reserved"
+example handle({}, {"o": {sku: "a", qty: 1, active: false}}, "CANCEL o") == "ERR not reserved"
+example handle({}, {}, "SHIP o") == "ERR unknown order"
+example handle({}, {}, "CANCEL o") == "ERR unknown order"

@@ -1,0 +1,170 @@
+// Word frequency counter.
+
+// A word is a maximal run of [a-z0-9] after lowercasing ASCII letters.
+// Everything else separates words.
+
+fn is_word_char(c: Str) -> Bool {
+  return (c >= "a" and c <= "z") or (c >= "0" and c <= "9")
+}
+
+// Lowercase a single ASCII character if it's A-Z, otherwise return it.
+fn lower_char(c: Str) -> Str {
+  if c >= "A" and c <= "Z" {
+    return chr(ord(c) + 32)
+  }
+  return c
+}
+
+// Split text into words per the rule.
+fn extract_words(text: Str) -> List[Str] {
+  let out: List[Str] = []
+  let cur = ""
+  for c in chars(text) {
+    let lc = lower_char(c)
+    if is_word_char(lc) {
+      cur = cur + lc
+    } else {
+      if len(cur) > 0 {
+        push(out, cur)
+        cur = ""
+      }
+    }
+  }
+  if len(cur) > 0 {
+    push(out, cur)
+  }
+  return out
+}
+
+// Count word frequencies, preserving insertion order.
+fn count_words(words: List[Str]) -> Map[Str, Int] {
+  let m: Map[Str, Int] = {}
+  for w in words {
+    m[w] = get_or(m, w, 0) + 1
+  }
+  return m
+}
+
+// Produce sorted list of (word, count) pairs: count desc, word asc.
+fn ranked(m: Map[Str, Int]) -> List[(Str, Int)] {
+  let pairs: List[(Str, Int)] = []
+  for k in keys(m) {
+    push(pairs, (k, m[k]))
+  }
+  return sort_by(pairs, fn(p) => (0 - p.1, p.0))
+}
+
+// Take first n elements.
+fn take(xs: List[(Str, Int)], n: Int) -> List[(Str, Int)] {
+  let out: List[(Str, Int)] = []
+  for i in range(0, min(n, len(xs))) {
+    push(out, xs[i])
+  }
+  return out
+}
+
+// Render the answer as lines.
+fn render(pairs: List[(Str, Int)]) -> List[Str] {
+  let out: List[Str] = []
+  for p in pairs {
+    push(out, p.0 + " " + str(p.1))
+  }
+  return out
+}
+
+// Top-k words of a text, as lines.
+fn top_k(k: Int, text: Str) -> List[Str] {
+  let ws = extract_words(text)
+  let m = count_words(ws)
+  let r = ranked(m)
+  return render(take(r, k))
+}
+
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 {
+    return
+  }
+  let k = unwrap_or(parse_int(trim(lines[0])), 0)
+  let text_lines: List[Str] = []
+  for i in range(1, len(lines)) {
+    push(text_lines, lines[i])
+  }
+  let text = join(text_lines, "\n")
+  let out = top_k(k, text)
+  for l in out {
+    print(l)
+  }
+}
+
+// ---------- examples (one per rule / edge case) ----------
+
+example extract_words("the cat and the hat\nThe end")
+  == ["the", "cat", "and", "the", "hat", "the", "end"]
+
+example extract_words("") == []
+example extract_words("!!!") == []
+example extract_words("abc") == ["abc"]
+example extract_words("a-b") == ["a", "b"]
+example extract_words("a'b") == ["a", "b"]
+example extract_words("Hello") == ["hello"]
+example extract_words("A1B2") == ["a1b2"]
+example extract_words("x9 y0") == ["x9", "y0"]
+example extract_words("café") == ["caf"]
+example extract_words("  multiple   spaces  ") == ["multiple", "spaces"]
+
+example count_words([]) == {}
+
+example top_k(2, "the cat and the hat\nThe end")
+  == ["the 3", "and 1"]
+
+example top_k(0, "a b c") == []
+example top_k(10, "a b c") == ["a 1", "b 1", "c 1"]
+example top_k(5, "") == []
+example top_k(3, "b a b a c") == ["a 2", "b 2", "c 1"]
+example top_k(2, "x x x y y z") == ["x 3", "y 2"]
+example top_k(1, "one two two three three three")
+  == ["three 3"]
+
+// Ties broken by ascending byte order.
+example top_k(3, "c b a") == ["a 1", "b 1", "c 1"]
+example top_k(2, "z9 a1 m5") == ["a1 1", "m5 1"]
+
+// Case folding: "The" and "the" merge.
+example top_k(1, "The the THE") == ["the 3"]
+
+// Non-ASCII letters separate.
+example top_k(3, "café café") == ["caf 2"]
+
+// ---------- laws ----------
+
+law extract_words_len_nonneg(t: Str) => len(extract_words(t)) >= 0
+
+law extract_words_all_valid(t: Str)
+  => all(extract_words(t), fn(w) => len(w) > 0 and all(chars(w), fn(c) => is_word_char(c)))
+
+law extract_words_join_preserves(t: Str)
+  => len(extract_words(t)) == len(extract_words(lower(t)))
+
+law count_sum(words: List[Str])
+  => sum(values(count_words(words))) == len(words)
+
+law top_k_bound(k: Int, t: Str) requires k >= 0
+  => len(top_k(k, t)) <= k
+
+law top_k_bound_distinct(k: Int, t: Str) requires k >= 0
+  => len(top_k(k, t)) <= len(keys(count_words(extract_words(t))))
+
+law top_k_matches_ranked(k: Int, t: Str) requires k >= 0
+  => top_k(k, t) == render(take(ranked(count_words(extract_words(t))), k))
+
+law ranked_sorted(m: Map[Str, Int])
+  => all(range(0, len(ranked(m)) - 1), fn(i) =>
+       let a = ranked(m)[i]
+       let b = ranked(m)[i + 1]
+       a.1 > b.1 or (a.1 == b.1 and a.0 <= b.0))
+
+law ranked_length(m: Map[Str, Int]) => len(ranked(m)) == len(keys(m))
+
+law count_words_deterministic(words: List[Str])
+  => count_words(words) == count_words(words)

@@ -1,0 +1,2 @@
+{"ts": 1797467246.644459, "static_ok": false, "static_s": 0.084, "passed": 0, "total": 1, "src_bytes": 4498, "diag": "error[E503] at solution.vow:175: law from_roman_consistent: no generated input satisfied its requires, so it was never tested\n  fix: loosen the requires clause, or test with examples instead\n1 error(s)\n"}
+{"ts": 1797467250.496404, "static_ok": true, "static_s": 0.073, "passed": 1, "total": 1, "src_bytes": 4439}
