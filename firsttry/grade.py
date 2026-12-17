@@ -39,7 +39,7 @@ def norm(s: str) -> str:
 
 def fill(cmd: list[str], src: Path, bd: Path, tsc: str) -> list[str]:
     # tsc is .../node_modules/.bin/tsc, so the type definitions are in .../node_modules/@types
-    types = str(Path(tsc).resolve().parents[1] / "@types") if "/" in tsc else "node_modules/@types"
+    types = str(Path(os.path.abspath(tsc)).parents[1] / "@types") if "/" in tsc else "node_modules/@types"  # no resolve(): .bin/tsc is a symlink
     return [c.format(src=str(src), dir=str(bd), bin=str(bd / "prog"), tsc=tsc, types=types) for c in cmd]
 
 
