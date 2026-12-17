@@ -1,0 +1,9 @@
+{
+  // Static site: site/ (index.html + index.md), mounted at https://ai.rhyslindmark.com/agent-native
+  // by the rhyslindmark-website proxy (functions/_middleware.js, AI_SITES).
+  "name": "agent-native-lang",
+  "account_id": "f53f66cf5f3fa18577e91e87b5100136", // personal account (rhyslindmark.workers.dev), not Roote
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./site" },
+  "workers_dev": true
+}

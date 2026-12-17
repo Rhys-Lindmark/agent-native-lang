@@ -18,7 +18,7 @@ export function typeDesc(t: Type): unknown {
   }
 }
 
-export function generate(prog: Program, src: string, mode: "run" | "check"): string {
+export function generate(prog: Program, src: string, mode: "run" | "check", noContracts = false): string {
   const srcLines = src.split("\n");
   let tmp = 0;
   const T = (x: Expr) => prune(prog.exprTypes.get(x) ?? { k: "Unit" });
@@ -235,7 +235,8 @@ export function generate(prog: Program, src: string, mode: "run" | "check"): str
     const locals = new Set(d.params.map((p) => p.name));
     const ps = d.params.map((p) => local(p.name)).join(", ");
     const body = block(d.body, locals, 1);
-    if (!d.requires.length && !d.ensures.length) {
+    // `vow build --no-contracts` drops runtime contract checks (used only by eval/gate_audit.py).
+    if ((!d.requires.length && !d.ensures.length) || noContracts) {
       out.push(`function f_${d.name}(${ps}) {\n${body}}\n`);
       continue;
     }

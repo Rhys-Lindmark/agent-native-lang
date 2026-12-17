@@ -16,9 +16,9 @@
 {"task": "dates", "sample": 2, "gate": "E500", "hidden_without_gate": "27/30", "kind": "real_catch", "repaired": true}
 {"task": "intervals", "sample": 0, "gate": "E504", "hidden_without_gate": "31/31", "kind": "false_alarm", "repaired": true}
 {"task": "dates", "sample": 9, "gate": "E500", "hidden_without_gate": "30/30", "kind": "false_alarm", "repaired": true}
-{"task": "intervals", "sample": 9, "gate": "E500", "hidden_without_gate": "0/31", "kind": "real_catch", "repaired": true}
+{"task": "intervals", "sample": 9, "gate": "E500", "hidden_without_gate": "31/31", "kind": "false_alarm", "repaired": true}
 {"task": "inventory", "sample": 9, "gate": "E503", "hidden_without_gate": "30/30", "kind": "false_alarm", "repaired": false}
-{"task": "ledger", "sample": 3, "gate": "E504", "hidden_without_gate": "7/30", "kind": "real_catch", "repaired": true}
+{"task": "ledger", "sample": 3, "gate": "E504", "hidden_without_gate": "30/30", "kind": "false_alarm", "repaired": true}
 {"task": "ledger", "sample": 6, "gate": "E501", "hidden_without_gate": "30/30", "kind": "false_alarm", "repaired": false}
 {"task": "ledger", "sample": 5, "gate": "E500", "hidden_without_gate": "30/30", "kind": "false_alarm", "repaired": false}
 {"task": "lru", "sample": 1, "gate": "E500", "hidden_without_gate": "30/30", "kind": "false_alarm", "repaired": false}
@@ -31,7 +31,7 @@
 {"task": "rle", "sample": 9, "gate": "E501", "hidden_without_gate": "30/30", "kind": "false_alarm", "repaired": true}
 {"task": "roman", "sample": 0, "gate": "E503", "hidden_without_gate": "30/30", "kind": "false_alarm", "repaired": false}
 {"task": "roman", "sample": 1, "gate": "E503", "hidden_without_gate": "30/30", "kind": "false_alarm", "repaired": false}
-{"task": "roman", "sample": 2, "gate": "E500", "hidden_without_gate": "29/30", "kind": "real_catch", "repaired": true}
+{"task": "roman", "sample": 2, "gate": "E500", "hidden_without_gate": "30/30", "kind": "false_alarm", "repaired": true}
 {"task": "roman", "sample": 5, "gate": "E503", "hidden_without_gate": "30/30", "kind": "false_alarm", "repaired": false}
 {"task": "roman", "sample": 6, "gate": "E503", "hidden_without_gate": "30/30", "kind": "false_alarm", "repaired": true}
 {"task": "roman", "sample": 8, "gate": "E503", "hidden_without_gate": "30/30", "kind": "false_alarm", "repaired": true}
@@ -52,4 +52,4 @@
 {"task": "wrap", "sample": 4, "gate": "E501", "hidden_without_gate": "35/35", "kind": "false_alarm", "repaired": true}
 {"task": "wrap", "sample": 6, "gate": "E500", "hidden_without_gate": "35/35", "kind": "false_alarm", "repaired": false}
 {"task": "wrap", "sample": 7, "gate": "E500", "hidden_without_gate": "35/35", "kind": "false_alarm", "repaired": false}
-{"lang": "vowt", "false_alarm": 41, "real_catch": 13}
+{"lang": "vowt", "false_alarm": 44, "real_catch": 10}

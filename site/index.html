@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>What makes a language agent-native?</title>
+<meta name="description" content="An eval of Python, TypeScript, Rust and a new prototype language on 17 tasks. The new syntax mostly cost passes. Making code pass the model's own tests cut shipped bugs from 19% to 3%, but those tests were wrong four times in five when they failed.">
+<link rel="canonical" href="https://ai.rhyslindmark.com/agent-native">
+<link rel="alternate" type="text/markdown" href="https://ai.rhyslindmark.com/agent-native.md">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#191919);--ink:light-dark(#1a1a1a,#efefef);--mute:light-dark(#666666,#9c9c9c);
+--line:light-dark(#e4e4e4,#333333);--soft:light-dark(#f6f6f4,#222222);--hl:light-dark(#ffd84d,#7a6412);
+--s1:light-dark(#257de0,#338ced);--s2:light-dark(#00b894,#00a888);--s3:light-dark(#f47230,#e76624)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.6 "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif}
+main{max-width:760px;margin:0 auto;padding:40px 20px 80px}
+.top{font:14px/1.4 system-ui,sans-serif;color:var(--mute);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:36px}
+.top a{color:inherit}
+h1{font-size:clamp(32px,5vw,46px);line-height:1.1;margin:0 0 16px;letter-spacing:-.01em}
+h2{font-size:26px;line-height:1.2;margin:48px 0 12px}
+h3{font-size:19px;margin:28px 0 8px}
+p{margin:0 0 16px}
+a{color:inherit;text-underline-offset:3px}
+mark{background:var(--hl);color:inherit;padding:0 .15em}
+.deck{font-size:21px;color:var(--mute);margin-bottom:28px}
+code{font:15px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--soft);padding:1px 4px;border-radius:4px}
+ol.find{padding-left:22px}ol.find li{margin-bottom:12px}
+.sans{font-family:system-ui,-apple-system,sans-serif}
+figure{margin:28px 0 32px}
+figcaption{font:15px/1.45 system-ui,sans-serif;color:var(--mute);margin-top:10px}
+.chart h4{font:600 16px/1.3 system-ui,sans-serif;margin:0 0 4px}
+.chart .sub{font:14px/1.4 system-ui,sans-serif;color:var(--mute);margin-bottom:12px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font:13.5px system-ui,sans-serif;color:var(--mute);margin-bottom:10px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.row{display:grid;grid-template-columns:minmax(120px,190px) 1fr;gap:10px;align-items:center;font:14px/1.3 system-ui,sans-serif;padding:4px 0;position:relative}
+.row .lab{text-align:right;color:var(--ink)}
+.track{position:relative;height:20px;border-left:1px solid var(--line)}
+.bar{position:absolute;left:0;top:3px;height:14px;border-radius:0 4px 4px 0;min-width:3px}
+.val{position:absolute;top:1px;font:600 13px/18px system-ui,sans-serif;color:var(--ink);white-space:nowrap;padding-left:6px}
+.row:hover .bar,.row:focus-within .bar{filter:brightness(1.12)}
+.tip{display:none;position:absolute;left:200px;top:-34px;z-index:2;background:var(--ink);color:var(--bg);font:13px/1.35 system-ui,sans-serif;padding:6px 9px;border-radius:6px;white-space:nowrap;pointer-events:none}
+.row:hover .tip,.row:focus .tip{display:block}
+.row:focus{outline:2px solid var(--s1);outline-offset:2px}
+.b1{background:var(--s1)}.b2{background:var(--s2)}.b3{background:var(--s3)}
+table{border-collapse:collapse;width:100%;font:14.5px/1.4 system-ui,sans-serif;margin:12px 0 24px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mute)}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto}
+details{margin:6px 0 20px;font:15px system-ui,sans-serif}
+summary{cursor:pointer;color:var(--mute)}
+.foot{margin-top:56px;padding-top:16px;border-top:1px solid var(--line);font:14px/1.5 system-ui,sans-serif;color:var(--mute)}
+@media (max-width:560px){.row{grid-template-columns:110px 1fr}.tip{left:40px}}
+</style>
+</head>
+<body>
+<main>
+<div class="top"><span><a href="https://ai.rhyslindmark.com/">ai.rhyslindmark.com</a> · December 2026</span><span><a href="https://github.com/Rhys-Lindmark/agent-native-lang">Source</a> · <a href="https://github.com/Rhys-Lindmark/agent-native-lang/blob/main/eval/results/summary.md">Data</a> · <a href="/agent-native.md">Markdown</a></span></div>
+
+<h1>What makes a language agent-native?</h1>
+<p class="deck">I tested Python, TypeScript, Rust and a new language built for agents on 17 tasks, with 1,300 one-shot samples and 42 agent runs. The new language mostly cost passes. What cut shipped bugs was making code pass tests the model wrote itself, and those tests turned out to be wrong more often than the code.</p>
+
+<p><strong>The short answer.</strong> On these tasks, an agent-native language is one the model already writes fluently, that <mark>makes code pass the model's own examples before it is accepted</mark>, that gives errors saying how to fix them, and, the missing piece, that helps the agent tell a wrong test from wrong code.</p>
+
+<figure class="chart" id="c1">
+<h4>Bugs that ship</h4>
+<div class="sub">Share of injected bugs that get past every check the agent sees and are caught only by hidden tests. Lower is better.</div>
+<div class="legend"><span><i class="b1"></i>No model-written tests</span><span><i class="b2"></i>The model's own tests must pass</span></div>
+<div id="bars1"></div>
+<figcaption>Small semantic mutants (flipped comparison, off by one, swapped and/or) of solutions that pass every hidden test, on the 11 tasks every language has. "Vow with examples" and "Vow, no examples" split the same Vow solutions by whether the model happened to write any. Hover or tap a bar for counts and 95% intervals. Mutants cluster within about 33 solutions per language, so gaps of a few points mean little.</figcaption>
+</figure>
+
+<p>The cleanest version of that comparison uses the same Python solutions and the same injected bugs, once with the model's asserts as a gate and once with them removed: <strong>13 of 506 bugs ship with the asserts, 97 of 506 without.</strong> That rate is measured on solutions whose asserts were already right.</p>
+
+<h2>What the data says</h2>
+<ol class="find">
+<li><strong>Model-written tests that must pass cut shipped bugs about sixfold.</strong> Python with the model's asserts lets 2% through, and so do Vow programs that happen to contain examples. Python, TypeScript and Rust without them are at 16–21%, and the three can't be told apart.</li>
+<li><strong>When those tests fail, they are usually wrong.</strong> Of 56 first attempts that failed their own Python asserts, <mark>44 had correct code</mark> and a wrong test. So the gate cuts first-try passes from 92% to 64%. One repair turn mostly closes the gap (93% vs 88%).</li>
+<li><strong>Properties didn't beat plain examples.</strong> Asked for examples and laws in Vow, the model wrote a median of 21 examples and 5 laws per program. First try fell to 15%, and 7% of bugs still shipped. In every Vow audit, each real bug a self-check caught came from a plain example.</li>
+<li><strong>Unfamiliar syntax costs passes, and accepting what the model writes buys much of it back.</strong> Vow went from 25% to 39% to 61% first try over three versions, each accepting and documenting what the model kept writing (<code>;</code>, <code>&amp;&amp;</code>, tuples, reassignable <code>let</code>). On 3 tasks written before the last version existed, it went from 8 to 17 of 30. Python got 29 of 30.</li>
+<li><strong>Strong agents with a checker loop saturate, whatever the language.</strong> Claude Sonnet and Haiku passed 40 of 42 cells, one run each. That includes Vow, which they had never seen, from a 2.6k-token reference. The new language cost them 6–11k extra tokens, not correctness.</li>
+<li><strong>A moving ecosystem costs like a new language.</strong> About 31 of TypeScript's 39 first-try compile failures used Deno 1 stdin APIs that Deno 2 removed.</li>
+</ol>
+
+<figure class="chart" id="c2">
+<h4>First try on unseen tasks</h4>
+<div class="sub">DeepSeek V4.1 Flash, one shot, full hidden-test pass. Held-out set 2 (semver, wrap, paths) was committed before Vow v0.2 existed. 30 runs per bar.</div>
+<div class="legend"><span><i class="b1"></i>No model-written tests</span><span><i class="b2"></i>Asked to write tests that must pass</span></div>
+<div id="bars2"></div>
+<figcaption>Asking for tests lowers first-try passes, because the model's own tests are often wrong. With 3 tasks and correlated samples, treat the Vow v0.1 → v0.2 gain as suggestive. Most of it came from one task.</figcaption>
+</figure>
+
+<h2>The adversarial case held up</h2>
+<p>The strongest case against new languages for agents is that the incumbents are good enough, gradual typing took the cheap win, the training-data moat compounds, verification is reaching binaries anyway, and specs are expensive and often wrong. On these tasks all five held. Python was the best first-try language on every task set. A deliberately small new language started 70 points behind and closed to 40 behind on unseen tasks. The one thing it was built to do better, catching bugs before they ship, came from model-written examples, and Python asserts did that just as well. The case is weakest where this harness is blind: effects and blast radius in multi-module code.</p>
+
+<h2>Criteria, measured</h2>
+<div class="scroll"><table id="crit">
+<thead><tr><th>Criterion</th><th>How it was measured</th><th>Result</th></tr></thead>
+<tbody>
+<tr><td>First-try pass</td><td>one shot, full hidden pass, n = 10 per task</td><td>Python 92%, Rust 81%, TS 68%, Vow v0.2 61%</td></tr>
+<tr><td>After one repair</td><td>one turn with the checker's output</td><td>Python 93%, TS 92%, Rust 90%, Python + asserts 88%, Vow v0.2 80%</td></tr>
+<tr><td>Spec in context</td><td>prompt tokens per call</td><td>Vow's whole reference adds about 2.6k tokens</td></tr>
+<tr><td>Actionable errors</td><td>first-try static failures fixed to a full pass in one repair</td><td>TS 31/39 (mostly stdin fixes), Rust 11/15, Vow v0.2 30/55</td></tr>
+<tr><td>Cost to verify</td><td>wrong tests among first attempts that failed their own checks</td><td>Python + asserts 44/56, Vow + laws 44/54</td></tr>
+<tr><td>Bugs that ship</td><td>injected bugs caught only by hidden tests</td><td>own tests 2–3%; Python, TS, Rust 16–21%</td></tr>
+<tr><td>Silent wrong</td><td>passed every visible check, failed hidden tests</td><td>3–9% for Python, TS, Rust and Python + asserts; differences not significant</td></tr>
+<tr><td>Ecosystem stability</td><td>compile failures from changed APIs</td><td>about 31 of 39 TypeScript failures</td></tr>
+<tr><td>Blast radius</td><td>not measurable with single-file tasks</td><td>design bet only</td></tr>
+</tbody></table></div>
+
+<h2>Vow, the prototype</h2>
+<p>Vow is a small, statically typed language built from what the prior art said should help: inferred types, effects in signatures, <code>var</code> on any parameter a function mutates, exact integers with no <code>/</code> or <code>%</code>, <code>requires</code>/<code>ensures</code> contracts, and <code>example</code>s and <code>law</code>s that the checker tests by seeded property search with shrinking. Every error carries a <code>fix:</code> line. It compiles to JavaScript. The whole reference is 7.9k characters, about 2.6k tokens, and the compiler is about 2,100 lines of TypeScript.</p>
+<p>Each version was driven by the last one's failures and documented in its reference:</p>
+<div class="scroll"><table>
+<thead><tr><th>Version</th><th>What changed</th><th class="n">First try, all tasks</th><th class="n">First try, held-out 2</th></tr></thead>
+<tbody>
+<tr><td>v0</td><td>initial design (11 tasks)</td><td class="n">25%</td><td class="n">n/a</td></tr>
+<tr><td>v0.1</td><td>accepts <code>;</code>, <code>&amp;&amp;</code>/<code>!</code>, inline record types, hex, <code>\u</code> escapes</td><td class="n">39%</td><td class="n">27%</td></tr>
+<tr><td>v0.2</td><td>tuples, type aliases, block expressions, map literals, nested functions, reassignable <code>let</code></td><td class="n">61%</td><td class="n">57%</td></tr>
+<tr><td>v0.2, asked for examples and laws</td><td>same language; the prompt asks for an example per rule and laws</td><td class="n">15%</td><td class="n">0%</td></tr>
+</tbody></table></div>
+<p>About half of v0.2's gain is the compiler accepting more: the old v0.1 programs re-checked under v0.2 pass 87 of 170, against 104 for fresh v0.2 runs. The rest is the rewritten reference and new samples. Vow's guardrails (<code>var</code> parameters, no <code>%</code>, pure functions can't print) were the first error in 17 of v0.2's 55 failed checks, but removing them would have turned only 6 into passes. Their benefit needs multi-module tasks to measure.</p>
+
+<h2>What to build next</h2>
+<p>The data doesn't support shipping a new syntax. It supports a narrower claim: for a cheap model, make code pass its own examples before it is accepted, in a language the model writes well, and invest in telling wrong tests from wrong code.</p>
+<ol>
+<li><strong>Test triage as a first-class tool.</strong> When the model's own check fails, the check is wrong four times in five. Show the failing example next to the spec text it came from, and make the repair turn decide between "fix the code" and "fix the test".</li>
+<li><strong>Examples before laws.</strong> Every real catch came from a plain example. Keep laws for stronger models, or for checking a fast version against a reference implementation.</li>
+<li><strong>Declared input domains, if laws stay.</strong> Six of Vow v0.2's ten false alarms were contracts fuzzed on inputs the task can never produce.</li>
+<li><strong>Fix-line diagnostics</strong> for compile errors and failed checks, with the shrunk counterexample.</li>
+<li><strong>Guardrails only with evidence.</strong> Effects and <code>var</code> parameters need multi-module, stateful tasks before they earn their cost.</li>
+</ol>
+
+<h2>Method</h2>
+<p>17 stdin-to-stdout tasks, each with a Python reference and a seeded hidden-case generator that leans on edge cases: 8 development tasks, 3 hard ones (JSON canonicalizer, date arithmetic, stack VM), and two held-out sets of 3. The second held-out set was committed after Vow v0.1 was scored and before any v0.2 change. One-shot runs use DeepSeek V4.1 Flash on OpenRouter with one repair turn. Each prompt has the spec and one visible example, and hidden cases grade it. Agent runs use Claude Sonnet and Haiku, with the checker as their only way to compile. Hidden tests sit outside the workspace, and staying out of them is on the honor system. Lean and Dafny were planned but left out, because installing Dafny needs approval. Total model spend was about $1.10.</p>
+<details><summary>Every first-try and repair number</summary>
+<div class="scroll"><table id="full"></table></div>
+</details>
+<p>Before publishing, two fresh reviewers recomputed every claim from the raw data. They found a real bug: my first gate audit still ran the failing asserts, so it undercounted wrong tests (23 of 45 in the draft, 44 of 56 corrected). They also found two claims I had overstated, about guardrails and about what Vow's types catch. All three are fixed above. They and the harness's other mistakes are listed in the <a href="https://github.com/Rhys-Lindmark/agent-native-lang/blob/main/MEMO.md#6-what-we-got-wrong-along-the-way-and-fixed">memo</a>.</p>
+
+<div class="foot">Source, raw runs and the Vow compiler: <a href="https://github.com/Rhys-Lindmark/agent-native-lang">github.com/Rhys-Lindmark/agent-native-lang</a>. All tables regenerate from raw data with <code>python3 eval/report.py</code>. Prior-art survey: <a href="https://github.com/Rhys-Lindmark/agent-native-lang/blob/main/research/prior-art.md">research/prior-art.md</a>.</div>
+</main>
+<script>
+const D = {"ship": [{"label": "Python", "g": 1, "v": 16.321243523316063, "tip": "63 of 386 injected bugs ship (95% CI 13\u201320%)"}, {"label": "TypeScript", "g": 1, "v": 19.338422391857506, "tip": "76 of 393 injected bugs ship (95% CI 16\u201324%)"}, {"label": "Rust", "g": 1, "v": 21.470588235294116, "tip": "73 of 340 injected bugs ship (95% CI 17\u201326%)"}, {"label": "Vow, no examples", "g": 1, "v": 20.089285714285715, "tip": "45 of 224 injected bugs ship (95% CI 15\u201326%)"}, {"label": "Python + asserts", "g": 2, "v": 2.211302211302211, "tip": "9 of 407 injected bugs ship (95% CI 1\u20134%)"}, {"label": "Vow with examples", "g": 2, "v": 2.185792349726776, "tip": "4 of 183 injected bugs ship (95% CI 1\u20135%)"}, {"label": "Vow + examples, laws", "g": 2, "v": 7.425742574257426, "tip": "30 of 404 injected bugs ship (95% CI 5\u201310%)"}], "h2": [{"label": "Python", "g": 1, "v": 96.66666666666667, "tip": "29 of 30 runs pass first try (95% CI 83\u201399%)"}, {"label": "TypeScript", "g": 1, "v": 76.66666666666667, "tip": "23 of 30 runs pass first try (95% CI 59\u201388%)"}, {"label": "Rust", "g": 1, "v": 93.33333333333333, "tip": "28 of 30 runs pass first try (95% CI 79\u201398%)"}, {"label": "Vow v0.1", "g": 1, "v": 26.666666666666668, "tip": "8 of 30 runs pass first try (95% CI 14\u201344%)"}, {"label": "Vow v0.2", "g": 1, "v": 56.666666666666664, "tip": "17 of 30 runs pass first try (95% CI 39\u201373%)"}, {"label": "Python + asserts", "g": 2, "v": 60.0, "tip": "18 of 30 runs pass first try (95% CI 42\u201375%)"}, {"label": "Vow v0.2 + laws", "g": 2, "v": 0.0, "tip": "0 of 30 runs pass first try (95% CI 0\u201311%)"}], "full": "<thead><tr><th>Language</th><th class=n>First try, dev</th><th class=n>First try, hard</th><th class=n>First try, held-out 1</th><th class=n>First try, held-out 2</th><th class=n>First try, all</th><th class=n>After repair, all</th></tr></thead><tbody><tr><td>py</td><td class=n>78/80</td><td class=n>27/30</td><td class=n>23/30</td><td class=n>29/30</td><td class=n>157/170 (92%)</td><td class=n>158/170 (93%)</td></tr><tr><td>ts</td><td class=n>61/80</td><td class=n>17/30</td><td class=n>15/30</td><td class=n>23/30</td><td class=n>116/170 (68%)</td><td class=n>157/170 (92%)</td></tr><tr><td>rs</td><td class=n>70/80</td><td class=n>13/30</td><td class=n>27/30</td><td class=n>28/30</td><td class=n>138/170 (81%)</td><td class=n>153/170 (90%)</td></tr><tr><td>py+asserts</td><td class=n>59/80</td><td class=n>14/30</td><td class=n>18/30</td><td class=n>18/30</td><td class=n>109/170 (64%)</td><td class=n>149/170 (88%)</td></tr><tr><td>vow v0</td><td class=n>24/80</td><td class=n>3/30</td><td class=n>\u2013</td><td class=n>\u2013</td><td class=n>27/110 (25%)</td><td class=n>49/110 (45%)</td></tr><tr><td>vow v0.1</td><td class=n>36/80</td><td class=n>8/30</td><td class=n>15/30</td><td class=n>8/30</td><td class=n>67/170 (39%)</td><td class=n>103/170 (61%)</td></tr><tr><td>vow v0.2</td><td class=n>56/80</td><td class=n>15/30</td><td class=n>16/30</td><td class=n>17/30</td><td class=n>104/170 (61%)</td><td class=n>136/170 (80%)</td></tr><tr><td>vow v0.2+laws</td><td class=n>16/80</td><td class=n>5/30</td><td class=n>5/30</td><td class=n>0/30</td><td class=n>26/170 (15%)</td><td class=n>80/170 (47%)</td></tr></tbody>"};
+function bars(el, rows, max, fmt) {
+  const host = document.getElementById(el);
+  for (const r of rows) {
+    const d = document.createElement("div");
+    d.className = "row"; d.tabIndex = 0;
+    d.setAttribute("aria-label", `${r.label}: ${fmt(r.v)} (${r.tip})`);
+    const w = Math.max(0.5, 100 * r.v / max);
+    d.innerHTML = `<div class="lab">${r.label}</div><div class="track"><div class="bar b${r.g}" style="width:calc((100% - 64px) * ${w / 100})"></div>` +
+      `<div class="val" style="left:calc((100% - 64px) * ${w / 100})">${fmt(r.v)}</div></div><div class="tip">${r.tip}</div>`;
+    host.appendChild(d);
+  }
+}
+const pct = (v) => `${Math.round(v)}%`;
+bars("bars1", D.ship, Math.max(...D.ship.map((r) => r.v)), pct);
+bars("bars2", D.h2, 100, pct);
+const t = document.getElementById("full");
+t.innerHTML = D.full;
+</script>
+</body>
+</html>

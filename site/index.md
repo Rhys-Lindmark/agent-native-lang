@@ -1,0 +1,140 @@
+# What makes a language agent-native?
+
+https://ai.rhyslindmark.com/agent-native · December 2026 · Source and raw data: https://github.com/Rhys-Lindmark/agent-native-lang
+
+I tested Python, TypeScript, Rust and a new language built for agents (Vow) on
+17 tasks, with 1,300 one-shot samples from a cheap model (DeepSeek V4.1 Flash)
+and 42 Claude agent runs.
+- The new language mostly cost passes.
+- What cut shipped bugs was making code pass tests the model wrote itself.
+- Those tests turned out to be wrong more often than the code.
+
+**The short answer.** On these tasks, an agent-native language is one that:
+- the model already writes fluently;
+- makes code pass the model's own examples before it is accepted;
+- gives errors that say how to fix them;
+- and, the missing piece, helps the agent tell a wrong test from wrong code.
+
+## Bugs that ship
+
+Share of injected bugs that get past every check the agent sees and are caught
+only by hidden tests. It covers the 11 tasks every language has. Mutants cluster
+within about 33 solutions per language, so gaps of a few points mean little.
+
+| toolchain | model's own tests must pass? | bugs | ship |
+|---|---|---|---|
+| Python | no | 386 | 16% |
+| TypeScript | no | 393 | 19% |
+| Rust | no | 340 | 21% |
+| Vow, programs with no examples | no | 224 | 20% |
+| Python + model-written asserts | yes | 407 | 2% |
+| Vow, programs with examples | yes | 183 | 2% |
+| Vow, asked for examples and laws | yes | 404 | 7% |
+
+Paired comparison (same Python solutions, same injected bugs, all 17 tasks):
+- **13 of 506 ship** when the model's asserts must pass.
+- **97 of 506 ship** when the asserts are removed.
+
+These rates are measured on solutions whose asserts were already right.
+
+## What the data says
+
+1. **Model-written tests that must pass cut shipped bugs about sixfold**:
+   - 2% for Python + asserts, and for Vow programs that contain examples;
+   - 16–21% for Python, TypeScript and Rust, which can't be told apart.
+2. **When those tests fail, they are usually wrong.** Of 56 first attempts that
+   failed their own Python asserts, 44 had correct code and a wrong test.
+   - So the gate cuts first-try passes from 92% to 64%.
+   - One repair turn mostly closes the gap: 93% vs 88%.
+3. **Properties didn't beat plain examples.** Asked for examples and laws in Vow,
+   the model wrote a median of 21 examples and 5 laws per program.
+   - First try fell to 15%, and 7% of bugs still shipped.
+   - In every Vow audit, each real bug a self-check caught came from a plain
+     example.
+4. **Unfamiliar syntax costs passes, and accepting what the model writes buys
+   much of it back.**
+   - Vow went 25% → 39% → 61% first try over three versions.
+   - On 3 tasks written before the last version existed, it went from 8 to 17
+     of 30. Python got 29 of 30.
+5. **Strong agents with a checker loop saturate, whatever the language.**
+   - Claude Sonnet and Haiku passed 40 of 42 cells, one run each, including Vow
+     from a 2.6k-token reference.
+   - The new language cost them 6–11k extra tokens, not correctness.
+6. **A moving ecosystem costs like a new language.** About 31 of TypeScript's 39
+   first-try compile failures used Deno 1 stdin APIs that Deno 2 removed.
+
+## First try on unseen tasks (held-out set 2, 30 runs each)
+
+| language | first try |
+|---|---|
+| Python | 29/30 |
+| Rust | 28/30 |
+| TypeScript | 23/30 |
+| Vow v0.2 | 17/30 |
+| Vow v0.1 | 8/30 |
+| Python + asserts | 18/30 |
+| Vow v0.2 + examples and laws | 0/30 |
+
+## The adversarial case held up
+
+The strongest case against new languages for agents has five parts:
+- incumbents are good enough;
+- gradual typing took the cheap win;
+- the training-data moat compounds;
+- verification is reaching binaries;
+- specs are expensive and often wrong.
+
+On these tasks all five held. Python was the best first-try language on every
+task set. Vow started 70 points behind and closed to 40 behind on unseen tasks.
+The one thing it was built to do better came from model-written examples, and
+Python asserts did that just as well. This harness can't see effects or blast
+radius in multi-module code.
+
+## Vow, the prototype
+
+What Vow has:
+- inferred static types, with effects in signatures;
+- `var` on any parameter a function mutates;
+- exact integers, with no `/` or `%`;
+- `requires`/`ensures` contracts;
+- `example`s, and `law`s checked by seeded property search with shrinking;
+- a `fix:` line on every error.
+
+It compiles to JavaScript. Its whole reference is about 2.6k tokens:
+https://github.com/Rhys-Lindmark/agent-native-lang/blob/main/vow/LANG.md
+
+| version | what changed | first try, all | first try, held-out 2 |
+|---|---|---|---|
+| v0 | initial design (11 tasks) | 25% | n/a |
+| v0.1 | accepts `;`, `&&`/`!`, inline record types, hex, `\u` | 39% | 27% |
+| v0.2 | tuples, aliases, block expressions, map literals, nested fns, reassignable `let` | 61% | 57% |
+| v0.2 + asked for examples and laws | prompt only | 15% | 0% |
+
+About half of v0.2's gain is the compiler accepting more. The rest is the
+rewritten reference and new samples.
+
+Vow's guardrails were the first error in 17 of v0.2's 55 failed checks, but
+removing them would have turned only 6 into passes.
+
+## What to build next
+
+1. **Test triage as a first-class tool.** Show the failing example next to the
+   spec text it came from, and make the repair turn choose between "fix the
+   code" and "fix the test".
+2. **Examples before laws.**
+3. **Declared input domains, if laws stay.** Six of Vow v0.2's ten false alarms
+   were contracts fuzzed on impossible inputs.
+4. **Fix-line diagnostics** with the shrunk counterexample.
+5. **Guardrails only with evidence** from multi-module, stateful tasks.
+
+## Method and caveats
+
+- **Models:** one-shot runs use DeepSeek V4.1 Flash with one repair turn. Agent
+  runs use Claude Sonnet and Haiku, one run per cell.
+- **Hidden tests:** agents stay out of them on the honor system.
+- **Not tested:** Lean and Dafny, because installing Dafny needs approval.
+- **Reviews:** two fresh reviewers recomputed every claim from raw data before
+  publishing. Their corrections, including a gate-audit bug that undercounted
+  wrong tests, are listed in the memo:
+  https://github.com/Rhys-Lindmark/agent-native-lang/blob/main/MEMO.md
+- **Spend:** about $1.10 in total.

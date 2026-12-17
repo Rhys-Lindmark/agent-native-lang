@@ -27,7 +27,7 @@ function format(file: string, d: Diag): string {
 function compile(src: string, mode: "run" | "check") {
   const decls = parse(src);
   const prog = check(decls);
-  return RUNTIME + "\n" + generate(prog, src, mode);
+  return RUNTIME + "\n" + generate(prog, src, mode, Deno.args.includes("--no-contracts"));
 }
 
 // ------------------------------------------------------------ generators

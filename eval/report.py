@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import collections
 import json
+import re
 import statistics
 import sys
 from pathlib import Path
@@ -143,41 +144,84 @@ def section_agents() -> None:
     print()
 
 
-def section_mutation() -> None:
-    print("## 3. Injected bugs: where each toolchain catches them\n")
-    print("Mutants of solutions that pass every hidden test; equivalent mutants (pass everything) excluded. "
-          "Vow and py+asserts mutants never touch the solution's own tests or contracts. "
-          "Only tasks every language has are counted.\n")
+BASE_LANGS = ["py", "ts", "rs", "pyt", "vow"]  # the common-task set is fixed by these, so new files can't shift it
+
+
+def has_checks(ws: str) -> bool:
+    """Does a Vow solution contain at least one example or law?"""
+    for f in Path(ws).glob("solution.vow"):
+        return bool(re.search(r"^(example|law)\b", f.read_text(), re.M))
+    return False
+
+
+def mutation_cells() -> tuple[dict, list[str]]:
     rows = []
     for p in ["mutation-baseline-v2.jsonl", "mutation-vow.jsonl", "mutation-pyt.jsonl", "mutation-vowt.jsonl"]:
         rows += load(HERE / "results" / p)
     rows = [r for r in rows if r["caught_by"] != "equiv"]
     cell = collections.defaultdict(collections.Counter)
     for r in rows:
-        cell[(r["task"], r["lang"])][r["caught_by"]] += 1
-    langs = [l for l in ["py", "ts", "rs", "pyt", "vow", "vowt"] if any(k[1] == l for k in cell)]
+        lang = r["lang"]
+        if lang == "vow":
+            lang = "vow+checks" if has_checks(r["ws"]) else "vow-nochecks"
+        cell[(r["task"], lang)][r["caught_by"]] += 1
+        if r["lang"] == "vow":
+            cell[(r["task"], "vow")][r["caught_by"]] += 1
     tasks = sorted({t for t, _ in cell})
-    common = [t for t in tasks if all((t, l) in cell for l in langs)]
-    print(f"Tasks: {', '.join(common)}\n")
-    print("| language | bugs | caught by static check | caught by visible examples | ships (only hidden tests catch it) |")
+    common = [t for t in tasks if all((t, l) in cell for l in BASE_LANGS)]
+    return cell, common
+
+
+MLABEL = {"pyt": "py+asserts", "vow": "vow, all (v0, v0.1, agents)", "vow+checks": "  vow with examples or laws",
+          "vow-nochecks": "  vow with none", "vowt": "vow v0.2+laws"}
+
+
+def mutation_table(cell, tasks, langs) -> None:
+    print("| language | solutions' bugs | caught before examples run (compiler or own tests) | caught by visible examples | ships (only hidden tests catch it) |")
     print("|---|---|---|---|---|")
     for l in langs:
         c = collections.Counter()
-        for t in common:
-            c += cell[(t, l)]
+        for t in tasks:
+            c += cell.get((t, l), collections.Counter())
         n = sum(c.values())
-        label = {"pyt": "py+asserts", "vowt": "vow v0.2+laws", "vow": "vow (v0, v0.1, agents)"}.get(l, l)
-        print(f"| {label} | {n} | {100*c['static']/n:.1f}% | {100*c['examples']/n:.1f}% | "
-              f"{pct(c['hidden'], n)} |")
+        if not n:
+            continue
+        print(f"| {MLABEL.get(l, l)} | {n} | {100*c['static']/n:.1f}% | {100*c['examples']/n:.1f}% | {pct(c['hidden'], n)} |")
     print()
+
+
+def section_mutation() -> None:
+    print("## 3. Injected bugs: where each toolchain catches them\n")
+    print("Mutants of solutions that pass every hidden test (up to 3 solutions per task and language, up to 15 mutants "
+          "each); equivalent mutants (pass everything) excluded. Mutants never touch the solution's own tests or "
+          "contracts. Intervals treat mutants as independent, but they cluster within about 33 solutions per language, "
+          "so differences of a few points are not meaningful. The 2% for py+asserts is conditional on asserts that were "
+          "already right: only solutions passing their own asserts and every hidden test are mutated.\n")
+    cell, common = mutation_cells()
+    print(f"### 3a. Tasks every base language has ({len(common)}): {', '.join(common)}\n")
+    mutation_table(cell, common, BASE_LANGS + ["vow+checks", "vow-nochecks"])
+    vt = [t for t in common if (t, "vowt") in cell]
+    if vt:
+        print(f"### 3b. Vow v0.2 asked for examples and laws, on the {len(vt)} of those tasks where it has passing solutions: "
+              f"{', '.join(vt)}\n")
+        mutation_table(cell, vt, ["py", "pyt", "vowt"])
+    paired = load(HERE / "results" / "mutation-pyt-paired.jsonl")
+    if paired:
+        keep = [r for r in paired if r["rerun"] != "equiv" and r["noselftest"] != "equiv"]
+        a = sum(r["rerun"] == "hidden" for r in keep)
+        b = sum(r["noselftest"] == "hidden" for r in keep)
+        print("### 3c. Paired: the same py+asserts mutants with every selftest() call removed (eval/ablate_selftest.py)\n")
+        print("| gate | bugs | ships |\n|---|---|---|")
+        print(f"| with the model's asserts | {len(keep)} | {pct(a, len(keep))} |")
+        print(f"| same code, asserts removed | {len(keep)} | {pct(b, len(keep))} |\n")
 
 
 def section_gates() -> None:
     print("## 4. When the agent's own checks fail the first attempt: real bug or wrong test?\n")
     print("| run | own-check failures | real bug caught | false alarm (code was right, test was wrong) |")
     print("|---|---|---|---|")
-    for name, label in [("gate-audit-pyt.jsonl", "py+asserts"), ("gate-audit-vow0.jsonl", "vow v0"),
-                        ("gate-audit-vow01.jsonl", "vow v0.1"), ("gate-audit-vow02.jsonl", "vow v0.2"),
+    for name, label in [("gate-audit-pyt.jsonl", "py+asserts"), ("gate-audit-vow0.jsonl", "vow v0 (contracts not stripped)"),
+                        ("gate-audit-vow01.jsonl", "vow v0.1 (contracts not stripped)"), ("gate-audit-vow02.jsonl", "vow v0.2"),
                         ("gate-audit-vowt.jsonl", "vow v0.2+laws")]:
         rs = load(HERE / "results" / name)
         if not rs:

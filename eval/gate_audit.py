@@ -10,7 +10,9 @@ Usage: python3 eval/gate_audit.py <run-dir> <lang>
 """
 from __future__ import annotations
 
+import ast
 import json
+import os
 import re
 import subprocess
 import sys
@@ -39,13 +41,27 @@ def own_check_failure(lang: str, src: Path, bd: Path) -> str | None:
 
 def run_skipping_checks(lang: str, src: Path, bd: Path, hidden: list) -> tuple[int, int]:
     if lang == "pyt":
+        # Strip every call to selftest() (some files call it under __main__), so a
+        # wrong assert can't crash the run. Found by the Phase 1 red-team.
         exe_lang = "py"
+        tree = ast.parse(src.read_text())
 
+        class Strip(ast.NodeTransformer):
+            def visit_Expr(self, node):
+                c = node.value
+                if isinstance(c, ast.Call) and isinstance(c.func, ast.Name) and c.func.id == "selftest":
+                    return ast.Pass()
+                return node
+
+        stripped = bd / "nochecks.py"
+        stripped.write_text(ast.unparse(ast.fix_missing_locations(Strip().visit(tree))))
+        src = stripped
     else:
+        # contracts compile to runtime checks; drop them too, so a wrong ensures can't crash the run
         # build without running examples/laws: `vow build` only type-checks and emits JS
         exe_lang = "vow"
         r = subprocess.run(["deno", "run", "--quiet", "--allow-read", "--allow-write", str(ROOT / "vow/vow.ts"),
-                            "build", str(src), "-o", str(bd / "prog.js")], capture_output=True, text=True)
+                            "build", str(src), "-o", str(bd / "prog.js"), "--no-contracts"], capture_output=True, text=True)
         if r.returncode:
             return (0, len(hidden))
     ok = 0

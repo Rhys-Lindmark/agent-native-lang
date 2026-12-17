@@ -80,24 +80,42 @@ Cells: full hidden-test passes / samples (percent, 95% Wilson interval).
 
 ## 3. Injected bugs: where each toolchain catches them
 
-Mutants of solutions that pass every hidden test; equivalent mutants (pass everything) excluded. Vow and py+asserts mutants never touch the solution's own tests or contracts. Only tasks every language has are counted.
+Mutants of solutions that pass every hidden test (up to 3 solutions per task and language, up to 15 mutants each); equivalent mutants (pass everything) excluded. Mutants never touch the solution's own tests or contracts. Intervals treat mutants as independent, but they cluster within about 33 solutions per language, so differences of a few points are not meaningful. The 2% for py+asserts is conditional on asserts that were already right: only solutions passing their own asserts and every hidden test are mutated.
 
-Tasks: bigsum, calc, dates, intervals, jsonfmt, ledger, lru, rle, stackvm, toposort, wordfreq
+### 3a. Tasks every base language has (11): bigsum, calc, dates, intervals, jsonfmt, ledger, lru, rle, stackvm, toposort, wordfreq
 
-| language | bugs | caught by static check | caught by visible examples | ships (only hidden tests catch it) |
+| language | solutions' bugs | caught before examples run (compiler or own tests) | caught by visible examples | ships (only hidden tests catch it) |
 |---|---|---|---|---|
 | py | 386 | 0.0% | 83.7% | 63/386 (16%, 13-20) |
 | ts | 393 | 16.3% | 64.4% | 76/393 (19%, 16-24) |
 | rs | 340 | 8.5% | 70.0% | 73/340 (21%, 17-26) |
 | py+asserts | 407 | 83.8% | 14.0% | 9/407 (2%, 1-4) |
-| vow (v0, v0.1, agents) | 407 | 35.6% | 52.3% | 49/407 (12%, 9-16) |
+| vow, all (v0, v0.1, agents) | 407 | 35.6% | 52.3% | 49/407 (12%, 9-16) |
+|   vow with examples or laws | 183 | 73.8% | 24.0% | 4/183 (2%, 1-5) |
+|   vow with none | 224 | 4.5% | 75.4% | 45/224 (20%, 15-26) |
+
+### 3b. Vow v0.2 asked for examples and laws, on the 11 of those tasks where it has passing solutions: bigsum, calc, dates, intervals, jsonfmt, ledger, lru, rle, stackvm, toposort, wordfreq
+
+| language | solutions' bugs | caught before examples run (compiler or own tests) | caught by visible examples | ships (only hidden tests catch it) |
+|---|---|---|---|---|
+| py | 386 | 0.0% | 83.7% | 63/386 (16%, 13-20) |
+| py+asserts | 407 | 83.8% | 14.0% | 9/407 (2%, 1-4) |
+| vow v0.2+laws | 404 | 81.2% | 11.4% | 30/404 (7%, 5-10) |
+
+### 3c. Paired: the same py+asserts mutants with every selftest() call removed (eval/ablate_selftest.py)
+
+| gate | bugs | ships |
+|---|---|---|
+| with the model's asserts | 506 | 13/506 (3%, 2-4) |
+| same code, asserts removed | 506 | 97/506 (19%, 16-23) |
 
 ## 4. When the agent's own checks fail the first attempt: real bug or wrong test?
 
 | run | own-check failures | real bug caught | false alarm (code was right, test was wrong) |
 |---|---|---|---|
-| py+asserts | 45 | 22 | 23 |
-| vow v0 | 5 | 0 | 5 |
-| vow v0.1 | 5 | 3 | 2 |
+| py+asserts | 56 | 12 | 44 |
+| vow v0 (contracts not stripped) | 5 | 0 | 5 |
+| vow v0.1 (contracts not stripped) | 5 | 3 | 2 |
 | vow v0.2 | 11 | 1 | 10 |
+| vow v0.2+laws | 54 | 10 | 44 |
 
