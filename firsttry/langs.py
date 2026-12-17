@@ -76,10 +76,31 @@ LANGS: dict[str, dict] = {
         "build": ["perl", "-c", "{src}"],
         "run": ["perl", "{src}"],
     },
+    # Verification-oriented languages (chief-of-staff request, 2026-12-16).
+    "dafny": {
+        "ext": "dfy", "fence": "dafny",
+        "name": "Dafny 4.11, one file built with `dafny build --target:cs --standard-libraries solution.dfy` "
+                "(the build runs the verifier, so the program must verify: loops need invariants and "
+                "termination measures, array and sequence indexing must be proven in bounds). Dafny has no "
+                "stdin API: read all of standard input with `Std.FileIO.ReadBytesFromFile(\"/dev/stdin\")`, "
+                "which returns a `Std.Wrappers.Result<seq<bv8>, string>`, and write output with `print`",
+        "build": ["dafny", "build", "--target:cs", "--standard-libraries", "--output", "{dir}/out/solution", "{src}"],
+        "run": ["dotnet", "{dir}/out/solution.dll"],
+        "build_timeout": 300,
+    },
+    "lean": {
+        "ext": "lean", "fence": "lean",
+        "name": "Lean 4.36 (core and Std only, no Mathlib or Lake packages), one file with `def main : IO Unit` "
+                "compiled to a native binary with `lean -c solution.c solution.lean && leanc solution.c`",
+        "build": ["bash", "-c", "lean -c {dir}/solution.c {src} && leanc {dir}/solution.c -o {bin}"],
+        "run": ["{bin}"],
+        "build_timeout": 180,
+    },
 }
 
 CORE = ["python", "go", "typescript", "javascript", "rust", "c", "cpp"]
 DREADED = ["php", "perl"]
+VERIFIED = ["dafny", "lean"]
 
 # Tasks whose numbers can exceed 64 bits, where C, C++ and Rust have no big integers
 # in their standard library (Go has math/big, JS has BigInt, Python has int): bigsum

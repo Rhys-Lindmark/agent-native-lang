@@ -49,7 +49,8 @@ def fill(cmd: list[str], src: Path, bd: Path, tsc: str) -> list[str]:
 VERSION_CMD = {"python": ["python3", "--version"], "go": ["go", "version"], "typescript": ["{tsc}", "--version"],
                "javascript": ["node", "--version"], "rust": ["rustc", "--version"], "c": ["gcc", "-dumpfullversion"],
                "cpp": ["g++", "-dumpfullversion"], "php": ["php", "-r", "echo PHP_VERSION;"],
-               "perl": ["perl", "-e", "print $^V"]}
+               "perl": ["perl", "-e", "print $^V"], "dafny": ["dafny", "--version"],
+               "lean": ["lean", "--version"]}
 
 
 def toolchain_version(lang: str, tsc: str) -> str:
@@ -89,7 +90,7 @@ def grade_file(lang: str, src_path: Path, case_dir: Path, tsc: str) -> dict:
             rec["feedback"] = "The reply contained no program."
             return rec
         try:
-            b = subprocess.run(fill(spec["build"], src, bd, tsc), capture_output=True, timeout=BUILD_TIMEOUT, cwd=bd)
+            b = subprocess.run(fill(spec["build"], src, bd, tsc), capture_output=True, timeout=spec.get("build_timeout", BUILD_TIMEOUT), cwd=bd)
             build_ok = b.returncode == 0
             build_msg = (b.stdout + b.stderr).decode("utf-8", "replace").replace(str(bd) + "/", "")
         except subprocess.TimeoutExpired:
