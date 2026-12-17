@@ -1,0 +1,153 @@
+// Bank ledger simulation
+
+type Account = {name: Str, balance: Int}
+
+fn parse_amt(s: Str) -> Opt[Int] {
+  parse_int(s)
+}
+
+fn is_positive(n: Int) -> Bool {
+  n > 0
+}
+
+fn find_index(accts: List[Account], name: Str) -> Int {
+  var i = 0
+  while i < len(accts) {
+    if accts[i].name == name {
+      return i
+    }
+    i = i + 1
+  }
+  return -1
+}
+
+fn main() io {
+  var accts: List[Account] = []
+  let lines = read_lines()
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 {
+      continue
+    }
+    let parts = words(t)
+    let cmd = parts[0]
+    if cmd == "OPEN" {
+      if len(parts) < 2 {
+        print("ERR unknown")
+        continue
+      }
+      let name = parts[1]
+      if find_index(accts, name) >= 0 {
+        print("ERR exists")
+      } else {
+        push(accts, {name: name, balance: 0})
+        print("OK")
+      }
+    } else if cmd == "DEPOSIT" {
+      if len(parts) < 3 {
+        print("ERR unknown")
+        continue
+      }
+      let name = parts[1]
+      let idx = find_index(accts, name)
+      if idx < 0 {
+        print("ERR unknown")
+        continue
+      }
+      let amt_opt = parse_amt(parts[2])
+      match amt_opt {
+        Some(amt) => {
+          if not is_positive(amt) {
+            print("ERR amount")
+          } else {
+            accts[idx].balance = accts[idx].balance + amt
+            print("OK")
+          }
+        }
+        None => {
+          print("ERR amount")
+        }
+      }
+    } else if cmd == "WITHDRAW" {
+      if len(parts) < 3 {
+        print("ERR unknown")
+        continue
+      }
+      let name = parts[1]
+      let idx = find_index(accts, name)
+      if idx < 0 {
+        print("ERR unknown")
+        continue
+      }
+      let amt_opt = parse_amt(parts[2])
+      match amt_opt {
+        Some(amt) => {
+          if not is_positive(amt) {
+            print("ERR amount")
+          } else if amt > accts[idx].balance {
+            print("ERR insufficient")
+          } else {
+            accts[idx].balance = accts[idx].balance - amt
+            print("OK")
+          }
+        }
+        None => {
+          print("ERR amount")
+        }
+      }
+    } else if cmd == "TRANSFER" {
+      if len(parts) < 4 {
+        print("ERR unknown")
+        continue
+      }
+      let from_name = parts[1]
+      let to_name = parts[2]
+      let from_idx = find_index(accts, from_name)
+      let to_idx = find_index(accts, to_name)
+      if from_idx < 0 or to_idx < 0 {
+        print("ERR unknown")
+        continue
+      }
+      if from_name == to_name {
+        print("ERR self")
+        continue
+      }
+      let amt_opt = parse_amt(parts[3])
+      match amt_opt {
+        Some(amt) => {
+          if not is_positive(amt) {
+            print("ERR amount")
+          } else if amt > accts[from_idx].balance {
+            print("ERR insufficient")
+          } else {
+            accts[from_idx].balance = accts[from_idx].balance - amt
+            accts[to_idx].balance = accts[to_idx].balance + amt
+            print("OK")
+          }
+        }
+        None => {
+          print("ERR amount")
+        }
+      }
+    } else if cmd == "BALANCE" {
+      if len(parts) < 2 {
+        print("ERR unknown")
+        continue
+      }
+      let name = parts[1]
+      let idx = find_index(accts, name)
+      if idx < 0 {
+        print("ERR unknown")
+      } else {
+        print(str(accts[idx].balance))
+      }
+    } else {
+      print("ERR unknown")
+    }
+  }
+  var total = 0
+  for a in accts {
+    total = total + a.balance
+  }
+  print("TOTAL " + str(total))
+}

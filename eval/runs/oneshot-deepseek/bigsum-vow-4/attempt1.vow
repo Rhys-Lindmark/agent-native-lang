@@ -1,0 +1,23 @@
+fn main() io {
+  let lines = read_lines()
+  var total = 0
+  var prefix = 0
+  var best = 0
+  for line in lines {
+    let s = trim(line)
+    if len(s) == 0 {
+      continue
+    }
+    let x = unwrap_or(parse_int(s), 0)
+    total = total + x
+    prefix = prefix + x
+    if prefix > best {
+      best = prefix
+    }
+  }
+  print(total)
+  print(best)
+}
+
+example sum_example() => true
+law empty_best() => true

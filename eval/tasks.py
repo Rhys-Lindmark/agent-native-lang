@@ -1018,6 +1018,316 @@ At run time, print the output so far, then one error line, and stop:
 """
 
 
+# ================================================================ HELD-OUT
+# Written 2026-12-16 after Vow v0 was frozen (tag vow-v0). Not used to design Vow.
+
+# ---------------------------------------------------------------- inventory
+def ref_inventory(inp: str) -> str:
+    stock: dict[str, int] = {}
+    orders: dict[str, tuple[str, int, str]] = {}  # order -> (sku, qty, state)
+    out = []
+
+    def qty_ok(s):
+        return re.fullmatch(r"[1-9]\d*", s) is not None
+
+    for line in inp.split("\n"):
+        p = line.split()
+        if not p:
+            continue
+        cmd = p[0]
+        if cmd == "ADD" and len(p) == 3:
+            if not qty_ok(p[2]):
+                out.append("ERR qty")
+                continue
+            stock[p[1]] = stock.get(p[1], 0) + int(p[2])
+            out.append("OK")
+        elif cmd == "RESERVE" and len(p) == 4:
+            o, sku, q = p[1], p[2], p[3]
+            if o in orders:
+                out.append("ERR order exists")
+            elif not qty_ok(q):
+                out.append("ERR qty")
+            elif sku not in stock:
+                out.append("ERR unknown sku")
+            else:
+                reserved = sum(qq for (s, qq, st) in orders.values() if s == sku and st == "reserved")
+                if stock[sku] - reserved < int(q):
+                    out.append("ERR insufficient")
+                else:
+                    orders[o] = (sku, int(q), "reserved")
+                    out.append("OK")
+        elif cmd in ("CANCEL", "SHIP") and len(p) == 2:
+            o = p[1]
+            if o not in orders:
+                out.append("ERR unknown order")
+            elif orders[o][2] != "reserved":
+                out.append("ERR not reserved")
+            else:
+                sku, q, _ = orders[o]
+                if cmd == "SHIP":
+                    stock[sku] -= q
+                    orders[o] = (sku, q, "shipped")
+                else:
+                    orders[o] = (sku, q, "cancelled")
+                out.append("OK")
+        elif cmd == "STOCK" and len(p) == 2:
+            sku = p[1]
+            if sku not in stock:
+                out.append("ERR unknown sku")
+            else:
+                reserved = sum(qq for (s, qq, st) in orders.values() if s == sku and st == "reserved")
+                out.append(f"{stock[sku] - reserved} {reserved}")
+        else:
+            out.append("ERR bad command")
+    return "".join(x + "\n" for x in out)
+
+
+def gen_inventory(r: random.Random) -> list[str]:
+    cases = ["", "STOCK x\n", "ADD a 0\nADD a 05\nADD a 5\nSTOCK a\n",
+             "ADD a 5\nRESERVE o1 a 5\nRESERVE o2 a 1\nSTOCK a\nSHIP o1\nSTOCK a\nSHIP o1\n",
+             "ADD a 3\nRESERVE o1 a 2\nCANCEL o1\nRESERVE o1 a 1\nCANCEL o1\nSTOCK a\n",
+             "RESERVE o1 b 1\nSHIP zz\nFOO\nADD a\nADD a 2 3\n", "ADD a 2\nRESERVE o a -1\nRESERVE o a x\nSTOCK a\n"]
+    skus = ["a", "b", "widget"]
+    for _ in range(23):
+        cmds = []
+        orders = [f"o{i}" for i in range(6)]
+        for _ in range(r.randint(3, 40)):
+            k = r.random()
+            if k < 0.25:
+                cmds.append(f"ADD {r.choice(skus)} {r.choice([r.randint(1, 20), 0])}")
+            elif k < 0.55:
+                cmds.append(f"RESERVE {r.choice(orders)} {r.choice(skus)} {r.randint(1, 12)}")
+            elif k < 0.7:
+                cmds.append(f"SHIP {r.choice(orders)}")
+            elif k < 0.8:
+                cmds.append(f"CANCEL {r.choice(orders)}")
+            else:
+                cmds.append(f"STOCK {r.choice(skus)}")
+        cases.append("".join(c + "\n" for c in cmds))
+    return cases
+
+
+SPEC_INVENTORY = """\
+Track warehouse stock with order reservations. Read commands from stdin, one
+per line (skip blank lines; tokens are separated by spaces), and print exactly
+one line per command.
+
+  ADD sku Q            add Q units of sku to stock (creates the sku if new)
+  RESERVE order sku Q  reserve Q units of sku for a new order
+  SHIP order           ship a reserved order: its units leave stock
+  CANCEL order         cancel a reserved order: its units become available again
+  STOCK sku            print `A R`: A = available units (stock minus units held by
+                       reserved orders), R = units held by reserved orders
+
+Q must be a positive integer written without a leading zero or sign (`5`, not
+`05`, `+5`, `0` or `-1`). An order id can be used only once: a cancelled or
+shipped order keeps its id.
+
+Results, checked in this order:
+- wrong number of tokens or unknown command: `ERR bad command`
+- ADD with a bad Q: `ERR qty`
+- RESERVE: `ERR order exists` (id already used), then `ERR qty`, then
+  `ERR unknown sku` (never added), then `ERR insufficient` (Q > available)
+- SHIP/CANCEL: `ERR unknown order`, then `ERR not reserved` (already shipped or
+  cancelled)
+- STOCK of a sku never added: `ERR unknown sku`
+- otherwise `OK` (STOCK prints `A R`).
+"""
+
+# -------------------------------------------------------------------- roman
+_ROM = [(1000, "M"), (900, "CM"), (500, "D"), (400, "CD"), (100, "C"), (90, "XC"), (50, "L"), (40, "XL"),
+        (10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I")]
+
+
+def _to_roman(n: int) -> str:
+    s = ""
+    for v, sym in _ROM:
+        while n >= v:
+            s += sym
+            n -= v
+    return s
+
+
+def ref_roman(inp: str) -> str:
+    canon = {_to_roman(i): i for i in range(1, 4000)}
+    out = []
+    for line in inp.split("\n"):
+        if not line.strip():
+            continue
+        p = line.split(" ")
+        if len(p) == 2 and p[0] == "toroman":
+            if re.fullmatch(r"[1-9]\d*", p[1]) and int(p[1]) <= 3999:
+                out.append(_to_roman(int(p[1])))
+            else:
+                out.append("ERR")
+        elif len(p) == 2 and p[0] == "fromroman":
+            out.append(str(canon[p[1]]) if p[1] in canon else "ERR")
+        elif len(p) == 3 and p[0] == "add":
+            a, b = canon.get(p[1]), canon.get(p[2])
+            if a is None or b is None or a + b > 3999:
+                out.append("ERR")
+            else:
+                out.append(_to_roman(a + b))
+        else:
+            out.append("ERR")
+    return "".join(x + "\n" for x in out)
+
+
+def gen_roman(r: random.Random) -> list[str]:
+    fixed = ["toroman 1", "toroman 4", "toroman 3999", "toroman 4000", "toroman 0", "toroman 012", "toroman -5",
+             "fromroman XIV", "fromroman IIII", "fromroman IC", "fromroman MCMXCIV", "fromroman xiv", "fromroman ",
+             "fromroman VX", "fromroman MMMM", "fromroman XLIX", "add MM MM", "add MMMCMXCIX I", "add IV IV",
+             "add I", "frobnicate", "fromroman CDXLIV", "fromroman IXI", "fromroman LL", "toroman 1994"]
+    cases = ["".join(f + "\n" for f in fixed[i:i + 5]) for i in range(0, len(fixed), 5)]
+    for _ in range(25):
+        lines = []
+        for _ in range(r.randint(1, 6)):
+            k = r.random()
+            n = r.randint(1, 3999)
+            if k < 0.35:
+                lines.append(f"toroman {n}")
+            elif k < 0.7:
+                s = _to_roman(n)
+                if r.random() < 0.3:
+                    i = r.randrange(len(s))
+                    s = s[:i] + r.choice("IVXLCDM") + s[i + 1:]
+                lines.append(f"fromroman {s}")
+            else:
+                lines.append(f"add {_to_roman(r.randint(1, 2500))} {_to_roman(r.randint(1, 2500))}")
+        cases.append("".join(l + "\n" for l in lines))
+    return cases
+
+
+SPEC_ROMAN = """\
+Convert between integers and Roman numerals (1 to 3999). Each non-blank input
+line is one query; tokens are separated by single spaces. Print one line each:
+
+- `toroman N`: N is a decimal integer with no sign and no leading zero. Print its
+  Roman numeral, using the standard subtractive forms (4 = IV, 9 = IX, 40 = XL,
+  90 = XC, 400 = CD, 900 = CM; 1994 = MCMXCIV).
+- `fromroman S`: print the value of S, which must be the canonical numeral for
+  some value in 1..3999, exactly as `toroman` would print it (uppercase only;
+  `IIII`, `IC`, `VX`, `MMMM` and `xiv` are invalid).
+- `add S T`: both canonical numerals; print the sum as a numeral.
+Print `ERR` for anything invalid, including a result outside 1..3999 and any
+other command.
+"""
+
+# ------------------------------------------------------------------- csvsum
+def _csv_rows(text: str):
+    rows, row, field = [], [], []
+    i, n = 0, len(text)
+    inq = False
+    at_start = True
+    while i < n:
+        c = text[i]
+        if inq:
+            if c == '"':
+                if i + 1 < n and text[i + 1] == '"':
+                    field.append('"')
+                    i += 2
+                    continue
+                inq = False
+                i += 1
+                if i < n and text[i] not in ",\n":
+                    return None
+                continue
+            field.append(c)
+            i += 1
+            continue
+        if c == '"':
+            if field:
+                return None
+            inq = True
+            i += 1
+            continue
+        if c == ",":
+            row.append("".join(field))
+            field = []
+        elif c == "\n":
+            row.append("".join(field))
+            rows.append(row)
+            row, field = [], []
+        else:
+            field.append(c)
+        i += 1
+    if inq:
+        return None
+    if field or row:
+        row.append("".join(field))
+        rows.append(row)
+    return rows
+
+
+def ref_csvsum(inp: str) -> str:
+    first, _, text = inp.partition("\n")
+    parts = first.split(" ")
+    if len(parts) != 2:
+        return "ERR\n"
+    gcol, vcol = parts
+    rows = _csv_rows(text)
+    if rows is None or not rows:
+        return "ERR\n"
+    header = rows[0]
+    if gcol not in header or vcol not in header or len(set(header)) != len(header):
+        return "ERR\n"
+    gi, vi = header.index(gcol), header.index(vcol)
+    tot: dict[str, int] = {}
+    for row in rows[1:]:
+        if row == [""]:
+            continue
+        if len(row) != len(header) or not re.fullmatch(r"-?\d+", row[vi]):
+            return "ERR\n"
+        tot[row[gi]] = tot.get(row[gi], 0) + int(row[vi])
+    return "".join(f"{g}\t{v}\n" for g, v in sorted(tot.items(), key=lambda kv: kv[0].encode()))
+
+
+def gen_csvsum(r: random.Random) -> list[str]:
+    cases = ["city amount\ncity,amount\nParis,3\nRome,4\nParis,-1\n", "a b\na,b\n", "a b\n",
+             'name n\nname,n\n"Smith, J",2\n"Smith, J",5\n', 'k v\nk,v\n"say ""hi""",1\n',
+             'k v\nk,v\n"multi\nline",7\nx,1\n', "k v\nk,v,w\n1,2,3\n", "k zz\nk,v\na,1\n",
+             'k v\nk,v\n"unterminated,1\n', 'k v\nk,v\na"b,1\n', "k v\nk,v\na,1.5\n", "k v\nk,v\na,\n",
+             "k v\nk,v\na,1\n\nb,2\n", "k v\nk,v\na,1", 'k v\nk,v\n"a"x,1\n', "k v\nk,v\nb,1\na,2\nB,3\n_,4\n",
+             "k v\nk,k\na,1\n", "v v\nv\n5\n6\n"]
+    names = ["east", "west", "North", "a,b", 'q"t', "z z", ""]
+    for _ in range(12):
+        cols = ["region", "amt", "note"]
+        r.shuffle(cols)
+        lines = [",".join(cols)]
+        for _ in range(r.randint(0, 12)):
+            vals = {"region": r.choice(names), "amt": str(r.randint(-50, 99)), "note": r.choice(["", "x", "a,b", "l1\nl2"])}
+            enc = []
+            for c in cols:
+                v = vals[c]
+                enc.append('"' + v.replace('"', '""') + '"' if any(ch in v for ch in ',"\n') or r.random() < 0.15 else v)
+            lines.append(",".join(enc))
+        cases.append("region amt\n" + "\n".join(lines) + "\n")
+    return cases
+
+
+SPEC_CSVSUM = """\
+Sum a numeric CSV column grouped by another column.
+
+Input: the first line is `G V`: the names of the group column and the value
+column, separated by one space. The rest of stdin is CSV text:
+- Records end with a newline (`\\n`); the last record may lack it. A record that
+  is a single empty field (an empty line) is skipped.
+- Fields are separated by commas. A field may be quoted with `"`: inside quotes,
+  commas and newlines are literal and `""` stands for one `"`. A quoted field
+  must start at the beginning of the field and the closing quote must be
+  followed by a comma, a newline or the end of input. A `"` inside an unquoted
+  field, or a quote that is never closed, is invalid.
+- The first record is the header. Header names must be distinct and must
+  include G and V.
+- Every other record must have as many fields as the header, and its V field must
+  be an integer (optional `-`, then digits).
+
+Print one line per distinct group value: the group value, a tab, and the sum of
+V for that group. Order lines by group value in ascending byte order. Print
+nothing if there are no data records. If anything is invalid, print only `ERR`.
+"""
+
+
 TASKS = [
     Task("intervals", SPEC_INTERVALS, ref_intervals,
          ["3\n1 3\n2 6\n8 10\n", "2\n1 2\n3 4\n"], gen_intervals, ["sorting", "edge-cases"]),
@@ -1045,6 +1355,16 @@ TASKS = [
          ["push 2\npush 3\nadd\nprint\npush 1\njz skip\npush 9\nprint\nskip:\npush 7\npush 0\ndiv\n"], gen_stackvm,
          ["interpreter", "hard"]),
 ]
+
+HELDOUT = [
+    Task("inventory", SPEC_INVENTORY, ref_inventory,
+         ["ADD a 5\nRESERVE o1 a 3\nSTOCK a\nRESERVE o2 a 3\nSHIP o1\nSTOCK a\n"], gen_inventory, ["state", "heldout"]),
+    Task("roman", SPEC_ROMAN, ref_roman,
+         ["toroman 1994\nfromroman XIV\nfromroman IIII\nadd X V\n"], gen_roman, ["validation", "heldout"]),
+    Task("csvsum", SPEC_CSVSUM, ref_csvsum,
+         ['city amount\ncity,amount\nParis,3\n"Rome, IT",4\nParis,-1\n'], gen_csvsum, ["parsing", "heldout"]),
+]
+TASKS = TASKS + HELDOUT
 
 
 def build() -> None:

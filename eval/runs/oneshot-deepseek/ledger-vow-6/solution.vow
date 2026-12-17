@@ -1,0 +1,136 @@
+// Bank ledger simulation
+
+type Account = {balance: Int}
+
+fn main() io {
+  let lines = read_lines()
+  var accounts: Map[Str, Int] = {}
+  for line in lines {
+    let parts = words(line)
+    if len(parts) == 0 {
+      continue
+    }
+    let cmd = parts[0]
+    if cmd == "OPEN" {
+      if len(parts) < 2 {
+        // malformed; treat missing name as unknown? spec says names non-empty
+        // We'll just handle gracefully: no name -> ERR unknown
+        print("ERR unknown")
+        continue
+      }
+      let name = parts[1]
+      if has(accounts, name) {
+        print("ERR exists")
+      } else {
+        accounts[name] = 0
+        print("OK")
+      }
+    } else if cmd == "DEPOSIT" {
+      if len(parts) < 3 {
+        // missing amount
+        let name = if len(parts) >= 2 { parts[1] } else { "" }
+        if not has(accounts, name) {
+          print("ERR unknown")
+        } else {
+          print("ERR amount")
+        }
+        continue
+      }
+      let name = parts[1]
+      let amt_opt = parse_int(parts[2])
+      if not has(accounts, name) {
+        print("ERR unknown")
+      } else if not is_positive(amt_opt) {
+        print("ERR amount")
+      } else {
+        let amt = unwrap_or(amt_opt, 0)
+        accounts[name] = accounts[name] + amt
+        print("OK")
+      }
+    } else if cmd == "WITHDRAW" {
+      if len(parts) < 3 {
+        let name = if len(parts) >= 2 { parts[1] } else { "" }
+        if not has(accounts, name) {
+          print("ERR unknown")
+        } else {
+          print("ERR amount")
+        }
+        continue
+      }
+      let name = parts[1]
+      let amt_opt = parse_int(parts[2])
+      if not has(accounts, name) {
+        print("ERR unknown")
+      } else if not is_positive(amt_opt) {
+        print("ERR amount")
+      } else {
+        let amt = unwrap_or(amt_opt, 0)
+        if accounts[name] < amt {
+          print("ERR insufficient")
+        } else {
+          accounts[name] = accounts[name] - amt
+          print("OK")
+        }
+      }
+    } else if cmd == "TRANSFER" {
+      if len(parts) < 4 {
+        // malformed; determine error order
+        let from = if len(parts) >= 2 { parts[1] } else { "" }
+        let to = if len(parts) >= 3 { parts[2] } else { "" }
+        if not has(accounts, from) or not has(accounts, to) {
+          print("ERR unknown")
+        } else if from == to {
+          print("ERR self")
+        } else {
+          print("ERR amount")
+        }
+        continue
+      }
+      let from = parts[1]
+      let to = parts[2]
+      let amt_opt = parse_int(parts[3])
+      if not has(accounts, from) or not has(accounts, to) {
+        print("ERR unknown")
+      } else if from == to {
+        print("ERR self")
+      } else if not is_positive(amt_opt) {
+        print("ERR amount")
+      } else {
+        let amt = unwrap_or(amt_opt, 0)
+        if accounts[from] < amt {
+          print("ERR insufficient")
+        } else {
+          accounts[from] = accounts[from] - amt
+          accounts[to] = accounts[to] + amt
+          print("OK")
+        }
+      }
+    } else if cmd == "BALANCE" {
+      if len(parts) < 2 {
+        print("ERR unknown")
+        continue
+      }
+      let name = parts[1]
+      if not has(accounts, name) {
+        print("ERR unknown")
+      } else {
+        print(str(accounts[name]))
+      }
+    } else {
+      // unknown command: treat as unknown? Not specified. Print ERR unknown.
+      print("ERR unknown")
+    }
+  }
+  var total = 0
+  for name in accounts {
+    total = total + accounts[name]
+  }
+  print("TOTAL " + str(total))
+}
+
+fn is_positive(o: Opt[Int]) -> Bool {
+  match o {
+    Some(x) => x > 0,
+    None => false
+  }
+}

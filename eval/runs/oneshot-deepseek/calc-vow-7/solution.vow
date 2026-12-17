@@ -1,0 +1,229 @@
+// Integer expression evaluator.
+
+type Tok = Num(Int) | Plus | Minus | Star | Slash | Percent | LParen | RParen
+
+// ---- Lexer ----
+fn lex(s: Str) -> Opt[List[Tok]] {
+  let toks: List[Tok] = []
+  var i = 0
+  let n = len(s)
+  while i < n {
+    let c = slice(s, i, i + 1)
+    if c == " " {
+      i = i + 1
+    } else if c == "+" {
+      push(toks, Plus())
+      i = i + 1
+    } else if c == "-" {
+      push(toks, Minus())
+      i = i + 1
+    } else if c == "*" {
+      push(toks, Star())
+      i = i + 1
+    } else if c == "/" {
+      push(toks, Slash())
+      i = i + 1
+    } else if c == "%" {
+      push(toks, Percent())
+      i = i + 1
+    } else if c == "(" {
+      push(toks, LParen())
+      i = i + 1
+    } else if c == ")" {
+      push(toks, RParen())
+      i = i + 1
+    } else if is_digit(c) {
+      var j = i
+      while j < n and is_digit(slice(s, j, j + 1)) {
+        j = j + 1
+      }
+      let num = unwrap_or(parse_int(slice(s, i, j)), 0)
+      push(toks, Num(num))
+      i = j
+    } else {
+      return None
+    }
+  }
+  return Some(toks)
+}
+
+// ---- Evaluation with explicit error propagation ----
+type Res = {ok: Bool, div0: Bool, val: Int}
+
+fn ok_res(v: Int) -> Res { return {ok: true, div0: false, val: v} }
+fn err_res() -> Res { return {ok: false, div0: false, val: 0} }
+fn div0_res() -> Res { return {ok: false, div0: true, val: 0} }
+
+fn eval_tokens(toks: List[Tok]) -> Str {
+  let pos: List[Int] = [0]
+  let r = ev_expr(toks, pos)
+  if not r.ok {
+    if r.div0 {
+      return "ERR div0"
+    } else {
+      return "ERR parse"
+    }
+  }
+  if pos[0] != len(toks) {
+    return "ERR parse"
+  }
+  return str(r.val)
+}
+
+fn ev_expr(toks: List[Tok], pos: List[Int]) -> Res {
+  let l = ev_term(toks, pos)
+  if not l.ok {
+    return l
+  }
+  var acc = l.val
+  var more = true
+  while more {
+    let p = pos[0]
+    if p >= len(toks) {
+      more = false
+    } else {
+      let t = toks[p]
+      match t {
+        Plus => {
+          pos[0] = p + 1
+          let r = ev_term(toks, pos)
+          if not r.ok {
+            return r
+          }
+          acc = acc + r.val
+        }
+        Minus => {
+          pos[0] = p + 1
+          let r = ev_term(toks, pos)
+          if not r.ok {
+            return r
+          }
+          acc = acc - r.val
+        }
+        _ => more = false
+      }
+    }
+  }
+  return ok_res(acc)
+}
+
+fn ev_term(toks: List[Tok], pos: List[Int]) -> Res {
+  let l = ev_unary(toks, pos)
+  if not l.ok {
+    return l
+  }
+  var acc = l.val
+  var more = true
+  while more {
+    let p = pos[0]
+    if p >= len(toks) {
+      more = false
+    } else {
+      let t = toks[p]
+      match t {
+        Star => {
+          pos[0] = p + 1
+          let r = ev_unary(toks, pos)
+          if not r.ok {
+            return r
+          }
+          acc = acc * r.val
+        }
+        Slash => {
+          pos[0] = p + 1
+          let r = ev_unary(toks, pos)
+          if not r.ok {
+            return r
+          }
+          if r.val == 0 {
+            return div0_res()
+          }
+          acc = quot(acc, r.val)
+        }
+        Percent => {
+          pos[0] = p + 1
+          let r = ev_unary(toks, pos)
+          if not r.ok {
+            return r
+          }
+          if r.val == 0 {
+            return div0_res()
+          }
+          acc = rem(acc, r.val)
+        }
+        _ => more = false
+      }
+    }
+  }
+  return ok_res(acc)
+}
+
+fn ev_unary(toks: List[Tok], pos: List[Int]) -> Res {
+  let p = pos[0]
+  if p >= len(toks) {
+    return err_res()
+  }
+  let t = toks[p]
+  match t {
+    Minus => {
+      pos[0] = p + 1
+      let r = ev_unary(toks, pos)
+      if not r.ok {
+        return r
+      }
+      return ok_res(0 - r.val)
+    }
+    _ => return ev_atom(toks, pos)
+  }
+}
+
+fn ev_atom(toks: List[Tok], pos: List[Int]) -> Res {
+  let p = pos[0]
+  if p >= len(toks) {
+    return err_res()
+  }
+  let t = toks[p]
+  match t {
+    Num(n) => {
+      pos[0] = p + 1
+      return ok_res(n)
+    }
+    LParen => {
+      pos[0] = p + 1
+      let inner = ev_expr(toks, pos)
+      if not inner.ok {
+        return inner
+      }
+      let q = pos[0]
+      if q >= len(toks) {
+        return err_res()
+      }
+      match toks[q] {
+        RParen => {
+          pos[0] = q + 1
+          return ok_res(inner.val)
+        }
+        _ => return err_res()
+      }
+    }
+    _ => return err_res()
+  }
+}
+
+fn eval_line(line: Str) -> Str {
+  let lexed = lex(line)
+  match lexed {
+    None => return "ERR parse",
+    Some(toks) => return eval_tokens(toks)
+  }
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    if len(trim(line)) == 0 {
+      continue
+    }
+    print(eval_line(line))
+  }
+}

@@ -1,0 +1,2 @@
+{"ts": 1797465577.55636, "static_ok": false, "static_s": 0.018, "passed": 0, "total": 1, "src_bytes": 2859, "diag": "error[E260] at solution.vow:34:14: 'push' changes 'accts', which is a parameter not declared var\n  fix: declare the parameter as var to let this function change the caller's value: fn handle(var accts: ...)\n1 error; nothing was run\n"}
+{"ts": 1797465580.349878, "static_ok": true, "static_s": 0.028, "passed": 1, "total": 1, "src_bytes": 2863}

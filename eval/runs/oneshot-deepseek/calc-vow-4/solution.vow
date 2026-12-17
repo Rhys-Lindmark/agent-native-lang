@@ -1,0 +1,381 @@
+type Tok = Num(Int) | Op(Str) | LParen | RParen
+
+fn tokenize(s: Str) -> Opt[List[Tok]] {
+  let toks: List[Tok] = []
+  let i = 0
+  let n = len(s)
+  while i < n {
+    let c = slice(s, i, i + 1)
+    if c == " " {
+      i = i + 1
+    } else if c == "(" {
+      push(toks, LParen)
+      i = i + 1
+    } else if c == ")" {
+      push(toks, RParen)
+      i = i + 1
+    } else if c == "+" or c == "-" or c == "*" or c == "/" or c == "%" {
+      push(toks, Op(c))
+      i = i + 1
+    } else if is_digit(c) {
+      let j = i
+      while j < n and is_digit(slice(s, j, j + 1)) {
+        j = j + 1
+      }
+      let numstr = slice(s, i, j)
+      match parse_int(numstr) {
+        Some(v) => { push(toks, Num(v)) }
+        None => { return None }
+      }
+      i = j
+    } else {
+      return None
+    }
+  }
+  return Some(toks)
+}
+
+type PState = {toks: List[Tok], pos: Int}
+
+fn peek(p: PState) -> Opt[Tok] {
+  if p.pos < len(p.toks) {
+    return Some(p.toks[p.pos])
+  }
+  return None
+}
+
+fn advance(p: PState) {
+  p.pos = p.pos + 1
+}
+
+fn parse_expr(p: PState) -> Opt[Int] {
+  match parse_term(p) {
+    None => { return None }
+    Some(t) => {
+      var acc = t
+      var cont = true
+      while cont {
+        match peek(p) {
+          Some(Op(o)) => {
+            if o == "+" or o == "-" {
+              advance(p)
+              match parse_term(p) {
+                None => { return None }
+                Some(r) => {
+                  if o == "+" { acc = acc + r } else { acc = acc - r }
+                }
+              }
+            } else {
+              cont = false
+            }
+          }
+          _ => { cont = false }
+        }
+      }
+      return Some(acc)
+    }
+  }
+}
+
+fn parse_term(p: PState) -> Opt[Int] {
+  match parse_unary(p) {
+    None => { return None }
+    Some(t) => {
+      var acc = t
+      var cont = true
+      while cont {
+        match peek(p) {
+          Some(Op(o)) => {
+            if o == "*" or o == "/" or o == "%" {
+              advance(p)
+              match parse_unary(p) {
+                None => { return None }
+                Some(r) => {
+                  if o == "*" {
+                    acc = acc * r
+                  } else if o == "/" {
+                    if r == 0 { fail("div0") }
+                    acc = quot(acc, r)
+                  } else {
+                    if r == 0 { fail("div0") }
+                    acc = rem(acc, r)
+                  }
+                }
+              }
+            } else {
+              cont = false
+            }
+          }
+          _ => { cont = false }
+        }
+      }
+      return Some(acc)
+    }
+  }
+}
+
+fn parse_unary(p: PState) -> Opt[Int] {
+  match peek(p) {
+    Some(Op(o)) => {
+      if o == "-" {
+        advance(p)
+        match parse_unary(p) {
+          None => { return None }
+          Some(v) => { return Some(0 - v) }
+        }
+      } else {
+        return None
+      }
+    }
+    _ => {
+      return parse_atom(p)
+    }
+  }
+}
+
+fn parse_atom(p: PState) -> Opt[Int] {
+  match peek(p) {
+    Some(Num(n)) => {
+      advance(p)
+      return Some(n)
+    }
+    Some(LParen) => {
+      advance(p)
+      match parse_expr(p) {
+        None => { return None }
+        Some(v) => {
+          match peek(p) {
+            Some(RParen) => {
+              advance(p)
+              return Some(v)
+            }
+            _ => { return None }
+          }
+        }
+      }
+    }
+    _ => { return None }
+  }
+}
+
+fn check_syntax(toks: List[Tok]) -> Bool {
+  let p: PState = {toks: toks, pos: 0}
+  let ok = syntax_expr(p)
+  return ok and p.pos == len(toks)
+}
+
+fn syntax_expr(p: PState) -> Bool {
+  if not syntax_term(p) { return false }
+  var cont = true
+  while cont {
+    match peek(p) {
+      Some(Op(o)) => {
+        if o == "+" or o == "-" {
+          advance(p)
+          if not syntax_term(p) { return false }
+        } else {
+          cont = false
+        }
+      }
+      _ => { cont = false }
+    }
+  }
+  return true
+}
+
+fn syntax_term(p: PState) -> Bool {
+  if not syntax_unary(p) { return false }
+  var cont = true
+  while cont {
+    match peek(p) {
+      Some(Op(o)) => {
+        if o == "*" or o == "/" or o == "%" {
+          advance(p)
+          if not syntax_unary(p) { return false }
+        } else {
+          cont = false
+        }
+      }
+      _ => { cont = false }
+    }
+  }
+  return true
+}
+
+fn syntax_unary(p: PState) -> Bool {
+  match peek(p) {
+    Some(Op(o)) => {
+      if o == "-" {
+        advance(p)
+        return syntax_unary(p)
+      }
+      return false
+    }
+    _ => { return syntax_atom(p) }
+  }
+}
+
+fn syntax_atom(p: PState) -> Bool {
+  match peek(p) {
+    Some(Num(n)) => {
+      advance(p)
+      return true
+    }
+    Some(LParen) => {
+      advance(p)
+      if not syntax_expr(p) { return false }
+      match peek(p) {
+        Some(RParen) => {
+          advance(p)
+          return true
+        }
+        _ => { return false }
+      }
+    }
+    _ => { return false }
+  }
+}
+
+// Evaluate a line, returning the output string. Uses a two-pass approach:
+// first full syntax check, then evaluation (which may hit div0).
+fn eval_line(line: Str) -> Str {
+  match tokenize(line) {
+    None => { return "ERR parse" }
+    Some(toks) => {
+      if not check_syntax(toks) {
+        return "ERR parse"
+      }
+      // Syntax is valid; now evaluate. Division by zero yields "ERR div0".
+      let p: PState = {toks: toks, pos: 0}
+      match parse_expr(p) {
+        None => { return "ERR parse" }
+        Some(v) => { return str(v) }
+      }
+    }
+  }
+}
+
+// To handle div0 without fail() aborting the program, we use a sentinel
+// approach: evaluate with a flag. Since Vow has no exceptions, we instead
+// pre-scan for division by zero during evaluation using a special evaluator
+// that returns Opt[Int] where None means div0.
+
+// We rewrite evaluation to track div0 via a mutable record flag.
+
+type EvalState = {toks: List[Tok], pos: Int, div0: Bool}
+
+fn eval_peek(s: EvalState) -> Opt[Tok] {
+  if s.pos < len(s.toks) {
+    return Some(s.toks[s.pos])
+  }
+  return None
+}
+
+fn eval_advance(s: EvalState) {
+  s.pos = s.pos + 1
+}
+
+fn eval_expr(s: EvalState) -> Int {
+  var acc = eval_term(s)
+  var cont = true
+  while cont {
+    match eval_peek(s) {
+      Some(Op(o)) => {
+        if o == "+" or o == "-" {
+          eval_advance(s)
+          let r = eval_term(s)
+          if o == "+" { acc = acc + r } else { acc = acc - r }
+        } else {
+          cont = false
+        }
+      }
+      _ => { cont = false }
+    }
+  }
+  return acc
+}
+
+fn eval_term(s: EvalState) -> Int {
+  var acc = eval_unary(s)
+  var cont = true
+  while cont {
+    match eval_peek(s) {
+      Some(Op(o)) => {
+        if o == "*" or o == "/" or o == "%" {
+          eval_advance(s)
+          let r = eval_unary(s)
+          if o == "*" {
+            acc = acc * r
+          } else if o == "/" {
+            if r == 0 { s.div0 = true; acc = 0 } else { acc = quot(acc, r) }
+          } else {
+            if r == 0 { s.div0 = true; acc = 0 } else { acc = rem(acc, r) }
+          }
+        } else {
+          cont = false
+        }
+      }
+      _ => { cont = false }
+    }
+  }
+  return acc
+}
+
+fn eval_unary(s: EvalState) -> Int {
+  match eval_peek(s) {
+    Some(Op(o)) => {
+      if o == "-" {
+        eval_advance(s)
+        return 0 - eval_unary(s)
+      }
+      return 0
+    }
+    _ => { return eval_atom(s) }
+  }
+}
+
+fn eval_atom(s: EvalState) -> Int {
+  match eval_peek(s) {
+    Some(Num(n)) => {
+      eval_advance(s)
+      return n
+    }
+    Some(LParen) => {
+      eval_advance(s)
+      let v = eval_expr(s)
+      match eval_peek(s) {
+        Some(RParen) => { eval_advance(s) }
+        _ => { }
+      }
+      return v
+    }
+    _ => { return 0 }
+  }
+}
+
+fn eval_line2(line: Str) -> Str {
+  match tokenize(line) {
+    None => { return "ERR parse" }
+    Some(toks) => {
+      if not check_syntax(toks) {
+        return "ERR parse"
+      }
+      let s: EvalState = {toks: toks, pos: 0, div0: false}
+      let v = eval_expr(s)
+      if s.div0 {
+        return "ERR div0"
+      }
+      return str(v)
+    }
+  }
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    let t = trim(line)
+    if len(t) > 0 {
+      print(eval_line2(t))
+    }
+  }
+}

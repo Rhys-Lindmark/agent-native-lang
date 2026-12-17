@@ -1,0 +1,237 @@
+// Calendar arithmetic on the proleptic Gregorian calendar.
+
+type Date = {y: Int, m: Int, d: Int}
+
+fn is_leap(y: Int) -> Bool {
+  if fmod(y, 4) != 0 { return false }
+  if fmod(y, 100) != 0 { return true }
+  return fmod(y, 400) == 0
+}
+
+fn days_in_month(y: Int, m: Int) -> Int {
+  if m == 2 {
+    if is_leap(y) { return 29 } else { return 28 }
+  }
+  if m == 4 or m == 6 or m == 9 or m == 11 { return 30 }
+  return 31
+}
+
+fn days_in_year(y: Int) -> Int {
+  if is_leap(y) { return 366 } else { return 365 }
+}
+
+// days from 0001-01-01 to given date (0-based)
+fn to_days(dt: Date) -> Int {
+  var total = 0
+  var y = 1
+  while y < dt.y {
+    total = total + days_in_year(y)
+    y = y + 1
+  }
+  var m = 1
+  while m < dt.m {
+    total = total + days_in_month(dt.y, m)
+    m = m + 1
+  }
+  total = total + (dt.d - 1)
+  return total
+}
+
+fn from_days(n: Int) -> Date {
+  var y = 1
+  var rem = n
+  while rem >= days_in_year(y) {
+    rem = rem - days_in_year(y)
+    y = y + 1
+  }
+  var m = 1
+  while rem >= days_in_month(y, m) {
+    rem = rem - days_in_month(y, m)
+    m = m + 1
+  }
+  return {y: y, m: m, d: rem + 1}
+}
+
+fn total_days() -> Int {
+  // days from 0001-01-01 to 9999-12-31 inclusive
+  return to_days({y: 9999, m: 12, d: 31})
+}
+
+fn valid_date(dt: Date) -> Bool {
+  if dt.y < 1 or dt.y > 9999 { return false }
+  if dt.m < 1 or dt.m > 12 { return false }
+  if dt.d < 1 or dt.d > days_in_month(dt.y, dt.m) { return false }
+  return true
+}
+
+fn parse_digits(s: Str) -> Opt[Int] {
+  if len(s) == 0 { return None }
+  if not all(chars(s), fn(c) => is_digit(c)) { return None }
+  let p = parse_int(s)
+  return p
+}
+
+fn parse_date(s: Str) -> Opt[Date] {
+  if len(s) != 10 { return None }
+  if s[4] != "-" or s[7] != "-" { return None }
+  let ys = slice(s, 0, 4)
+  let ms = slice(s, 5, 7)
+  let ds = slice(s, 8, 10)
+  let yo = parse_digits(ys)
+  let mo = parse_digits(ms)
+  let do = parse_digits(ds)
+  if not is_some(yo) { return None }
+  if not is_some(mo) { return None }
+  if not is_some(do) { return None }
+  let y = unwrap_or(yo, 0)
+  let m = unwrap_or(mo, 0)
+  let d = unwrap_or(do, 0)
+  let dt = {y: y, m: m, d: d}
+  if not valid_date(dt) { return None }
+  return Some(dt)
+}
+
+fn pad2(n: Int) -> Str {
+  if n < 10 { return "0" + str(n) }
+  return str(n)
+}
+
+fn pad4(n: Int) -> Str {
+  let s = str(n)
+  var out = ""
+  var i = len(s)
+  while i < 4 {
+    out = out + "0"
+    i = i + 1
+  }
+  return out + s
+}
+
+fn fmt_date(dt: Date) -> Str {
+  return pad4(dt.y) + "-" + pad2(dt.m) + "-" + pad2(dt.d)
+}
+
+fn parse_int_strict(s: Str) -> Opt[Int] {
+  if len(s) == 0 { return None }
+  var start = 0
+  if s[0] == "-" {
+    if len(s) == 1 { return None }
+    start = 1
+  }
+  var i = start
+  while i < len(s) {
+    if not is_digit(s[i]) { return None }
+    i = i + 1
+  }
+  return parse_int(s)
+}
+
+fn weekday_name(dt: Date) -> Str {
+  // 0001-01-01 was a Monday. day index 0 => Monday.
+  let n = to_days(dt)
+  let idx = fmod(n, 7)
+  if idx == 0 { return "Monday" }
+  if idx == 1 { return "Tuesday" }
+  if idx == 2 { return "Wednesday" }
+  if idx == 3 { return "Thursday" }
+  if idx == 4 { return "Friday" }
+  if idx == 5 { return "Saturday" }
+  return "Sunday"
+}
+
+fn process_line(line: Str) -> Str {
+  let toks = words(line)
+  if len(toks) == 0 { return "ERR" }
+  if toks[0] == "weekday" {
+    if len(toks) != 2 { return "ERR" }
+    let d = parse_date(toks[1])
+    if not is_some(d) { return "ERR" }
+    return weekday_name(unwrap_or(d, {y: 1, m: 1, d: 1}))
+  }
+  if len(toks) == 3 {
+    let op = toks[1]
+    if op == "+" {
+      let d = parse_date(toks[0])
+      if not is_some(d) { return "ERR" }
+      let n = parse_int_strict(toks[2])
+      if not is_some(n) { return "ERR" }
+      let base = to_days(unwrap_or(d, {y: 1, m: 1, d: 1}))
+      let res = base + unwrap_or(n, 0)
+      if res < 0 or res > total_days() { return "ERR" }
+      return fmt_date(from_days(res))
+    }
+    if op == "-" {
+      let d1 = parse_date(toks[0])
+      let d2 = parse_date(toks[2])
+      if not is_some(d1) { return "ERR" }
+      if not is_some(d2) { return "ERR" }
+      let n1 = to_days(unwrap_or(d1, {y: 1, m: 1, d: 1}))
+      let n2 = to_days(unwrap_or(d2, {y: 1, m: 1, d: 1}))
+      return str(n1 - n2)
+    }
+    return "ERR"
+  }
+  return "ERR"
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    if len(trim(line)) == 0 { continue }
+    print(process_line(line))
+  }
+}
+
+// ---------- examples ----------
+example is_leap(2024) == true
+example is_leap(1900) == false
+example is_leap(2000) == true
+example days_in_month(2023, 2) == 28
+example days_in_month(2024, 2) == 29
+example to_days({y: 1, m: 1, d: 1}) == 0
+example to_days({y: 1, m: 1, d: 2}) == 1
+example to_days({y: 1, m: 2, d: 1}) == 31
+example fmt_date(from_days(0)) == "0001-01-01"
+example fmt_date(from_days(365)) == "0002-01-01"
+example fmt_date(from_days(59)) == "0001-03-01"
+example fmt_date(from_days(60)) == "0001-03-02"
+example fmt_date(from_days(365)) == "0002-01-01"
+example weekday_name({y: 1, m: 1, d: 1}) == "Monday"
+example weekday_name({y: 2024, m: 1, d: 1}) == "Monday"
+example process_line("2024-02-28 + 2") == "2024-03-01"
+example process_line("2024-03-01 - 2023-03-01") == "366"
+example process_line("weekday 2024-01-01") == "Monday"
+example process_line("2023-02-29 + 1") == "ERR"
+example process_line("2024-02-29 + 1") == "2024-03-01"
+example process_line("2024-01-01 - 2024-01-01") == "0"
+example process_line("0001-01-01 - 0001-01-01") == "0"
+example process_line("9999-12-31 + 0") == "9999-12-31"
+example process_line("9999-12-31 + 1") == "ERR"
+example process_line("0001-01-01 + -1") == "ERR"
+example process_line("2024-02-28 - 2024-03-01") == "-2"
+example process_line("weekday 2023-01-01") == "Sunday"
+example process_line("weekday 2024-02-29") == "Thursday"
+example process_line("2024-13-01 + 0") == "ERR"
+example process_line("2024-00-01 + 0") == "ERR"
+example process_line("2024-01-00 + 0") == "ERR"
+example process_line("2024-01-32 + 0") == "ERR"
+example process_line("10000-01-01 + 0") == "ERR"
+example process_line("0000-12-31 + 0") == "ERR"
+example process_line("2024-1-01 + 0") == "ERR"
+example process_line("2024-01-01 + ") == "ERR"
+example process_line("2024-01-01 + abc") == "ERR"
+example process_line("2024-01-01 * 1") == "ERR"
+example process_line("weekday 2024-13-01") == "ERR"
+example process_line("2024-01-01") == "ERR"
+example process_line("weekday") == "ERR"
+
+// ---------- laws ----------
+law roundtrip_days(n: Int) requires n >= 0 and n <= 3652058
+  => to_days(from_days(n)) == n
+
+law roundtrip_date(dt: Date) requires valid_date(dt)
+  => from_days(to_days(dt)) == dt
+
+law add_then_sub(dt: Date, k: Int)
+  requires valid_date(dt) and k >= 0 and k <= 100000
+  => to_days(dt) + k - k == to_days(dt)

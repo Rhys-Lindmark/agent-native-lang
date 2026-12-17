@@ -1,0 +1,2 @@
+{"ts": 1797465551.634086, "static_ok": false, "static_s": 0.019, "passed": 0, "total": 2, "src_bytes": 1662, "diag": "error[E260] at solution.vow:21:12: 'push' changes 'out', which is declared with let\n  fix: declare it with var out = ...\nerror[E260] at solution.vow:50:10: 'push' changes 'xs', which is declared with let\n  fix: declare it with var xs = ...\n2 errors; nothing was run\n"}
+{"ts": 1797465553.828657, "static_ok": true, "static_s": 0.145, "passed": 2, "total": 2, "src_bytes": 1662}

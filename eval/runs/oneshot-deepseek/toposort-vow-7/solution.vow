@@ -1,0 +1,124 @@
+// Topological sort with lexicographic tie-breaking.
+
+type Graph = {deps: Map[Str, List[Str]], nodes: Map[Str, Bool]}
+
+fn parse_input(lines: List[Str]) -> Graph {
+  var deps: Map[Str, List[Str]] = {}
+  var nodes: Map[Str, Bool] = {}
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 { continue }
+    let parts = split(t, ":")
+    let name = trim(parts[0])
+    if len(name) == 0 { continue }
+    if not has(nodes, name) { nodes[name] = true }
+    var dl: List[Str] = []
+    if len(parts) > 1 {
+      let rest = trim(parts[1])
+      if len(rest) > 0 {
+        let ws = words(rest)
+        for w in ws {
+          if not has(nodes, w) { nodes[w] = true }
+          if not contains(dl, w) { dl = push_copy(dl, w) }
+        }
+      }
+    }
+    if has(deps, name) {
+      let existing = deps[name]
+      for w in dl {
+        if not contains(existing, w) { push(existing, w) }
+      }
+    } else {
+      deps[name] = dl
+    }
+  }
+  return {deps: deps, nodes: nodes}
+}
+
+fn push_copy(xs: List[Str], v: Str) -> List[Str] {
+  var r: List[Str] = []
+  for x in xs { push(r, x) }
+  push(r, v)
+  return r
+}
+
+fn all_names(g: Graph) -> List[Str] {
+  var r: List[Str] = []
+  for k in keys(g.nodes) { push(r, k) }
+  return sort(r)
+}
+
+fn get_deps(g: Graph, name: Str) -> List[Str] {
+  match get(g.deps, name) {
+    Some(xs) => xs,
+    None => []
+  }
+}
+
+fn topo(g: Graph) -> Opt[List[Str]] {
+  let names = all_names(g)
+  var indeg: Map[Str, Int] = {}
+  var rev: Map[Str, List[Str]] = {}
+  for n in names {
+    indeg[n] = 0
+    rev[n] = []
+  }
+  for n in names {
+    let ds = get_deps(g, n)
+    for d in ds {
+      indeg[n] = indeg[n] + 1
+      push(rev[d], n)
+    }
+  }
+  var ready: List[Str] = []
+  for n in names {
+    if indeg[n] == 0 { push(ready, n) }
+  }
+  ready = sort(ready)
+  var out: List[Str] = []
+  while len(ready) > 0 {
+    let cur = ready[0]
+    remove_at(ready, 0)
+    push(out, cur)
+    let succ = rev[cur]
+    var newly: List[Str] = []
+    for s in succ {
+      indeg[s] = indeg[s] - 1
+      if indeg[s] == 0 { push(newly, s) }
+    }
+    if len(newly) > 0 {
+      for x in newly { push(ready, x) }
+      ready = sort(ready)
+    }
+  }
+  if len(out) == len(names) {
+    return Some(out)
+  }
+  return None
+}
+
+fn solve(lines: List[Str]) -> List[Str] {
+  let g = parse_input(lines)
+  match topo(g) {
+    Some(order) => order,
+    None => ["CYCLE"]
+  }
+}
+
+fn main() io {
+  let lines = read_lines()
+  let result = solve(lines)
+  for r in result {
+    print(r)
+  }
+}
+
+example solve(["build: compile test", "test: compile", "compile:"]) == ["compile", "test", "build"]
+example solve(["a: b", "b: a"]) == ["CYCLE"]
+example solve([]) == []
+example solve(["a:", "b:", "c:"]) == ["a", "b", "c"]
+example solve(["b: a", "a:"]) == ["a", "b"]
+example solve(["a: a"]) == ["CYCLE"]
+example solve(["x: y z", "y:", "z:"]) == ["y", "z", "x"]
+example solve(["c: b", "b: a", "a:"]) == ["a", "b", "c"]
+example solve(["a: c", "b: c", "c:"]) == ["c", "a", "b"]

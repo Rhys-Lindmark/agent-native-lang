@@ -1,0 +1,113 @@
+type Entry = {key: Str, val: Str}
+
+// Move key `k` to the most-recently-used end of `order`.
+fn touch(var order: List[Str], k: Str) {
+  let i = index_of(order, k)
+  if i >= 0 {
+    remove_at(order, i)
+  }
+  push(order, k)
+}
+
+// A tiny reference model of the cache, used by laws.
+fn lru_ref(c: Int, ops: List[Entry]) -> List[Str] {
+  var order: List[Str] = []
+  var store: Map[Str, Str] = {}
+  var out: List[Str] = []
+  for op in ops {
+    if op.val == "" {
+      // GET (encoded with empty val)
+      if has(store, op.key) {
+        push(out, store[op.key])
+        let i = index_of(order, op.key)
+        if i >= 0 { remove_at(order, i) }
+        push(order, op.key)
+      } else {
+        push(out, "-1")
+      }
+    } else {
+      // PUT
+      if c == 0 {
+        // nothing is stored
+      } else {
+        store[op.key] = op.val
+        let i = index_of(order, op.key)
+        if i >= 0 { remove_at(order, i) }
+        push(order, op.key)
+        while len(order) > c {
+          let victim = order[0]
+          remove_at(order, 0)
+          delete(store, victim)
+        }
+      }
+    }
+  }
+  return out
+}
+
+fn parse_op(line: Str) -> Opt[Entry] {
+  let parts = words(line)
+  if len(parts) == 0 { return None }
+  if parts[0] == "GET" and len(parts) == 2 {
+    return Some({key: parts[1], val: ""})
+  }
+  if parts[0] == "PUT" and len(parts) == 3 {
+    return Some({key: parts[1], val: parts[2]})
+  }
+  return None
+}
+
+example parse_op("GET a") == Some({key: "a", val: ""})
+example parse_op("PUT a 1") == Some({key: "a", val: "1"})
+example parse_op("") == None
+example parse_op("BOGUS x") == None
+
+law lru_evicts_oldest(c: Int, ops: List[Entry])
+  requires c >= 0 and c <= 3
+  => len(lru_ref(c, ops)) <= len(ops)
+
+law lru_capacity_zero_gets_never_hit(ops: List[Entry])
+  => all(lru_ref(0, ops), fn(x) => x == "-1")
+
+law lru_get_after_put(c: Int, k: Str, v: Str)
+  requires c >= 1 and v != ""
+  => lru_ref(c, [{key: k, val: v}, {key: k, val: ""}]) == [v]
+
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 {
+    return
+  }
+  let cap = unwrap_or(parse_int(trim(lines[0])), 0)
+  var order: List[Str] = []
+  var store: Map[Str, Str] = {}
+  for i in range(1, len(lines)) {
+    let line = trim(lines[i])
+    if len(line) == 0 { continue }
+    match parse_op(line) {
+      Some(op) => {
+        if op.val == "" {
+          // GET
+          if has(store, op.key) {
+            print(store[op.key])
+            touch(order, op.key)
+          } else {
+            print("-1")
+          }
+        } else {
+          // PUT
+          if cap > 0 {
+            store[op.key] = op.val
+            touch(order, op.key)
+            while len(order) > cap {
+              let victim = order[0]
+              remove_at(order, 0)
+              delete(store, victim)
+            }
+          }
+        }
+      }
+      None => {}
+    }
+  }
+}

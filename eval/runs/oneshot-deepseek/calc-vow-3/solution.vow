@@ -1,0 +1,295 @@
+// Integer arithmetic expression evaluator.
+// Grammar:
+//   expr  := term (('+' | '-') term)*
+//   term  := unary (('*' | '/' | '%') unary)*
+//   unary := '-' unary | atom
+//   atom  := non-negative decimal integer | '(' expr ')'
+
+type Tok = Num(Int) | Plus | Minus | Star | Slash | Percent | LParen | RParen
+
+// ---- Lexer ----
+
+fn is_digit_char(c: Str) -> Bool {
+  return len(c) == 1 and ord(c) >= ord("0") and ord(c) <= ord("9")
+}
+
+fn is_space_char(c: Str) -> Bool {
+  return c == " " or c == "\t" or c == "\n" or c == "\r"
+}
+
+// Lex a line into tokens. Returns None if invalid character.
+fn lex(s: Str) -> Opt[List[Tok]] {
+  let cs = chars(s)
+  var toks: List[Tok] = []
+  var i = 0
+  while i < len(cs) {
+    let c = cs[i]
+    if is_space_char(c) {
+      i = i + 1
+    } else if is_digit_char(c) {
+      var j = i
+      while j < len(cs) and is_digit_char(cs[j]) {
+        j = j + 1
+      }
+      let numstr = join(slice(cs, i, j), "")
+      match parse_int(numstr) {
+        Some(n) => { push(toks, Num(n)) }
+        None => { return None }
+      }
+      i = j
+    } else if c == "+" {
+      push(toks, Plus)
+      i = i + 1
+    } else if c == "-" {
+      push(toks, Minus)
+      i = i + 1
+    } else if c == "*" {
+      push(toks, Star)
+      i = i + 1
+    } else if c == "/" {
+      push(toks, Slash)
+      i = i + 1
+    } else if c == "%" {
+      push(toks, Percent)
+      i = i + 1
+    } else if c == "(" {
+      push(toks, LParen)
+      i = i + 1
+    } else if c == ")" {
+      push(toks, RParen)
+      i = i + 1
+    } else {
+      return None
+    }
+  }
+  return Some(toks)
+}
+
+// ---- Parser (recursive descent) ----
+
+type ParseState = {toks: List[Tok], pos: Int}
+
+fn peek(st: ParseState) -> Opt[Tok] {
+  if st.pos < len(st.toks) { return Some(st.toks[st.pos]) }
+  return None
+}
+
+fn advance(st: ParseState) {
+  st.pos = st.pos + 1
+}
+
+type Ast = NumN(Int) | Neg(Ast) | Add(Ast, Ast) | Sub(Ast, Ast) | Mul(Ast, Ast) | Div(Ast, Ast) | Mod(Ast, Ast)
+
+fn parse_expr(st: ParseState) -> Opt[Ast] {
+  match parse_term(st) {
+    None => { return None }
+    Some(t) => {
+      var cur = t
+      while true {
+        match peek(st) {
+          Some(Plus) => {
+            advance(st)
+            match parse_term(st) {
+              None => { return None }
+              Some(r) => { cur = Add(cur, r) }
+            }
+          }
+          Some(Minus) => {
+            advance(st)
+            match parse_term(st) {
+              None => { return None }
+              Some(r) => { cur = Sub(cur, r) }
+            }
+          }
+          _ => { return Some(cur) }
+        }
+      }
+      return Some(cur)
+    }
+  }
+}
+
+fn parse_term(st: ParseState) -> Opt[Ast] {
+  match parse_unary(st) {
+    None => { return None }
+    Some(t) => {
+      var cur = t
+      while true {
+        match peek(st) {
+          Some(Star) => {
+            advance(st)
+            match parse_unary(st) {
+              None => { return None }
+              Some(r) => { cur = Mul(cur, r) }
+            }
+          }
+          Some(Slash) => {
+            advance(st)
+            match parse_unary(st) {
+              None => { return None }
+              Some(r) => { cur = Div(cur, r) }
+            }
+          }
+          Some(Percent) => {
+            advance(st)
+            match parse_unary(st) {
+              None => { return None }
+              Some(r) => { cur = Mod(cur, r) }
+            }
+          }
+          _ => { return Some(cur) }
+        }
+      }
+      return Some(cur)
+    }
+  }
+}
+
+fn parse_unary(st: ParseState) -> Opt[Ast] {
+  match peek(st) {
+    Some(Minus) => {
+      advance(st)
+      match parse_unary(st) {
+        None => { return None }
+        Some(u) => { return Some(Neg(u)) }
+      }
+    }
+    _ => { return parse_atom(st) }
+  }
+}
+
+fn parse_atom(st: ParseState) -> Opt[Ast] {
+  match peek(st) {
+    Some(Num(n)) => {
+      advance(st)
+      return Some(NumN(n))
+    }
+    Some(LParen) => {
+      advance(st)
+      match parse_expr(st) {
+        None => { return None }
+        Some(e) => {
+          match peek(st) {
+            Some(RParen) => {
+              advance(st)
+              return Some(e)
+            }
+            _ => { return None }
+          }
+        }
+      }
+    }
+    _ => { return None }
+  }
+}
+
+fn parse_line(s: Str) -> Opt[Ast] {
+  match lex(s) {
+    None => { return None }
+    Some(toks) => {
+      let st = {toks: toks, pos: 0}
+      match parse_expr(st) {
+        None => { return None }
+        Some(ast) => {
+          if st.pos != len(toks) { return None }
+          return Some(ast)
+        }
+      }
+    }
+  }
+}
+
+// ---- Evaluator ----
+
+type EvalResult = Ok(Int) | DivZero
+
+fn eval(ast: Ast) -> EvalResult {
+  match ast {
+    NumN(n) => { return Ok(n) }
+    Neg(u) => {
+      match eval(u) {
+        DivZero => { return DivZero }
+        Ok(v) => { return Ok(-v) }
+      }
+    }
+    Add(l, r) => {
+      match eval(l) {
+        DivZero => { return DivZero }
+        Ok(lv) => {
+          match eval(r) {
+            DivZero => { return DivZero }
+            Ok(rv) => { return Ok(lv + rv) }
+          }
+        }
+      }
+    }
+    Sub(l, r) => {
+      match eval(l) {
+        DivZero => { return DivZero }
+        Ok(lv) => {
+          match eval(r) {
+            DivZero => { return DivZero }
+            Ok(rv) => { return Ok(lv - rv) }
+          }
+        }
+      }
+    }
+    Mul(l, r) => {
+      match eval(l) {
+        DivZero => { return DivZero }
+        Ok(lv) => {
+          match eval(r) {
+            DivZero => { return DivZero }
+            Ok(rv) => { return Ok(lv * rv) }
+          }
+        }
+      }
+    }
+    Div(l, r) => {
+      match eval(l) {
+        DivZero => { return DivZero }
+        Ok(lv) => {
+          match eval(r) {
+            DivZero => { return DivZero }
+            Ok(rv) => {
+              if rv == 0 { return DivZero }
+              return Ok(quot(lv, rv))
+            }
+          }
+        }
+      }
+    }
+    Mod(l, r) => {
+      match eval(l) {
+        DivZero => { return DivZero }
+        Ok(lv) => {
+          match eval(r) {
+            DivZero => { return DivZero }
+            Ok(rv) => {
+              if rv == 0 { return DivZero }
+              return Ok(rem(lv, rv))
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+// ---- Main ----
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    if trim(line) == "" { continue }
+    match parse_line(line) {
+      None => { print("ERR parse") }
+      Some(ast) => {
+        match eval(ast) {
+          DivZero => { print("ERR div0") }
+          Ok(v) => { print(v) }
+        }
+      }
+    }
+  }
+}

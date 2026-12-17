@@ -1,0 +1,2 @@
+{"ts": 1797465623.3489878, "static_ok": false, "static_s": 0.024, "passed": 0, "total": 1, "src_bytes": 1582, "diag": "error[E122] at solution.vow:74:42: map literals with entries are not supported\n  fix: start from {} and assign m[k] = v\n1 error; nothing was run\n"}
+{"ts": 1797465626.0245261, "static_ok": false, "static_s": 0.023, "passed": 0, "total": 1, "src_bytes": 1420, "diag": "error[E210] at solution.vow:52:64: type mismatch in list element: expected Int, found Str\n  fix: parse with parse_int(s), which returns Opt[Int]\n1 error; nothing was run\n"}

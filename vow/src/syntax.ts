@@ -41,6 +41,26 @@ export function lex(src: string): Tok[] {
       continue;
     }
     if (c === " " || c === "\t" || c === "\r") { adv(1); continue; }
+    if (c === ";") {
+      // v0.1: semicolons are accepted as statement separators
+      const prev = toks[toks.length - 1];
+      if (depth === 0 && prev && prev.k !== "nl") toks.push({ k: "nl", v: "\n", pos });
+      adv(1);
+      continue;
+    }
+    if ((c === "&" && src[i + 1] === "&") || (c === "|" && src[i + 1] === "|")) {
+      toks.push({ k: "id", v: c === "&" ? "and" : "or", pos }); // v0.1 aliases
+      adv(2);
+      continue;
+    }
+    if (c === "!" && src[i + 1] !== "=") { toks.push({ k: "id", v: "not", pos }); adv(1); continue; }
+    if (c === "0" && (src[i + 1] === "x" || src[i + 1] === "X") && /[0-9a-fA-F]/.test(src[i + 2] ?? "")) {
+      let j = i + 2;
+      while (j < src.length && /[0-9a-fA-F_]/.test(src[j])) j++;
+      toks.push({ k: "int", v: BigInt("0x" + src.slice(i + 2, j).replaceAll("_", "")).toString(), pos });
+      adv(j - i);
+      continue;
+    }
     if (c === "/" && src[i + 1] === "/") { while (i < src.length && src[i] !== "\n") adv(1); continue; }
     if (/[0-9]/.test(c)) {
       let j = i;
@@ -67,11 +87,14 @@ export function lex(src: string): Tok[] {
           const e = src[j + 1];
           if (e === "n") s += "\n"; else if (e === "t") s += "\t"; else if (e === "r") s += "\r";
           else if (e === "\\") s += "\\"; else if (e === '"') s += '"'; else if (e === "0") s += "\0";
-          else if (e === "u" && src[j + 2] === "{") {
+          else if (e === "u" && /^[0-9a-fA-F]{4}$/.test(src.slice(j + 2, j + 6))) {
+            s += String.fromCharCode(parseInt(src.slice(j + 2, j + 6), 16));
+            j += 4;
+          } else if (e === "u" && src[j + 2] === "{") {
             const end = src.indexOf("}", j);
             s += String.fromCodePoint(parseInt(src.slice(j + 3, end), 16));
             j = end - 1;
-          } else throw new VowError("E103", { line, col: col + (j - i) }, `unknown escape \\${e}`, "valid escapes: \\n \\t \\r \\\\ \\\" \\0 \\u{hex}");
+          } else throw new VowError("E103", { line, col: col + (j - i) }, `unknown escape \\${e}`, "valid escapes: \\n \\t \\r \\\\ \\\" \\0 \\uXXXX \\u{hex}");
           j += 2;
         } else { s += src[j]; j++; }
       }
@@ -101,6 +124,7 @@ export function lex(src: string): Tok[] {
 // -------------------------------------------------------------------- AST
 export type TypeExpr =
   | { t: "name"; name: string; args: TypeExpr[]; pos: Pos }
+  | { t: "record"; fields: [string, TypeExpr][]; pos: Pos }
   | { t: "fn"; params: TypeExpr[]; ret: TypeExpr; pos: Pos };
 
 export type Expr =
@@ -183,6 +207,21 @@ export function parse(src: string): Decl[] {
 
   function typeExpr(): TypeExpr {
     const pos = peek().pos;
+    if (at("{")) {
+      // v0.1: inline (anonymous, structural) record type
+      p++;
+      skipNL();
+      const fields: [string, TypeExpr][] = [];
+      while (!at("}")) {
+        const f = ident("a field name");
+        expect(":");
+        fields.push([f, typeExpr()]);
+        skipNL();
+        if (!at("}")) { expect(","); skipNL(); }
+      }
+      expect("}");
+      return { t: "record", fields, pos };
+    }
     if (atKw("fn")) {
       p++;
       expect("(");

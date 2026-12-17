@@ -1,0 +1,326 @@
+type Parser = {s: List[Int], pos: Int, ok: Bool}
+type Member = {k: List[Int], v: J}
+type J = Null | T | F | Num(Str) | S(List[Int]) | Arr(List[J]) | Obj(List[Member])
+
+fn bad(var p: Parser) -> Int {
+  p.ok = false
+  return 0
+}
+
+fn is_ws(c: Int) -> Bool {
+  return c == 32 or c == 9 or c == 13 or c == 10
+}
+
+fn is_dig(c: Int) -> Bool {
+  return c >= 48 and c <= 57
+}
+
+fn skip_ws(var p: Parser) -> Int {
+  while p.pos < len(p.s) and is_ws(p.s[p.pos]) {
+    p.pos = p.pos + 1
+  }
+  return 0
+}
+
+fn hexv(c: Int) -> Int {
+  if c >= 48 and c <= 57 { return c - 48 }
+  if c >= 97 and c <= 102 { return c - 87 }
+  if c >= 65 and c <= 70 { return c - 55 }
+  return -1
+}
+
+fn hexch(n: Int) -> Str {
+  if n < 10 { return chr(48 + n) }
+  return chr(87 + n)
+}
+
+fn hex4(n: Int) -> Str {
+  return hexch(fdiv(n, 4096)) + hexch(fmod(fdiv(n, 256), 16)) + hexch(fmod(fdiv(n, 16), 16)) + hexch(fmod(n, 16))
+}
+
+fn lit(var p: Parser, w: Str) -> Bool {
+  let cs = map(chars(w), fn(c) => ord(c))
+  let n = len(cs)
+  if p.pos + n > len(p.s) { return false }
+  if slice(p.s, p.pos, p.pos + n) == cs {
+    p.pos = p.pos + n
+    return true
+  }
+  return false
+}
+
+fn parse_str(var p: Parser) -> List[Int] {
+  var out: List[Int] = []
+  p.pos = p.pos + 1
+  while true {
+    if p.pos >= len(p.s) {
+      let z = bad(p)
+      return out
+    }
+    let c = p.s[p.pos]
+    if c == 34 {
+      p.pos = p.pos + 1
+      return out
+    }
+    if c < 32 {
+      let z = bad(p)
+      return out
+    }
+    if c == 92 {
+      if p.pos + 1 >= len(p.s) {
+        let z = bad(p)
+        return out
+      }
+      let e = p.s[p.pos + 1]
+      if e == 34 { push(out, 34) }
+      else if e == 92 { push(out, 92) }
+      else if e == 47 { push(out, 47) }
+      else if e == 98 { push(out, 8) }
+      else if e == 102 { push(out, 12) }
+      else if e == 110 { push(out, 10) }
+      else if e == 114 { push(out, 13) }
+      else if e == 116 { push(out, 9) }
+      else if e == 117 {
+        if p.pos + 5 >= len(p.s) {
+          let z = bad(p)
+          return out
+        }
+        let a = hexv(p.s[p.pos + 2])
+        let b = hexv(p.s[p.pos + 3])
+        let c2 = hexv(p.s[p.pos + 4])
+        let d = hexv(p.s[p.pos + 5])
+        if a < 0 or b < 0 or c2 < 0 or d < 0 {
+          let z = bad(p)
+          return out
+        }
+        push(out, a * 4096 + b * 256 + c2 * 16 + d)
+        p.pos = p.pos + 4
+      } else {
+        let z = bad(p)
+        return out
+      }
+      p.pos = p.pos + 2
+    } else if c >= 65536 {
+      let v = c - 65536
+      push(out, 55296 + fdiv(v, 1024))
+      push(out, 56320 + fmod(v, 1024))
+      p.pos = p.pos + 1
+    } else {
+      push(out, c)
+      p.pos = p.pos + 1
+    }
+  }
+  return out
+}
+
+fn digits(var p: Parser) -> Int {
+  var n = 0
+  while p.pos < len(p.s) and is_dig(p.s[p.pos]) {
+    p.pos = p.pos + 1
+    n = n + 1
+  }
+  return n
+}
+
+fn parse_num(var p: Parser) -> J {
+  let start = p.pos
+  if p.s[p.pos] == 45 { p.pos = p.pos + 1 }
+  if p.pos >= len(p.s) or not is_dig(p.s[p.pos]) {
+    let z = bad(p)
+    return Null
+  }
+  if p.s[p.pos] == 48 {
+    p.pos = p.pos + 1
+  } else {
+    let z = digits(p)
+  }
+  if p.pos < len(p.s) and p.s[p.pos] == 46 {
+    p.pos = p.pos + 1
+    if digits(p) == 0 {
+      let z = bad(p)
+      return Null
+    }
+  }
+  if p.pos < len(p.s) and (p.s[p.pos] == 101 or p.s[p.pos] == 69) {
+    p.pos = p.pos + 1
+    if p.pos < len(p.s) and (p.s[p.pos] == 43 or p.s[p.pos] == 45) {
+      p.pos = p.pos + 1
+    }
+    if digits(p) == 0 {
+      let z = bad(p)
+      return Null
+    }
+  }
+  return Num(join(map(slice(p.s, start, p.pos), fn(c) => chr(c)), ""))
+}
+
+fn parse_value(var p: Parser) -> J {
+  let z0 = skip_ws(p)
+  if p.pos >= len(p.s) {
+    let z = bad(p)
+    return Null
+  }
+  let c = p.s[p.pos]
+  if c == 123 {
+    p.pos = p.pos + 1
+    var ms: List[Member] = []
+    let z1 = skip_ws(p)
+    if p.pos < len(p.s) and p.s[p.pos] == 125 {
+      p.pos = p.pos + 1
+      return Obj(ms)
+    }
+    while true {
+      let z2 = skip_ws(p)
+      if p.pos >= len(p.s) or p.s[p.pos] != 34 {
+        let z = bad(p)
+        return Null
+      }
+      let k = parse_str(p)
+      if not p.ok { return Null }
+      let z3 = skip_ws(p)
+      if p.pos >= len(p.s) or p.s[p.pos] != 58 {
+        let z = bad(p)
+        return Null
+      }
+      p.pos = p.pos + 1
+      let v = parse_value(p)
+      if not p.ok { return Null }
+      var found = false
+      for i in range(0, len(ms)) {
+        if ms[i].k == k {
+          ms[i] = {k: k, v: v}
+          found = true
+        }
+      }
+      if not found { push(ms, {k: k, v: v}) }
+      let z4 = skip_ws(p)
+      if p.pos >= len(p.s) {
+        let z = bad(p)
+        return Null
+      }
+      let d = p.s[p.pos]
+      p.pos = p.pos + 1
+      if d == 125 { return Obj(ms) }
+      if d != 44 {
+        let z = bad(p)
+        return Null
+      }
+    }
+    return Null
+  }
+  if c == 91 {
+    p.pos = p.pos + 1
+    var xs: List[J] = []
+    let z1 = skip_ws(p)
+    if p.pos < len(p.s) and p.s[p.pos] == 93 {
+      p.pos = p.pos + 1
+      return Arr(xs)
+    }
+    while true {
+      let v = parse_value(p)
+      if not p.ok { return Null }
+      push(xs, v)
+      let z4 = skip_ws(p)
+      if p.pos >= len(p.s) {
+        let z = bad(p)
+        return Null
+      }
+      let d = p.s[p.pos]
+      p.pos = p.pos + 1
+      if d == 93 { return Arr(xs) }
+      if d != 44 {
+        let z = bad(p)
+        return Null
+      }
+    }
+    return Null
+  }
+  if c == 34 {
+    let s = parse_str(p)
+    return S(s)
+  }
+  if c == 116 {
+    if lit(p, "true") { return T }
+    let z = bad(p)
+    return Null
+  }
+  if c == 102 {
+    if lit(p, "false") { return F }
+    let z = bad(p)
+    return Null
+  }
+  if c == 110 {
+    if lit(p, "null") { return Null }
+    let z = bad(p)
+    return Null
+  }
+  if c == 45 or is_dig(c) {
+    return parse_num(p)
+  }
+  let z = bad(p)
+  return Null
+}
+
+fn enc_str(u: List[Int]) -> Str {
+  var out: List[Str] = ["\""]
+  var i = 0
+  let n = len(u)
+  while i < n {
+    let c = u[i]
+    if c == 34 { push(out, "\\\"") }
+    else if c == 92 { push(out, "\\\\") }
+    else if c == 10 { push(out, "\\n") }
+    else if c == 9 { push(out, "\\t") }
+    else if c == 13 { push(out, "\\r") }
+    else if c < 32 { push(out, "\\u" + hex4(c)) }
+    else if c >= 55296 and c <= 56319 {
+      if i + 1 < n and u[i + 1] >= 56320 and u[i + 1] <= 57343 {
+        push(out, chr(65536 + (c - 55296) * 1024 + (u[i + 1] - 56320)))
+        i = i + 1
+      } else {
+        push(out, "\\u" + hex4(c))
+      }
+    }
+    else if c >= 56320 and c <= 57343 { push(out, "\\u" + hex4(c)) }
+    else { push(out, chr(c)) }
+    i = i + 1
+  }
+  push(out, "\"")
+  return join(out, "")
+}
+
+fn fmt(v: J, depth: Int) -> Str {
+  let ind = repeat("  ", depth)
+  let ind2 = repeat("  ", depth + 1)
+  match v {
+    Null => { return "null" }
+    T => { return "true" }
+    F => { return "false" }
+    Num(t) => { return t }
+    S(u) => { return enc_str(u) }
+    Arr(xs) => {
+      if len(xs) == 0 { return "[]" }
+      let parts = map(xs, fn(x) => ind2 + fmt(x, depth + 1))
+      return "[\n" + join(parts, ",\n") + "\n" + ind + "]"
+    }
+    Obj(ms) => {
+      if len(ms) == 0 { return "{}" }
+      let sorted = sort_by(ms, fn(m) => m.k)
+      let parts = map(sorted, fn(m) => ind2 + enc_str(m.k) + ": " + fmt(m.v, depth + 1))
+      return "{\n" + join(parts, ",\n") + "\n" + ind + "}"
+    }
+  }
+}
+
+fn main() io {
+  let text = read_all()
+  let cps = map(chars(text), fn(c) => ord(c))
+  var p: Parser = {s: cps, pos: 0, ok: true}
+  let v = parse_value(p)
+  let z = skip_ws(p)
+  if not p.ok or p.pos < len(p.s) {
+    print("ERR")
+  } else {
+    print(fmt(v, 0))
+  }
+}

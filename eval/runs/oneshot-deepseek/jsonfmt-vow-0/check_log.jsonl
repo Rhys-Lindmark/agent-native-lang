@@ -1,0 +1,2 @@
+{"ts": 1797465562.360032, "static_ok": false, "static_s": 0.017, "passed": 0, "total": 2, "src_bytes": 10527, "diag": "error[E110] at solution.vow:187:18: expected '{' but found 'xD800'\n  fix: blocks are written { ... }\n1 error; nothing was run\n"}
+{"ts": 1797465570.02371, "static_ok": false, "static_s": 0.02, "passed": 0, "total": 2, "src_bytes": 9803, "diag": "error[E260] at solution.vow:81:5: cannot assign to 'i', declared with let\n  fix: declare it with var i = ...\n1 error; nothing was run\n"}

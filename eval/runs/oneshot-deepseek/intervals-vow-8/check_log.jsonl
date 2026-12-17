@@ -1,0 +1,2 @@
+{"ts": 1797465554.857905, "static_ok": false, "static_s": 0.014, "passed": 0, "total": 2, "src_bytes": 2660, "diag": "error[E104] at solution.vow:87:15: unexpected character '&'\n  fix: use `and`, `or`, `not`\n1 error; nothing was run\n"}
+{"ts": 1797465557.381814, "static_ok": false, "static_s": 0.015, "passed": 0, "total": 2, "src_bytes": 2315, "diag": "error[E111] at solution.vow:55:5: expected a field name but found 'let'\n  fix: 'let' is a keyword; pick another name\n1 error; nothing was run\n"}

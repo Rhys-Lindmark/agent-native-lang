@@ -1,0 +1,2 @@
+{"ts": 1797465566.6892889, "static_ok": false, "static_s": 23.29, "passed": 0, "total": 1, "src_bytes": 5342, "diag": "error[E504] at solution.vow:40: from_ordinal breaks its contract\n  counterexample: n = 496345519639\n  runtime error[E610] at line 47: did not finish within the step limit (infinite loop?)\n  fix: make from_ordinal handle this input, or add a requires clause that excludes it\n1 error(s)\n"}
+{"ts": 1797465595.315765, "static_ok": true, "static_s": 0.028, "passed": 1, "total": 1, "src_bytes": 5307}

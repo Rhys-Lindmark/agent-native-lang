@@ -1,0 +1,2 @@
+{"ts": 1797465585.45244, "static_ok": false, "static_s": 0.017, "passed": 0, "total": 1, "src_bytes": 1724, "diag": "error[E111] at solution.vow:70:15: expected a name but found '_'\n1 error; nothing was run\n"}
+{"ts": 1797465587.5041869, "static_ok": true, "static_s": 0.025, "passed": 1, "total": 1, "src_bytes": 1391}

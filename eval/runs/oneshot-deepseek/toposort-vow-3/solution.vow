@@ -1,0 +1,67 @@
+fn main() io {
+  var deps: Map[Str, List[Str]] = {}
+  let order: List[Str] = []
+  let lines = read_lines()
+  for line in lines {
+    let t = trim(line)
+    if t == "" { continue }
+    let colon = find(t, ":")
+    let name = trim(slice(t, 0, colon))
+    let rest = trim(slice(t, colon + 1, len(t)))
+    let ds = words(rest)
+    if not has(deps, name) {
+      deps[name] = []
+      push(order, name)
+    }
+    for d in ds {
+      if not has(deps, d) {
+        deps[d] = []
+        push(order, d)
+      }
+      push(deps[name], d)
+    }
+  }
+
+  // Kahn's algorithm with lexicographic selection
+  var indeg: Map[Str, Int] = {}
+  for n in order { indeg[n] = 0 }
+  for n in order {
+    for d in deps[n] {
+      indeg[d] = get_or(indeg, d, 0) + 1
+    }
+  }
+
+  let result: List[Str] = []
+  let remaining = len(order)
+  var done: Map[Str, Bool] = {}
+
+  while len(result) < remaining {
+    var best: Opt[Str] = None
+    for n in order {
+      if get_or(done, n, false) { continue }
+      if indeg[n] == 0 {
+        match best {
+          None => { best = Some(n) }
+          Some(b) => { if n < b { best = Some(n) } }
+        }
+      }
+    }
+    match best {
+      None => {
+        print("CYCLE")
+        return
+      }
+      Some(n) => {
+        push(result, n)
+        done[n] = true
+        for d in deps[n] {
+          indeg[d] = indeg[d] - 1
+        }
+      }
+    }
+  }
+
+  for n in result {
+    print(n)
+  }
+}

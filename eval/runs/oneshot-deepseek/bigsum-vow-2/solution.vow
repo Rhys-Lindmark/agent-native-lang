@@ -1,0 +1,46 @@
+type Res = {total: Int, best: Int}
+
+fn solve(xs: List[Int]) -> Res
+  ensures result.best >= 0
+{
+  var total = 0
+  var run = 0
+  var best = 0
+  for x in xs {
+    total = total + x
+    run = run + x
+    if run > best { best = run }
+  }
+  return {total: total, best: best}
+}
+
+example solve([]) == {total: 0, best: 0}
+example solve([3, -10, 4]) == {total: -3, best: 3}
+example solve([-1, -2, -3]) == {total: -6, best: 0}
+example solve([5]) == {total: 5, best: 5}
+example solve([1, 2, 3]) == {total: 6, best: 6}
+
+law total_is_sum(xs: List[Int]) => solve(xs).total == sum(xs)
+law best_nonneg(xs: List[Int]) => solve(xs).best >= 0
+
+fn parse_lines(lines: List[Str]) -> List[Int] {
+  var out: List[Int] = []
+  for ln in lines {
+    let t = trim(ln)
+    if len(t) > 0 {
+      match parse_int(t) {
+        Some(v) => push(out, v),
+        None => fail("bad integer: " + t)
+      }
+    }
+  }
+  return out
+}
+
+fn main() io {
+  let lines = read_lines()
+  let xs = parse_lines(lines)
+  let r = solve(xs)
+  print(r.total)
+  print(r.best)
+}

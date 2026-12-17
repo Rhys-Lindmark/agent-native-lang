@@ -1,0 +1,122 @@
+// Run-length encode/decode for ASCII letters.
+
+fn encode(s: Str) -> Str
+  ensures is_valid_encoding(result)
+{
+  let out = ""
+  let i = 0
+  let n = len(s)
+  while i < n {
+    let c = slice(s, i, i + 1)
+    var j = i + 1
+    while j < n and slice(s, j, j + 1) == c {
+      j = j + 1
+    }
+    out = out + str(j - i) + c
+    i = j
+  }
+  return out
+}
+
+fn is_letter_str(c: Str) -> Bool {
+  return len(c) == 1 and (is_letter(c) or (ord(c) >= 65 and ord(c) <= 90) or (ord(c) >= 97 and ord(c) <= 122))
+}
+
+fn decode(s: Str) -> Opt[Str] {
+  let n = len(s)
+  var i = 0
+  var out = ""
+  while i < n {
+    // parse count
+    let start = i
+    var count = 0
+    while i < n and is_digit(slice(s, i, i + 1)) {
+      let d = ord(slice(s, i, i + 1)) - ord("0")
+      count = count * 10 + d
+      i = i + 1
+    }
+    if i == start {
+      return None
+    }
+    // no leading zeros: if first digit is '0' and count has more than one digit
+    if slice(s, start, start + 1) == "0" and i - start > 1 {
+      return None
+    }
+    if count < 1 {
+      return None
+    }
+    if i >= n {
+      return None
+    }
+    let c = slice(s, i, i + 1)
+    if not is_letter_str(c) {
+      return None
+    }
+    i = i + 1
+    out = out + repeat(c, count)
+  }
+  return Some(out)
+}
+
+fn is_valid_encoding(s: Str) -> Bool {
+  return is_some(decode(s))
+}
+
+fn process_line(line: Str) -> Opt[Str] {
+  if len(line) < 2 {
+    return None
+  }
+  let cmd = slice(line, 0, 1)
+  if slice(line, 1, 2) != " " {
+    return None
+  }
+  let rest = slice(line, 2, len(line))
+  if cmd == "E" {
+    return Some(encode(rest))
+  } else if cmd == "D" {
+    let r = decode(rest)
+    if is_some(r) {
+      return Some(unwrap_or(r, ""))
+    } else {
+      return Some("ERR")
+    }
+  } else {
+    return None
+  }
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    if len(line) == 0 {
+      continue
+    }
+    let r = process_line(line)
+    if is_some(r) {
+      print(unwrap_or(r, ""))
+    }
+  }
+}
+
+example encode("aaab") == "3a1b"
+example encode("zzzzzzzzzzzz") == "12z"
+example encode("") == ""
+example encode("a") == "1a"
+example decode("3a1b") == Some("aaab")
+example decode("0a") == None
+example decode("2a2a") == Some("aaaa")
+example decode("") == Some("")
+example decode("01a") == None
+example decode("1") == None
+example decode("1A") == Some("A")
+example decode("10z") == Some("zzzzzzzzzz")
+example decode("abc") == None
+example decode("1a1") == None
+example decode("1a1b") == Some("ab")
+example decode("100a") == Some(repeat("a", 100))
+
+law encode_decode(s: Str) requires all(chars(s), fn(c) => is_letter(c))
+  => decode(encode(s)) == Some(s)
+
+law decode_encode(s: Str) requires is_valid_encoding(s)
+  => encode(unwrap_or(decode(s), "")) == s

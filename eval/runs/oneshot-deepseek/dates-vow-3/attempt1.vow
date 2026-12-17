@@ -1,0 +1,263 @@
+// Calendar arithmetic on the proleptic Gregorian calendar.
+
+type Date = {y: Int, m: Int, d: Int}
+
+fn is_leap(y: Int) -> Bool {
+  if rem(y, 4) != 0 { return false }
+  if rem(y, 100) != 0 { return true }
+  return rem(y, 400) == 0
+}
+
+fn days_in_month(y: Int, m: Int) -> Int {
+  if m == 1 { return 31 }
+  if m == 2 { return if is_leap(y) { 29 } else { 28 } }
+  if m == 3 { return 31 }
+  if m == 4 { return 30 }
+  if m == 5 { return 31 }
+  if m == 6 { return 30 }
+  if m == 7 { return 31 }
+  if m == 8 { return 31 }
+  if m == 9 { return 30 }
+  if m == 10 { return 31 }
+  if m == 11 { return 30 }
+  return 31
+}
+
+fn valid_date(dt: Date) -> Bool {
+  if dt.y < 1 { return false }
+  if dt.y > 9999 { return false }
+  if dt.m < 1 { return false }
+  if dt.m > 12 { return false }
+  if dt.d < 1 { return false }
+  if dt.d > days_in_month(dt.y, dt.m) { return false }
+  return true
+}
+
+// Days from 0001-01-01 (epoch = 0) to given date. Assumes valid.
+fn to_days(dt: Date) -> Int {
+  var y = dt.y
+  var total = 0
+  // days in years before y
+  let yprev = y - 1
+  total = yprev * 365 + quot(yprev, 4) - quot(yprev, 100) + quot(yprev, 400)
+  var m = 1
+  while m < dt.m {
+    total = total + days_in_month(y, m)
+    m = m + 1
+  }
+  total = total + dt.d - 1
+  return total
+}
+
+// Convert days since 0001-01-01 to a Date. Assumes 0 <= days <= max.
+fn from_days(days: Int) -> Date {
+  // find year: binary-ish. Simpler: estimate then adjust.
+  // Approximate year = days/365 + 1
+  var y = quot(days, 365) + 1
+  // adjust down if too high, up if too low
+  while to_days({y: y, m: 1, d: 1}) > days {
+    y = y - 1
+  }
+  while to_days({y: y + 1, m: 1, d: 1}) <= days {
+    y = y + 1
+  }
+  var rem_days = days - to_days({y: y, m: 1, d: 1})
+  var m = 1
+  while rem_days >= days_in_month(y, m) {
+    rem_days = rem_days - days_in_month(y, m)
+    m = m + 1
+  }
+  return {y: y, m: m, d: rem_days + 1}
+}
+
+fn pad2(n: Int) -> Str {
+  if n < 10 { return "0" + str(n) }
+  return str(n)
+}
+
+fn pad4(n: Int) -> Str {
+  var s = str(n)
+  while len(s) < 4 { s = "0" + s }
+  return s
+}
+
+fn format_date(dt: Date) -> Str {
+  return pad4(dt.y) + "-" + pad2(dt.m) + "-" + pad2(dt.d)
+}
+
+// Parse a date token; return None if malformed.
+fn parse_date(s: Str) -> Opt[Date] {
+  if len(s) != 10 { return None }
+  let cs = chars(s)
+  if cs[4] != "-" { return None }
+  if cs[7] != "-" { return None }
+  let ys = slice(s, 0, 4)
+  let ms = slice(s, 5, 7)
+  let ds = slice(s, 8, 10)
+  let yo = parse_int(ys)
+  let mo = parse_int(ms)
+  let do_ = parse_int(ds)
+  match yo {
+    None => { return None }
+    Some(y) => {
+      match mo {
+        None => { return None }
+        Some(m) => {
+          match do_ {
+            None => { return None }
+            Some(d) => {
+              // ensure no sign, exact digits
+              if len(ys) != 4 { return None }
+              if len(ms) != 2 { return None }
+              if len(ds) != 2 { return None }
+              // reject leading sign or non-digit: parse_int allows '-'
+              if find(ys, "-") >= 0 { return None }
+              if find(ms, "-") >= 0 { return None }
+              if find(ds, "-") >= 0 { return None }
+              // reject leading '+' (parse_int doesn't accept +, so ok)
+              let dt = {y: y, m: m, d: d}
+              if valid_date(dt) { return Some(dt) }
+              return None
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+// Parse integer token (for N). Must be exact integer with optional leading -.
+fn parse_int_token(s: Str) -> Opt[Int] {
+  if len(s) == 0 { return None }
+  let cs = chars(s)
+  let start = if cs[0] == "-" { 1 } else { 0 }
+  if start >= len(s) { return None }
+  var i = start
+  while i < len(s) {
+    if not is_digit(cs[i]) { return None }
+    i = i + 1
+  }
+  return parse_int(s)
+}
+
+fn all_digits(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  var i = 0
+  while i < len(s) {
+    if not is_digit(chars(s)[i]) { return false }
+    i = i + 1
+  }
+  return true
+}
+
+fn weekday_name(dt: Date) -> Str {
+  let days = to_days(dt)
+  // 0001-01-01 is a Monday (proleptic Gregorian). Verify: 1 Jan 1 = Monday.
+  let idx = rem(days, 7)
+  // idx 0 => Monday
+  let names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+  return names[idx]
+}
+
+fn max_days() -> Int {
+  return to_days({y: 9999, m: 12, d: 31})
+}
+
+fn process_line(line: Str) -> Str {
+  let trimmed = trim(line)
+  if len(trimmed) == 0 { return "" }
+  let toks = split(trimmed, " ")
+  // filter out empty tokens from multiple spaces? Task says single spaces,
+  // but be lenient: reject if any empty token.
+  var i = 0
+  while i < len(toks) {
+    if len(toks[i]) == 0 { return "ERR" }
+    i = i + 1
+  }
+  if len(toks) == 4 {
+    // D + N  or D - N? Task: "D + N" and "D1 - D2". Ambiguity: 4 tokens
+    // could be date op date or date op int.
+    let op = toks[1]
+    if op == "+" {
+      // D + N
+      let d1 = parse_date(toks[0])
+      let n = parse_int_token(toks[3])
+      match d1 {
+        None => { return "ERR" }
+        Some(dt) => {
+          match n {
+            None => { return "ERR" }
+            Some(nn) => {
+              let base = to_days(dt)
+              let target = base + nn
+              if target < 0 { return "ERR" }
+              if target > max_days() { return "ERR" }
+              return format_date(from_days(target))
+            }
+          }
+        }
+      }
+    }
+    if op == "-" {
+      // Could be D1 - D2 (4 tokens) or D - N. Distinguish: token[3] length 10 with dashes => date.
+      let t3 = toks[3]
+      if len(t3) == 10 {
+        // D1 - D2
+        let d1 = parse_date(toks[0])
+        let d2 = parse_date(t3)
+        match d1 {
+          None => { return "ERR" }
+          Some(dt1) => {
+            match d2 {
+              None => { return "ERR" }
+              Some(dt2) => {
+                return str(to_days(dt1) - to_days(dt2))
+              }
+            }
+          }
+        }
+      } else {
+        // D - N
+        let d1 = parse_date(toks[0])
+        let n = parse_int_token(t3)
+        match d1 {
+          None => { return "ERR" }
+          Some(dt) => {
+            match n {
+              None => { return "ERR" }
+              Some(nn) => {
+                let base = to_days(dt)
+                let target = base - nn
+                if target < 0 { return "ERR" }
+                if target > max_days() { return "ERR" }
+                return format_date(from_days(target))
+              }
+            }
+          }
+        }
+      }
+    }
+    return "ERR"
+  }
+  if len(toks) == 2 {
+    if toks[0] == "weekday" {
+      let d = parse_date(toks[1])
+      match d {
+        None => { return "ERR" }
+        Some(dt) => { return weekday_name(dt) }
+      }
+    }
+    return "ERR"
+  }
+  return "ERR"
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    let out = process_line(line)
+    if len(out) > 0 {
+      print(out)
+    }
+  }
+}

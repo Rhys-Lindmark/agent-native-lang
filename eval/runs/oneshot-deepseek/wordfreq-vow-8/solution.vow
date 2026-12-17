@@ -1,0 +1,67 @@
+fn is_word_char(c: Str) -> Bool {
+  return (c >= "a" and c <= "z") or (c >= "0" and c <= "9")
+}
+
+fn tokenize(s: Str) -> List[Str] {
+  var out: List[Str] = []
+  var cur = ""
+  for c in chars(s) {
+    let lc = lower(c)
+    if is_word_char(lc) {
+      cur = cur + lc
+    } else {
+      if len(cur) > 0 {
+        push(out, cur)
+        cur = ""
+      }
+    }
+  }
+  if len(cur) > 0 {
+    push(out, cur)
+  }
+  return out
+}
+
+fn count_words(ws: List[Str]) -> Map[Str, Int] {
+  var m: Map[Str, Int] = {}
+  for w in ws {
+    if has(m, w) {
+      m[w] = m[w] + 1
+    } else {
+      m[w] = 1
+    }
+  }
+  return m
+}
+
+fn top_k(m: Map[Str, Int], k: Int) -> List[Str] {
+  let ks = keys(m)
+  let sorted = sort_by(ks, fn(w) => [0 - m[w], w])
+  if len(sorted) <= k {
+    return sorted
+  }
+  return slice(sorted, 0, k)
+}
+
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 {
+    return
+  }
+  let k = unwrap_or(parse_int(trim(lines[0])), 0)
+  var text = ""
+  var i = 1
+  while i < len(lines) {
+    if i > 1 {
+      text = text + "\n"
+    }
+    text = text + lines[i]
+    i = i + 1
+  }
+  let ws = tokenize(text)
+  let m = count_words(ws)
+  let top = top_k(m, k)
+  for w in top {
+    print(w + " " + str(m[w]))
+  }
+}

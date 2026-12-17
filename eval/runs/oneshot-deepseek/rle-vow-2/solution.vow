@@ -1,0 +1,112 @@
+type Cmd = Enc(Str) | Dec(Str)
+
+fn is_letter(c: Str) -> Bool {
+  match parse_int_letter(c) {
+    Some(_) => return true,
+    None => return false
+  }
+}
+
+fn parse_int_letter(c: Str) -> Opt[Int] {
+  let o = ord(c)
+  if o >= 65 and o <= 90 { return Some(o) }
+  if o >= 97 and o <= 122 { return Some(o) }
+  return None
+}
+
+fn encode(s: Str) -> Str {
+  let cs = chars(s)
+  if len(cs) == 0 { return "" }
+  var out: List[Str] = []
+  var i = 0
+  while i < len(cs) {
+    let c = cs[i]
+    var j = i
+    while j < len(cs) and cs[j] == c {
+      j = j + 1
+    }
+    push(out, str(j - i))
+    push(out, c)
+    i = j
+  }
+  return join(out, "")
+}
+
+fn decode(s: Str) -> Opt[Str] {
+  let cs = chars(s)
+  var out: List[Str] = []
+  var i = 0
+  let n = len(cs)
+  while i < n {
+    if not is_digit(cs[i]) {
+      return None
+    }
+    if cs[i] == "0" {
+      return None
+    }
+    var num = 0
+    while i < n and is_digit(cs[i]) {
+      num = num * 10 + (ord(cs[i]) - ord("0"))
+      i = i + 1
+    }
+    if i >= n {
+      return None
+    }
+    let c = cs[i]
+    if not is_letter(c) {
+      return None
+    }
+    i = i + 1
+    var k = 0
+    while k < num {
+      push(out, c)
+      k = k + 1
+    }
+  }
+  return Some(join(out, ""))
+}
+
+fn process(line: Str) -> Str {
+  let cs = chars(line)
+  if len(cs) == 0 { return "" }
+  let cmd = cs[0]
+  if len(cs) >= 2 and cs[1] == " " {
+    let rest = join(slice(cs, 2, len(cs)), "")
+    if cmd == "E" {
+      return encode(rest)
+    } else if cmd == "D" {
+      match decode(rest) {
+        Some(s) => return s,
+        None => return "ERR"
+      }
+    }
+  }
+  return "ERR"
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    if len(line) == 0 {
+      continue
+    }
+    print(process(line))
+  }
+}
+
+example encode("aaab") == "3a1b"
+example encode("") == ""
+example encode("zzzzzzzzzzzz") == "12z"
+example encode("a") == "1a"
+example decode("3a1b") == Some("aaab")
+example decode("") == Some("")
+example decode("2a2a") == Some("aaaa")
+example decode("0a") == None
+example decode("01a") == None
+example decode("a") == None
+example decode("3a1") == None
+example decode("3") == None
+example decode("2a2a") == Some("aaaa")
+example process("E aaab") == "3a1b"
+example process("D 3a1b") == "aaab"
+example process("D 0a") == "ERR"

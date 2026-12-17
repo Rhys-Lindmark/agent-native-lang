@@ -1,0 +1,159 @@
+// Topological sort with lexicographic tie-breaking.
+// Reads lines "name: dep1 dep2 ..." from stdin, prints tasks in dependency order,
+// or "CYCLE" if there is a cycle.
+
+type Task = {name: Str, deps: List[Str]}
+
+fn parse_line(line: Str) -> Opt[Task]
+  requires true
+{
+  let t = trim(line)
+  if len(t) == 0 { return None }
+  let colon = find(t, ":")
+  if colon < 0 { return None }
+  let name = trim(slice(t, 0, colon))
+  if len(name) == 0 { return None }
+  let rest = trim(slice(t, colon + 1, len(t)))
+  let deps = if len(rest) == 0 { [] } else { words(rest) }
+  return Some({name: name, deps: deps})
+}
+
+// Collect all tasks and their dependency sets.
+fn collect(lines: List[Str]) -> Map[Str, List[Str]]
+  ensures true
+{
+  var graph: Map[Str, List[Str]] = {}
+  for line in lines {
+    match parse_line(line) {
+      None => {},
+      Some(t) => {
+        let existing = get_or(graph, t.name, [])
+        var merged = existing
+        for d in t.deps {
+          if not contains(merged, d) {
+            merged = merged + [d]
+          }
+        }
+        graph[t.name] = merged
+        // Ensure dependencies appear as tasks too.
+        for d in t.deps {
+          if not has(graph, d) {
+            graph[d] = []
+          }
+        }
+      }
+    }
+  }
+  return graph
+}
+
+// Compute in-degree for each node plus reverse adjacency.
+fn build_index(graph: Map[Str, List[Str]]) -> {indeg: Map[Str, Int], rev: Map[Str, List[Str]]}
+  ensures true
+{
+  var indeg: Map[Str, Int] = {}
+  var rev: Map[Str, List[Str]] = {}
+  for k in keys(graph) {
+    indeg[k] = 0
+    rev[k] = []
+  }
+  for k in keys(graph) {
+    for d in graph[k] {
+      indeg[k] = indeg[k] + 1
+      rev[d] = rev[d] + [k]
+    }
+  }
+  return {indeg: indeg, rev: rev}
+}
+
+fn topo_sort(graph: Map[Str, List[Str]]) -> Opt[List[Str]]
+  ensures true
+{
+  let idx = build_index(graph)
+  var indeg = idx.indeg
+  let rev = idx.rev
+  // Ready set: nodes with indeg 0. Keep sorted for lexicographic order.
+  var ready: List[Str] = []
+  for k in keys(graph) {
+    if indeg[k] == 0 {
+      ready = ready + [k]
+    }
+  }
+  ready = sort(ready)
+  var order: List[Str] = []
+  while len(ready) > 0 {
+    let n = ready[0]
+    ready = slice(ready, 1, len(ready))
+    order = order + [n]
+    for m in rev[n] {
+      indeg[m] = indeg[m] - 1
+      if indeg[m] == 0 {
+        // Insert m into ready maintaining sorted order.
+        var pos = len(ready)
+        var i = 0
+        while i < len(ready) {
+          if ready[i] > m {
+            pos = i
+            i = len(ready)
+          } else {
+            i = i + 1
+          }
+        }
+        ready = slice(ready, 0, pos) + [m] + slice(ready, pos, len(ready))
+      }
+    }
+  }
+  if len(order) == len(keys(graph)) {
+    return Some(order)
+  }
+  return None
+}
+
+fn main() io {
+  let lines = read_lines()
+  let graph = collect(lines)
+  match topo_sort(graph) {
+    None => print("CYCLE"),
+    Some(order) => {
+      for name in order {
+        print(name)
+      }
+    }
+  }
+}
+
+// ---- Examples and laws ----
+
+example parse_line("build: compile test") == Some({name: "build", deps: ["compile", "test"]})
+example parse_line("compile:") == Some({name: "compile", deps: []})
+example parse_line("") == None
+example parse_line("   ") == None
+
+law topo_empty(lines: List[Str]) requires all(lines, fn(l) => len(trim(l)) == 0)
+  => topo_sort(collect(lines)) == Some([])
+
+law topo_simple() => {
+  let g = collect(["build: compile test", "test: compile", "compile:"])
+  return topo_sort(g) == Some(["compile", "test", "build"])
+}
+
+law topo_cycle() => {
+  let g = collect(["a: b", "b: a"])
+  return topo_sort(g) == None
+}
+
+law topo_self_cycle() => {
+  let g = collect(["a: a"])
+  return topo_sort(g) == None
+}
+
+law topo_lex() => {
+  let g = collect(["c:", "a:", "b:"])
+  return topo_sort(g) == Some(["a", "b", "c"])
+}
+
+law topo_lex_ready() => {
+  // b depends on a; c and d are independent. Ready order: a, c, d.
+  let g = collect(["b: a", "a:", "c:", "d:"])
+  return topo_sort(g) == Some(["a", "b", "c", "d"])
+}

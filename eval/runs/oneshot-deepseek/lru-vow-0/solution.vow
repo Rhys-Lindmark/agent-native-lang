@@ -1,0 +1,71 @@
+type Entry = {key: Str, val: Str}
+
+fn touch(var order: List[Str], k: Str) {
+  var i = 0
+  while i < len(order) {
+    if order[i] == k {
+      remove_at(order, i)
+      return
+    }
+    i = i + 1
+  }
+}
+
+fn lru_get(var order: List[Str], var store: Map[Str, Str], k: Str) -> Str {
+  if not has(store, k) {
+    return "-1"
+  }
+  touch(order, k)
+  push(order, k)
+  return get_or(store, k, "-1")
+}
+
+fn lru_put(var order: List[Str], var store: Map[Str, Str], k: Str, v: Str, cap: Int) {
+  if cap == 0 {
+    return
+  }
+  if has(store, k) {
+    store[k] = v
+    touch(order, k)
+    push(order, k)
+    return
+  }
+  store[k] = v
+  push(order, k)
+  while len(order) > cap {
+    let victim = order[0]
+    remove_at(order, 0)
+    delete(store, victim)
+  }
+}
+
+example lru_get([], {}, "a") == "-1"
+
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 {
+    return
+  }
+  let cap = unwrap_or(parse_int(trim(lines[0])), 0)
+  var order: List[Str] = []
+  var store: Map[Str, Str] = {}
+  var i = 1
+  while i < len(lines) {
+    let line = trim(lines[i])
+    if len(line) > 0 {
+      let parts = words(line)
+      if len(parts) >= 2 {
+        let op = parts[0]
+        if op == "GET" {
+          let k = parts[1]
+          print(lru_get(order, store, k))
+        } else if op == "PUT" {
+          if len(parts) >= 3 {
+            lru_put(order, store, parts[1], parts[2], cap)
+          }
+        }
+      }
+    }
+    i = i + 1
+  }
+}

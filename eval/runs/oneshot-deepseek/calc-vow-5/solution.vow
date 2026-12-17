@@ -1,0 +1,225 @@
+type Tok = Num(Int) | Plus | Minus | Star | Slash | Percent | LParen | RParen
+
+fn tokenize(s: Str) -> Opt[List[Tok]] {
+  let toks: List[Tok] = []
+  let i = 0
+  let n = len(s)
+  while i < n {
+    let c = slice(s, i, i + 1)
+    if c == " " {
+      i = i + 1
+    } else if c == "+" {
+      push(toks, Plus())
+      i = i + 1
+    } else if c == "-" {
+      push(toks, Minus())
+      i = i + 1
+    } else if c == "*" {
+      push(toks, Star())
+      i = i + 1
+    } else if c == "/" {
+      push(toks, Slash())
+      i = i + 1
+    } else if c == "%" {
+      push(toks, Percent())
+      i = i + 1
+    } else if c == "(" {
+      push(toks, LParen())
+      i = i + 1
+    } else if c == ")" {
+      push(toks, RParen())
+      i = i + 1
+    } else if is_digit(c) {
+      let j = i
+      while j < n and is_digit(slice(s, j, j + 1)) {
+        j = j + 1
+      }
+      let num = parse_int(slice(s, i, j))
+      match num {
+        Some(v) => push(toks, Num(v))
+        None => return None
+      }
+      i = j
+    } else {
+      return None
+    }
+  }
+  return Some(toks)
+}
+
+fn parse_expr(toks: List[Tok], pos: Int) -> Opt[{val: Int, next: Int}] {
+  let r = parse_term(toks, pos)
+  match r {
+    None => return None
+    Some(t) => {
+      var acc = t.val
+      var i = t.next
+      var ok = true
+      while ok and i < len(toks) {
+        match toks[i] {
+          Plus() => {
+            let r2 = parse_term(toks, i + 1)
+            match r2 {
+              None => { ok = false }
+              Some(t2) => { acc = acc + t2.val
+                i = t2.next }
+            }
+          }
+          Minus() => {
+            let r2 = parse_term(toks, i + 1)
+            match r2 {
+              None => { ok = false }
+              Some(t2) => { acc = acc - t2.val
+                i = t2.next }
+            }
+          }
+          _ => { ok = false }
+        }
+        if !ok { break }
+      }
+      if !ok { return None }
+      return Some({val: acc, next: i})
+    }
+  }
+}
+
+fn parse_term(toks: List[Tok], pos: Int) -> Opt[{val: Int, next: Int}] {
+  let r = parse_unary(toks, pos)
+  match r {
+    None => return None
+    Some(t) => {
+      var acc = t.val
+      var i = t.next
+      var ok = true
+      while ok and i < len(toks) {
+        match toks[i] {
+          Star() => {
+            let r2 = parse_unary(toks, i + 1)
+            match r2 {
+              None => { ok = false }
+              Some(t2) => { acc = acc * t2.val
+                i = t2.next }
+            }
+          }
+          Slash() => {
+            let r2 = parse_unary(toks, i + 1)
+            match r2 {
+              None => { ok = false }
+              Some(t2) => { acc = quot(acc, t2.val)
+                i = t2.next }
+            }
+          }
+          Percent() => {
+            let r2 = parse_unary(toks, i + 1)
+            match r2 {
+              None => { ok = false }
+              Some(t2) => { acc = rem(acc, t2.val)
+                i = t2.next }
+            }
+          }
+          _ => { ok = false }
+        }
+        if !ok { break }
+      }
+      if !ok { return None }
+      return Some({val: acc, next: i})
+    }
+  }
+}
+
+fn parse_unary(toks: List[Tok], pos: Int) -> Opt[{val: Int, next: Int}] {
+  if pos >= len(toks) {
+    return None
+  }
+  match toks[pos] {
+    Minus() => {
+      let r = parse_unary(toks, pos + 1)
+      match r {
+        None => return None
+        Some(t) => return Some({val: -t.val, next: t.next})
+      }
+    }
+    _ => return parse_atom(toks, pos)
+  }
+}
+
+fn parse_atom(toks: List[Tok], pos: Int) -> Opt[{val: Int, next: Int}] {
+  if pos >= len(toks) {
+    return None
+  }
+  match toks[pos] {
+    Num(v) => return Some({val: v, next: pos + 1})
+    LParen() => {
+      let r = parse_expr(toks, pos + 1)
+      match r {
+        None => return None
+        Some(t) => {
+          if t.next >= len(toks) {
+            return None
+          }
+          match toks[t.next] {
+            RParen() => return Some({val: t.val, next: t.next + 1})
+            _ => return None
+          }
+        }
+      }
+    }
+    _ => return None
+  }
+}
+
+fn has_div_zero(toks: List[Tok]) -> Bool {
+  let i = 0
+  let n = len(toks)
+  while i < n {
+    let is_div = match toks[i] {
+      Slash() => true
+      Percent() => true
+      _ => false
+    }
+    if is_div and i + 1 < n {
+      match toks[i + 1] {
+        Num(0) => return true
+        _ => {}
+      }
+    }
+    i = i + 1
+  }
+  return false
+}
+
+fn eval_line(line: Str) -> Str {
+  let toks_opt = tokenize(line)
+  match toks_opt {
+    None => return "ERR parse"
+    Some(toks) => {
+      if len(toks) == 0 {
+        return "ERR parse"
+      }
+      let r = parse_expr(toks, 0)
+      match r {
+        None => return "ERR parse"
+        Some(t) => {
+          if t.next != len(toks) {
+            return "ERR parse"
+          }
+          let dz = has_div_zero(toks)
+          if dz {
+            return "ERR div0"
+          }
+          return str(t.val)
+        }
+      }
+    }
+  }
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    if len(trim(line)) == 0 {
+      continue
+    }
+    print(eval_line(line))
+  }
+}

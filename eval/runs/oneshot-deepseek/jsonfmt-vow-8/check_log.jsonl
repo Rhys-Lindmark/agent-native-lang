@@ -1,0 +1,2 @@
+{"ts": 1797465575.350081, "static_ok": false, "static_s": 0.014, "passed": 0, "total": 2, "src_bytes": 9355, "diag": "error[E104] at solution.vow:43:34: unexpected character ';'\n  fix: Vow ends statements with a newline; delete the `;`\n1 error; nothing was run\n"}
+{"ts": 1797465588.27315, "static_ok": false, "static_s": 0.014, "passed": 0, "total": 2, "src_bytes": 9059, "diag": "error[E104] at solution.vow:43:34: unexpected character ';'\n  fix: Vow ends statements with a newline; delete the `;`\n1 error; nothing was run\n"}

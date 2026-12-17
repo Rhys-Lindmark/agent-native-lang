@@ -1,0 +1,2 @@
+{"ts": 1797465612.451238, "static_ok": false, "static_s": 0.017, "passed": 0, "total": 1, "src_bytes": 4273, "diag": "error[E260] at solution.vow:42:48: assignment changes 'labels', which is declared with let\n  fix: declare it with var labels = ...\n1 error; nothing was run\n"}
+{"ts": 1797465618.885752, "static_ok": true, "static_s": 0.038, "passed": 1, "total": 1, "src_bytes": 4273}

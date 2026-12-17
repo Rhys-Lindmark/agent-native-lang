@@ -1,0 +1,74 @@
+fn eval_term(p: PState) -> Opt[Int] {
+  match eval_unary(p) {
+    None => return None
+    Some(v) => {
+      var acc = v
+      var done = false
+      while not done {
+        match peek(p) {
+          Some(Star) => {
+            advance(p)
+            match eval_unary(p) {
+              None => return None
+              Some(r) => acc = acc * r
+            }
+          }
+          Some(Slash) => {
+            advance(p)
+            match eval_unary(p) {
+              None => return None
+              Some(r) => {
+                if r == 0 { return None }
+                acc = quot(acc, r)
+              }
+            }
+          }
+          Some(Percent) => {
+            advance(p)
+            match eval_unary(p) {
+              None => return None
+              Some(r) => {
+                if r == 0 { return None }
+                acc = rem(acc, r)
+              }
+            }
+          }
+          _ => done = true
+        }
+      }
+      return Some(acc)
+    }
+  }
+}
+
+fn eval_unary(p: PState) -> Opt[Int] {
+  match peek(p) {
+    Some(Minus) => {
+      advance(p)
+      match eval_unary(p) {
+        None => return None
+        Some(v) => return Some(-v)
+      }
+    }
+    _ => return eval_atom(p)
+  }
+}
+
+fn eval_atom(p: PState) -> Opt[Int] {
+  match peek(p) {
+    Some(Num(n)) => { advance(p); return Some(n) }
+    Some(LParen) => {
+      advance(p)
+      match eval_expr(p) {
+        None => return None
+        Some(v) => {
+          match peek(p) {
+            Some(RParen) => { advance(p); return Some(v) }
+            _ => return None
+          }
+        }
+      }
+    }
+    _ => return None
+  }
+}

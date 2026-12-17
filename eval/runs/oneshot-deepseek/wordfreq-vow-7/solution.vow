@@ -1,0 +1,109 @@
+fn is_word_char(c: Str) -> Bool {
+  return is_digit(c) or (c >= "a" and c <= "z")
+}
+
+fn to_lower_ascii(c: Str) -> Str {
+  if c >= "A" and c <= "Z" {
+    return chr(ord(c) + 32)
+  }
+  return c
+}
+
+fn tokenize(s: Str) -> List[Str] {
+  let result: List[Str] = []
+  var cur = ""
+  for c in chars(s) {
+    let lc = to_lower_ascii(c)
+    if is_word_char(lc) {
+      cur = cur + lc
+    } else {
+      if len(cur) > 0 {
+        push(result, cur)
+        cur = ""
+      }
+    }
+  }
+  if len(cur) > 0 {
+    push(result, cur)
+  }
+  return result
+}
+
+fn cmp_words(a: Str, b: Str) -> Int {
+  let ca = chars(a)
+  let cb = chars(b)
+  let n = min(len(ca), len(cb))
+  for i in range(0, n) {
+    let x = ord(ca[i])
+    let y = ord(cb[i])
+    if x < y { return -1 }
+    if x > y { return 1 }
+  }
+  if len(ca) < len(cb) { return -1 }
+  if len(ca) > len(cb) { return 1 }
+  return 0
+}
+
+type Entry = {word: Str, count: Int}
+
+fn cmp_entries(a: Entry, b: Entry) -> Int {
+  if a.count > b.count { return -1 }
+  if a.count < b.count { return 1 }
+  return cmp_words(a.word, b.word)
+}
+
+fn top_k(words: List[Str], k: Int) -> List[Entry] {
+  var counts: Map[Str, Int] = {}
+  for w in words {
+    let prev = get_or(counts, w, 0)
+    counts[w] = prev + 1
+  }
+  var entries: List[Entry] = []
+  for w in keys(counts) {
+    push(entries, {word: w, count: counts[w]})
+  }
+  let sorted = sort_by(entries, fn(e) => [-e.count, e.word])
+  let n = len(sorted)
+  let take = min(k, n)
+  return slice(sorted, 0, take)
+}
+
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 {
+    return
+  }
+  let k = unwrap_or(parse_int(trim(lines[0])), 0)
+  var text_lines: List[Str] = []
+  for i in range(1, len(lines)) {
+    push(text_lines, lines[i])
+  }
+  let text = join(text_lines, "\n")
+  let words = tokenize(text)
+  let result = top_k(words, k)
+  for e in result {
+    print(e.word + " " + str(e.count))
+  }
+}
+
+example tokenize("the cat and the hat") == ["the", "cat", "and", "the", "hat"]
+example tokenize("Hello, World!") == ["hello", "world"]
+example tokenize("a1b2 c3") == ["a1b2", "c3"]
+example tokenize("") == []
+example tokenize("...") == []
+example tokenize("don't") == ["don", "t"]
+example tokenize("ABC def") == ["abc", "def"]
+
+example top_k(tokenize("the cat and the hat The end"), 2) == [{word: "the", count: 3}, {word: "and", count: 1}]
+example top_k(tokenize("b a b a c"), 3) == [{word: "a", count: 2}, {word: "b", count: 2}, {word: "c", count: 1}]
+example top_k(tokenize("x"), 0) == []
+example top_k([], 5) == []
+
+law tokenize_lowercases(s: Str) =>
+  all(tokenize(s), fn(w) => all(chars(w), fn(c) => is_digit(c) or (c >= "a" and c <= "z")))
+
+law top_k_length(words: List[Str], k: Int) requires k >= 0
+  => len(top_k(words, k)) <= k
+
+law top_k_counts_positive(words: List[Str], k: Int) requires k >= 0
+  => all(top_k(words, k), fn(e) => e.count > 0)

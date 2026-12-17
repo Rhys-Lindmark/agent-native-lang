@@ -1,0 +1,122 @@
+[
+ {
+  "input": "toroman 1\ntoroman 4\ntoroman 3999\ntoroman 4000\ntoroman 0\n",
+  "output": "I\nIV\nMMMCMXCIX\nERR\nERR\n"
+ },
+ {
+  "input": "toroman 012\ntoroman -5\nfromroman XIV\nfromroman IIII\nfromroman IC\n",
+  "output": "ERR\nERR\n14\nERR\nERR\n"
+ },
+ {
+  "input": "fromroman MCMXCIV\nfromroman xiv\nfromroman \nfromroman VX\nfromroman MMMM\n",
+  "output": "1994\nERR\nERR\nERR\nERR\n"
+ },
+ {
+  "input": "fromroman XLIX\nadd MM MM\nadd MMMCMXCIX I\nadd IV IV\nadd I\n",
+  "output": "49\nERR\nERR\nVIII\nERR\n"
+ },
+ {
+  "input": "frobnicate\nfromroman CDXLIV\nfromroman IXI\nfromroman LL\ntoroman 1994\n",
+  "output": "ERR\n444\nERR\nERR\nMCMXCIV\n"
+ },
+ {
+  "input": "toroman 3730\ntoroman 1787\n",
+  "output": "MMMDCCXXX\nMDCCLXXXVII\n"
+ },
+ {
+  "input": "fromroman MCDX\ntoroman 2195\n",
+  "output": "1410\nMMCXCV\n"
+ },
+ {
+  "input": "add CCLVI LIX\nfromroman MMCV\n",
+  "output": "CCCXV\n2105\n"
+ },
+ {
+  "input": "toroman 3908\nfromroman MCCCLXXXV\nadd MCDI MMCLI\n",
+  "output": "MMMCMVIII\n1385\nMMMDLII\n"
+ },
+ {
+  "input": "toroman 2506\ntoroman 1856\n",
+  "output": "MMDVI\nMDCCCLVI\n"
+ },
+ {
+  "input": "toroman 2242\nadd DCCCLXIV DCCXVIII\nfromroman MMCCCXVIII\n",
+  "output": "MMCCXLII\nMDLXXXII\n2318\n"
+ },
+ {
+  "input": "add MMCVI MDCCCLXXXVII\nadd CCLXXI MMCLXXXVI\nfromroman MDCLXXXV\n",
+  "output": "MMMCMXCIII\nMMCDLVII\n1685\n"
+ },
+ {
+  "input": "add MCDXCVIII MDCLV\nadd MDCXXXIII MCMLX\nfromroman MMMDCLL\ntoroman 470\nadd CDLXII CCXVII\nfromroman CMLXXVIVI\n",
+  "output": "MMMCLIII\nMMMDXCIII\nERR\nCDLXX\nDCLXXIX\nERR\n"
+ },
+ {
+  "input": "toroman 2642\ntoroman 3883\nadd DCCCXC CLII\ntoroman 1155\n",
+  "output": "MMDCXLII\nMMMDCCCLXXXIII\nMXLII\nMCLV\n"
+ },
+ {
+  "input": "toroman 1888\n",
+  "output": "MDCCCLXXXVIII\n"
+ },
+ {
+  "input": "fromroman MMMCDLXVI\nfromroman MCMLXIII\nfromroman MMMDCCXLII\ntoroman 2914\nfromroman MMCCLVIII\nadd CMXXIII MDCXXIII\n",
+  "output": "3466\n1963\n3742\nMMCMXIV\n2258\nMMDXLVI\n"
+ },
+ {
+  "input": "toroman 2284\ntoroman 2757\n",
+  "output": "MMCCLXXXIV\nMMDCCLVII\n"
+ },
+ {
+  "input": "add MDCC MDCXCV\nadd MMCDVI DCI\nadd MXC MXLVIII\ntoroman 1266\nadd MCXXXII MMCDXXXV\n",
+  "output": "MMMCCCXCV\nMMMVII\nMMCXXXVIII\nMCCLXVI\nMMMDLXVII\n"
+ },
+ {
+  "input": "toroman 800\ntoroman 1705\nadd MXX MCXCIII\nadd MDCXII MDCCCLXXV\n",
+  "output": "DCCC\nMDCCV\nMMCCXIII\nMMMCDLXXXVII\n"
+ },
+ {
+  "input": "add MCLXXXI MDCLXIV\ntoroman 1661\n",
+  "output": "MMDCCCXLV\nMDCLXI\n"
+ },
+ {
+  "input": "add MCDXCIX MXCVI\ntoroman 62\n",
+  "output": "MMDXCV\nLXII\n"
+ },
+ {
+  "input": "toroman 401\nadd CMLXXX MMCCXXXVI\nfromroman DXCMV\ntoroman 3379\n",
+  "output": "CDI\nMMMCCXVI\nERR\nMMMCCCLXXIX\n"
+ },
+ {
+  "input": "add MCCCXXIX MMCLXV\n",
+  "output": "MMMCDXCIV\n"
+ },
+ {
+  "input": "toroman 2666\n",
+  "output": "MMDCLXVI\n"
+ },
+ {
+  "input": "fromroman MMCCCLXXVIII\ntoroman 1121\n",
+  "output": "2378\nMCXXI\n"
+ },
+ {
+  "input": "toroman 1081\n",
+  "output": "MLXXXI\n"
+ },
+ {
+  "input": "add MMLXXVI CCCLXVIII\nfromroman MMMCMLIX\n",
+  "output": "MMCDXLIV\n3959\n"
+ },
+ {
+  "input": "fromroman VCCI\ntoroman 669\nadd DCCCXLVII CDXII\n",
+  "output": "ERR\nDCLXIX\nMCCLIX\n"
+ },
+ {
+  "input": "add CLXXXIX DCCLXXXV\n",
+  "output": "CMLXXIV\n"
+ },
+ {
+  "input": "add MMCLXII CCCXXXI\nadd DCLV DCXCVIII\ntoroman 3917\nfromroman MMMCLXVII\n",
+  "output": "MMCDXCIII\nMCCCLIII\nMMMCMXVII\n3167\n"
+ }
+]

@@ -1,0 +1,111 @@
+// Merge closed integer intervals: overlapping OR adjacent (a.hi + 1 >= b.lo).
+
+type Interval = {lo: Int, hi: Int}
+
+// Merge a list of intervals. Pure so laws and examples can call it.
+fn merge(xs: List[Interval]) -> List[Interval]
+  ensures len(result) <= len(xs)
+{
+  if len(xs) == 0 {
+    let empty: List[Interval] = []
+    return empty
+  }
+  let sorted = sort_by(xs, fn(i) => [i.lo, i.hi])
+  let out: List[Interval] = []
+  var cur = sorted[0]
+  for i in range(1, len(sorted)) {
+    let nx = sorted[i]
+    // Adjacent on integers means nx.lo <= cur.hi + 1.
+    if nx.lo <= cur.hi + 1 {
+      if nx.hi > cur.hi {
+        cur = {lo: cur.lo, hi: nx.hi}
+      }
+    } else {
+      push(out, cur)
+      cur = nx
+    }
+  }
+  push(out, cur)
+  return out
+}
+
+// Parse one line "a b" into an Interval. Pure.
+fn parse_interval(line: Str) -> Opt[Interval] {
+  let parts = words(line)
+  if len(parts) != 2 { return None }
+  match parse_int(parts[0]) {
+    None => None,
+    Some(a) => match parse_int(parts[1]) {
+      None => None,
+      Some(b) => Some({lo: a, hi: b})
+    }
+  }
+}
+
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 { return }
+  let first = match parse_int(trim(lines[0])) {
+    None => 0,
+    Some(v) => v
+  }
+  let xs: List[Interval] = []
+  var idx = 1
+  var count = 0
+  while idx < len(lines) and count < first {
+    let line = lines[idx]
+    idx = idx + 1
+    if len(trim(line)) == 0 { continue }
+    let parsed = parse_interval(line)
+    if is_some(parsed) {
+      push(xs, unwrap_or(parsed, {lo: 0, hi: 0}))
+      count = count + 1
+    }
+  }
+  let merged = merge(xs)
+  for iv in merged {
+    print(str(iv.lo) + " " + str(iv.hi))
+  }
+}
+
+// ---- Examples and laws ----
+
+example merge([]) == []
+
+example merge([{lo: 1, hi: 3}, {lo: 2, hi: 6}, {lo: 8, hi: 10}])
+  == [{lo: 1, hi: 6}, {lo: 8, hi: 10}]
+
+example merge([{lo: 1, hi: 2}, {lo: 3, hi: 4}]) == [{lo: 1, hi: 4}]
+
+example merge([{lo: 1, hi: 2}, {lo: 4, hi: 5}])
+  == [{lo: 1, hi: 2}, {lo: 4, hi: 5}]
+
+example merge([{lo: 5, hi: 7}, {lo: 1, hi: 2}])
+  == [{lo: 1, hi: 2}, {lo: 5, hi: 7}]
+
+example merge([{lo: -3, hi: -1}, {lo: 0, hi: 2}]) == [{lo: -3, hi: 2}]
+
+example merge([{lo: 0, hi: 0}]) == [{lo: 0, hi: 0}]
+
+// Result is sorted by start.
+law merge_sorted(xs: List[Interval]) =>
+  all(range(1, len(merge(xs))), fn(i) =>
+    merge(xs)[i - 1].lo <= merge(xs)[i].lo)
+
+// Result is non-empty intervals.
+law merge_valid(xs: List[Interval]) =>
+  all(merge(xs), fn(iv) => iv.lo <= iv.hi)
+
+// Merged intervals are pairwise non-overlapping and non-adjacent.
+law merge_disjoint(xs: List[Interval]) =>
+  all(range(1, len(merge(xs))), fn(i) =>
+    merge(xs)[i - 1].hi + 1 < merge(xs)[i].lo)
+
+// Merging is idempotent.
+law merge_idempotent(xs: List[Interval]) =>
+  merge(merge(xs)) == merge(xs)
+
+// Every input interval lies inside some merged interval.
+law merge_covers(xs: List[Interval]) =>
+  all(xs, fn(iv) =>
+    any(merge(xs), fn(m) => m.lo <= iv.lo and iv.hi <= m.hi))

@@ -147,8 +147,24 @@ export function check(decls: Decl[]): Program {
     }
     prog.types.set(d.name, d);
   }
+  const anonRecords = new Set<string>();
   const resolveType = (te: TypeExpr): Type => {
     if (te.t === "fn") return Fn(te.params.map(resolveType), resolveType(te.ret));
+    if (te.t === "record") {
+      const fs = te.fields.map(([f, ft]) => [f, resolveType(ft)] as [string, Type]);
+      const key = fs.map(([f]) => f).sort().join(",");
+      // prefer a declared record with the same field names and types
+      for (const [n, m] of prog.records) {
+        if ([...m.keys()].sort().join(",") === key && fs.every(([f, t]) => show(m.get(f)!) === show(t))) return { k: "Named", name: n };
+      }
+      const name = "{" + [...fs].sort((a, b) => a[0] < b[0] ? -1 : 1).map(([f, t]) => `${f}: ${show(t)}`).join(", ") + "}";
+      if (!prog.records.has(name)) {
+        prog.records.set(name, new Map(fs));
+        prog.types.set(name, { d: "type", name, record: te.fields, pos: te.pos });
+        anonRecords.add(name);
+      }
+      return { k: "Named", name };
+    }
     const n = te.name, args = te.args;
     const arity = (k: number) => {
       if (args.length !== k) throw new VowError("E202", te.pos, `${n} takes ${k} type argument${k === 1 ? "" : "s"}`, k ? `write ${n}[${k === 1 ? "T" : "K, V"}]` : `write ${n}`);
@@ -172,7 +188,8 @@ export function check(decls: Decl[]): Program {
     throw new VowError("E204", te.pos, `unknown type '${n}'`, alias[n] ? `did you mean ${alias[n]}?` : "built-in types: Int Bool Str List[T] Map[K, V] Opt[T]");
   };
   const recordFields = prog.records;
-  for (const d of prog.types.values()) {
+  for (const d of [...prog.types.values()]) {
+    if (anonRecords.has(d.name)) continue;
     if (d.record) {
       const m = new Map<string, Type>();
       for (const [f, te] of d.record) m.set(f, resolveType(te));
@@ -190,9 +207,10 @@ export function check(decls: Decl[]): Program {
   // ---- collect function signatures
   for (const d of decls) {
     if (d.d !== "fn") continue;
-    if (prog.fns.has(d.name) || BUILTINS.includes(d.name)) {
-      throw new VowError("E206", d.pos, `function '${d.name}' is already defined${BUILTINS.includes(d.name) ? " (built-in)" : ""}`, "rename it");
+    if (prog.fns.has(d.name)) {
+      throw new VowError("E206", d.pos, `function '${d.name}' is already defined`, "rename it");
     }
+    // v0.1: a user function may shadow a built-in of the same name
     prog.fns.set(d.name, { params: d.params.map((p) => resolveType(p.type)), ret: d.ret ? resolveType(d.ret) : UNIT, io: d.io, decl: d });
   }
   const main = prog.fns.get("main");
@@ -271,9 +289,9 @@ export function check(decls: Decl[]): Program {
   };
 
   // ---- expressions
-  interface Scope { vars: Map<string, { t: Type; mut: boolean }>; parent?: Scope }
+  interface Scope { vars: Map<string, { t: Type; mut: boolean; param?: boolean }>; parent?: Scope }
   interface Ctx { scope: Scope; io: boolean; ret: Type | null; inLoop: boolean; pure: string | null; fnName: string }
-  const lookup = (s: Scope | undefined, n: string): { t: Type; mut: boolean } | undefined => {
+  const lookup = (s: Scope | undefined, n: string): { t: Type; mut: boolean; param?: boolean } | undefined => {
     while (s) { const v = s.vars.get(n); if (v) return v; s = s.parent; }
     return undefined;
   };
@@ -336,8 +354,9 @@ export function check(decls: Decl[]): Program {
             throw new VowError("E223", x.pos, `no record type has exactly the fields {${names}}`,
               `declare it: type Name = {${x.fields.map((f) => f[0] + ": T").join(", ")}}`);
           }
-          if (cands.length > 1) throw new VowError("E224", x.pos, `several record types have fields {${names}}`, "annotate: let r: TypeName = {...}");
-          tname = cands[0][0];
+          const declared = cands.filter(([n]) => !anonRecords.has(n));
+          if (declared.length > 1 || (declared.length === 0 && cands.length > 1)) throw new VowError("E224", x.pos, `several record types have fields {${names}}`, "annotate: let r: TypeName = {...}");
+          tname = (declared[0] ?? cands[0])[0];
         }
         const fs = recordFields.get(tname)!;
         if ([...fs.keys()].sort().join(",") !== names) {
@@ -510,7 +529,9 @@ export function check(decls: Decl[]): Program {
   function mutTarget(x: Expr, ctx: Ctx, what: string) {
     if (x.e === "name") {
       const v = lookup(ctx.scope, x.name);
-      if (v && !v.mut) {
+      // v0.1: changing the contents of a local `let` is allowed (only rebinding is not);
+      // changing a parameter's contents still needs `var` in the signature
+      if (v && !v.mut && v.param) {
         const isParam = ctx.fnName && prog.fns.get(ctx.fnName)?.decl?.params.some((p) => p.name === x.name);
         throw new VowError("E260", x.pos, `${what === "assignment" ? "assignment" : `'${what}'`} changes '${x.name}', which is ${isParam ? "a parameter not declared var" : "declared with let"}`,
           isParam ? `declare the parameter as var to let this function change the caller's value: fn ${ctx.fnName}(var ${x.name}: ...)` : `declare it with var ${x.name} = ...`);
@@ -680,7 +701,7 @@ export function check(decls: Decl[]): Program {
         d.params.forEach((p, i) => {
           if (seen.has(p.name)) throw new VowError("E285", p.pos, `duplicate parameter '${p.name}'`);
           seen.add(p.name);
-          scope.vars.set(p.name, { t: sig.params[i], mut: !!p.mut });
+          scope.vars.set(p.name, { t: sig.params[i], mut: !!p.mut, param: true });
         });
         const pureCtx = (what: string, sc: Scope): Ctx => ({ scope: sc, io: false, ret: null, inLoop: false, pure: what, fnName: d.name });
         for (const r of d.requires) unify(expr(r, pureCtx("a requires clause", scope), BOOL), BOOL, r.pos, "requires");

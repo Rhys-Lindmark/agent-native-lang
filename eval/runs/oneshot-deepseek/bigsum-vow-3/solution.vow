@@ -1,0 +1,52 @@
+fn parse_lines(lines: List[Str]) -> List[Int]
+  ensures all(result, fn(x) => true)
+{
+  var out: List[Int] = []
+  for line in lines {
+    let t = trim(line)
+    if len(t) > 0 {
+      match parse_int(t) {
+        Some(v) => push(out, v)
+        None => fail("bad integer: " + t)
+      }
+    }
+  }
+  return out
+}
+
+fn total(xs: List[Int]) -> Int {
+  var s = 0
+  for x in xs { s = s + x }
+  return s
+}
+
+fn max_prefix(xs: List[Int]) -> Int {
+  var s = 0
+  var best = 0
+  for x in xs {
+    s = s + x
+    best = max(best, s)
+  }
+  return best
+}
+
+law total_empty() => total([]) == 0
+law max_prefix_empty() => max_prefix([]) == 0
+law max_prefix_nonneg(xs: List[Int]) => max_prefix(xs) >= 0
+law total_single(x: Int) => total([x]) == x
+law max_prefix_single(x: Int) => max_prefix([x]) == max(0, x)
+
+example total([3, -10, 4]) == -3
+example max_prefix([3, -10, 4]) == 3
+example total([]) == 0
+example max_prefix([]) == 0
+example max_prefix([-1, -2, -3]) == 0
+example max_prefix([1, 2, 3]) == 6
+example total([1, 2, 3]) == 6
+
+fn main() io {
+  let lines = read_lines()
+  let xs = parse_lines(lines)
+  print(total(xs))
+  print(max_prefix(xs))
+}

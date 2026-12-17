@@ -1,0 +1,221 @@
+type Tok = Num(Int) | Plus | Minus | Star | Slash | Percent | LParen | RParen
+
+fn tokenize(s: Str) -> Opt[List[Tok]] {
+  var toks: List[Tok] = []
+  var i = 0
+  let n = len(s)
+  while i < n {
+    let c = slice(s, i, i + 1)
+    if c == " " {
+      i = i + 1
+    } else if c == "+" {
+      push(toks, Plus)
+      i = i + 1
+    } else if c == "-" {
+      push(toks, Minus)
+      i = i + 1
+    } else if c == "*" {
+      push(toks, Star)
+      i = i + 1
+    } else if c == "/" {
+      push(toks, Slash)
+      i = i + 1
+    } else if c == "%" {
+      push(toks, Percent)
+      i = i + 1
+    } else if c == "(" {
+      push(toks, LParen)
+      i = i + 1
+    } else if c == ")" {
+      push(toks, RParen)
+      i = i + 1
+    } else if is_digit(c) {
+      var j = i
+      while j < n and is_digit(slice(s, j, j + 1)) {
+        j = j + 1
+      }
+      let num = parse_int(slice(s, i, j))
+      match num {
+        Some(v) => push(toks, Num(v)),
+        None => return None(),
+      }
+      i = j
+    } else {
+      return None()
+    }
+  }
+  return Some(toks)
+}
+
+type Parser = {toks: List[Tok], pos: Int}
+
+fn peek(p: Parser) -> Opt[Tok] {
+  if p.pos < len(p.toks) {
+    return Some(p.toks[p.pos])
+  } else {
+    return None()
+  }
+}
+
+fn advance(var p: Parser) {
+  p.pos = p.pos + 1
+}
+
+fn parse_expr(var p: Parser) -> Opt[Int] {
+  let first = parse_term(p)
+  match first {
+    None => return None(),
+    Some(a) => {
+      var acc = a
+      while true {
+        let t = peek(p)
+        match t {
+          Some(Plus) => {
+            advance(p)
+            let r = parse_term(p)
+            match r {
+              None => return None(),
+              Some(b) => acc = acc + b,
+            }
+          }
+          Some(Minus) => {
+            advance(p)
+            let r = parse_term(p)
+            match r {
+              None => return None(),
+              Some(b) => acc = acc - b,
+            }
+          }
+          _ => return Some(acc),
+        }
+      }
+      return Some(acc)
+    }
+  }
+}
+
+fn parse_term(var p: Parser) -> Opt[Int] {
+  let first = parse_unary(p)
+  match first {
+    None => return None(),
+    Some(a) => {
+      var acc = a
+      while true {
+        let t = peek(p)
+        match t {
+          Some(Star) => {
+            advance(p)
+            let r = parse_unary(p)
+            match r {
+              None => return None(),
+              Some(b) => acc = acc * b,
+            }
+          }
+          Some(Slash) => {
+            advance(p)
+            let r = parse_unary(p)
+            match r {
+              None => return None(),
+              Some(b) => {
+                if b == 0 {
+                  return None()
+                }
+                acc = quot(acc, b)
+              }
+            }
+          }
+          Some(Percent) => {
+            advance(p)
+            let r = parse_unary(p)
+            match r {
+              None => return None(),
+              Some(b) => {
+                if b == 0 {
+                  return None()
+                }
+                acc = rem(acc, b)
+              }
+            }
+          }
+          _ => return Some(acc),
+        }
+      }
+      return Some(acc)
+    }
+  }
+}
+
+fn parse_unary(var p: Parser) -> Opt[Int] {
+  let t = peek(p)
+  match t {
+    Some(Minus) => {
+      advance(p)
+      let r = parse_unary(p)
+      match r {
+        None => return None(),
+        Some(v) => return Some(0 - v),
+      }
+    }
+    _ => return parse_atom(p),
+  }
+}
+
+fn parse_atom(var p: Parser) -> Opt[Int] {
+  let t = peek(p)
+  match t {
+    Some(Num(v)) => {
+      advance(p)
+      return Some(v)
+    }
+    Some(LParen) => {
+      advance(p)
+      let r = parse_expr(p)
+      match r {
+        None => return None(),
+        Some(v) => {
+          let t2 = peek(p)
+          match t2 {
+            Some(RParen) => {
+              advance(p)
+              return Some(v)
+            }
+            _ => return None(),
+          }
+        }
+      }
+    }
+    _ => return None(),
+  }
+}
+
+fn eval_line(line: Str) -> Str {
+  let toks_opt = tokenize(line)
+  match toks_opt {
+    None => return "ERR parse",
+    Some(toks) => {
+      var p = {toks: toks, pos: 0}
+      let r = parse_expr(p)
+      match r {
+        None => return "ERR parse",
+        Some(v) => {
+          if p.pos == len(p.toks) {
+            return str(v)
+          } else {
+            return "ERR parse"
+          }
+        }
+      }
+    }
+  }
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    if len(trim(line)) == 0 {
+      // ignore blank lines
+    } else {
+      print(eval_line(line))
+    }
+  }
+}

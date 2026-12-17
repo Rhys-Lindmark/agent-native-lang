@@ -1,0 +1,27 @@
+fn main() io {
+  let lines = read_lines()
+  var total = 0
+  var best = 0
+  var running = 0
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 {
+      continue
+    }
+    let parsed = parse_int(t)
+    match parsed {
+      Some(v) => {
+        total = total + v
+        running = running + v
+        if running > best {
+          best = running
+        }
+      }
+      None => {
+        fail("invalid integer: " + t)
+      }
+    }
+  }
+  print(total)
+  print(best)
+}

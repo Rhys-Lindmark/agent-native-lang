@@ -1,0 +1,123 @@
+type Cmd = OpenCmd(Str) | DepositCmd(Str, Str) | WithdrawCmd(Str, Str) | TransferCmd(Str, Str, Str) | BalanceCmd(Str)
+
+fn parse_int_opt(s: Str) -> Opt[Int] {
+  return parse_int(s)
+}
+
+fn parse_cmd(line: Str) -> Opt[Cmd] {
+  let parts = words(line)
+  if len(parts) == 0 { return None }
+  let op = parts[0]
+  if op == "OPEN" {
+    if len(parts) != 2 { return None }
+    return Some(OpenCmd(parts[1]))
+  }
+  if op == "DEPOSIT" {
+    if len(parts) != 3 { return None }
+    return Some(DepositCmd(parts[1], parts[2]))
+  }
+  if op == "WITHDRAW" {
+    if len(parts) != 3 { return None }
+    return Some(WithdrawCmd(parts[1], parts[2]))
+  }
+  if op == "TRANSFER" {
+    if len(parts) != 4 { return None }
+    return Some(TransferCmd(parts[1], parts[2], parts[3]))
+  }
+  if op == "BALANCE" {
+    if len(parts) != 2 { return None }
+    return Some(BalanceCmd(parts[1]))
+  }
+  return None
+}
+
+fn is_pos_int(s: Str) -> Bool {
+  match parse_int(s) {
+    Some(n) => n > 0,
+    None => false
+  }
+}
+
+fn total_of(m: Map[Str, Int]) -> Int {
+  return sum(values(m))
+}
+
+fn main() io {
+  let lines = read_lines()
+  var balances: Map[Str, Int] = {}
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 { continue }
+    match parse_cmd(t) {
+      Some(c) => {
+        match c {
+          OpenCmd(name) => {
+            if has(balances, name) {
+              print("ERR exists")
+            } else {
+              balances[name] = 0
+              print("OK")
+            }
+          }
+          DepositCmd(name, amt) => {
+            if not has(balances, name) {
+              print("ERR unknown")
+            } else if not is_pos_int(amt) {
+              print("ERR amount")
+            } else {
+              let n = unwrap_or(parse_int(amt), 0)
+              balances[name] = get_or(balances, name, 0) + n
+              print("OK")
+            }
+          }
+          WithdrawCmd(name, amt) => {
+            if not has(balances, name) {
+              print("ERR unknown")
+            } else if not is_pos_int(amt) {
+              print("ERR amount")
+            } else {
+              let n = unwrap_or(parse_int(amt), 0)
+              let bal = get_or(balances, name, 0)
+              if n > bal {
+                print("ERR insufficient")
+              } else {
+                balances[name] = bal - n
+                print("OK")
+              }
+            }
+          }
+          TransferCmd(from, to, amt) => {
+            if not has(balances, from) or not has(balances, to) {
+              print("ERR unknown")
+            } else if from == to {
+              print("ERR self")
+            } else if not is_pos_int(amt) {
+              print("ERR amount")
+            } else {
+              let n = unwrap_or(parse_int(amt), 0)
+              let fb = get_or(balances, from, 0)
+              if n > fb {
+                print("ERR insufficient")
+              } else {
+                balances[from] = fb - n
+                balances[to] = get_or(balances, to, 0) + n
+                print("OK")
+              }
+            }
+          }
+          BalanceCmd(name) => {
+            if not has(balances, name) {
+              print("ERR unknown")
+            } else {
+              print(str(get_or(balances, name, 0)))
+            }
+          }
+        }
+      }
+      None => {
+        print("ERR unknown")
+      }
+    }
+  }
+  print("TOTAL " + str(total_of(balances)))
+}

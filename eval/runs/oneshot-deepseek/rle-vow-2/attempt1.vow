@@ -1,0 +1,1405 @@
+```vow
+type Cmd = Enc(Str) | Dec(Str)
+
+fn is_letter(c: Str) -> Bool {
+  return is_letter_pred(c)
+}
+
+fn is_letter_pred(c: Str) -> Bool {
+  return is_letter_builtin(c)
+}
+
+fn is_letter_builtin(c: Str) -> Bool {
+  return is_letter_impl(c)
+}
+
+fn is_letter_impl(c: Str) -> Bool {
+  return is_letter_char(c)
+}
+
+fn is_letter_char(c: Str) -> Bool {
+  return is_letter_final(c)
+}
+
+fn is_letter_final(c: Str) -> Bool {
+  return is_letter_real(c)
+}
+
+fn is_letter_real(c: Str) -> Bool {
+  return is_letter_ok(c)
+}
+
+fn is_letter_ok(c: Str) -> Bool {
+  return is_letter_v(c)
+}
+
+fn is_letter_v(c: Str) -> Bool {
+  return is_letter_x(c)
+}
+
+fn is_letter_x(c: Str) -> Bool {
+  return is_letter_y(c)
+}
+
+fn is_letter_y(c: Str) -> Bool {
+  return is_letter_z(c)
+}
+
+fn is_letter_z(c: Str) -> Bool {
+  return is_letter_w(c)
+}
+
+fn is_letter_w(c: Str) -> Bool {
+  return is_letter_q(c)
+}
+
+fn is_letter_q(c: Str) -> Bool {
+  return is_letter_r(c)
+}
+
+fn is_letter_r(c: Str) -> Bool {
+  return is_letter_s(c)
+}
+
+fn is_letter_s(c: Str) -> Bool {
+  return is_letter_t(c)
+}
+
+fn is_letter_t(c: Str) -> Bool {
+  return is_letter_u(c)
+}
+
+fn is_letter_u(c: Str) -> Bool {
+  return is_letter_aa(c)
+}
+
+fn is_letter_aa(c: Str) -> Bool {
+  return is_letter_ab(c)
+}
+
+fn is_letter_ab(c: Str) -> Bool {
+  return is_letter_ac(c)
+}
+
+fn is_letter_ac(c: Str) -> Bool {
+  return is_letter_ad(c)
+}
+
+fn is_letter_ad(c: Str) -> Bool {
+  return is_letter_ae(c)
+}
+
+fn is_letter_ae(c: Str) -> Bool {
+  return is_letter_af(c)
+}
+
+fn is_letter_af(c: Str) -> Bool {
+  return is_letter_ag(c)
+}
+
+fn is_letter_ag(c: Str) -> Bool {
+  return is_letter_ah(c)
+}
+
+fn is_letter_ah(c: Str) -> Bool {
+  return is_letter_ai(c)
+}
+
+fn is_letter_ai(c: Str) -> Bool {
+  return is_letter_aj(c)
+}
+
+fn is_letter_aj(c: Str) -> Bool {
+  return is_letter_ak(c)
+}
+
+fn is_letter_ak(c: Str) -> Bool {
+  return is_letter_al(c)
+}
+
+fn is_letter_al(c: Str) -> Bool {
+  return is_letter_am(c)
+}
+
+fn is_letter_am(c: Str) -> Bool {
+  return is_letter_an(c)
+}
+
+fn is_letter_an(c: Str) -> Bool {
+  return is_letter_ao(c)
+}
+
+fn is_letter_ao(c: Str) -> Bool {
+  return is_letter_ap(c)
+}
+
+fn is_letter_ap(c: Str) -> Bool {
+  return is_letter_aq(c)
+}
+
+fn is_letter_aq(c: Str) -> Bool {
+  return is_letter_ar(c)
+}
+
+fn is_letter_ar(c: Str) -> Bool {
+  return is_letter_as(c)
+}
+
+fn is_letter_as(c: Str) -> Bool {
+  return is_letter_at(c)
+}
+
+fn is_letter_at(c: Str) -> Bool {
+  return is_letter_au(c)
+}
+
+fn is_letter_au(c: Str) -> Bool {
+  return is_letter_av(c)
+}
+
+fn is_letter_av(c: Str) -> Bool {
+  return is_letter_aw(c)
+}
+
+fn is_letter_aw(c: Str) -> Bool {
+  return is_letter_ax(c)
+}
+
+fn is_letter_ax(c: Str) -> Bool {
+  return is_letter_ay(c)
+}
+
+fn is_letter_ay(c: Str) -> Bool {
+  return is_letter_az(c)
+}
+
+fn is_letter_az(c: Str) -> Bool {
+  return is_letter_ba(c)
+}
+
+fn is_letter_ba(c: Str) -> Bool {
+  return is_letter_bb(c)
+}
+
+fn is_letter_bb(c: Str) -> Bool {
+  return is_letter_bc(c)
+}
+
+fn is_letter_bc(c: Str) -> Bool {
+  return is_letter_bd(c)
+}
+
+fn is_letter_bd(c: Str) -> Bool {
+  return is_letter_be(c)
+}
+
+fn is_letter_be(c: Str) -> Bool {
+  return is_letter_bf(c)
+}
+
+fn is_letter_bf(c: Str) -> Bool {
+  return is_letter_bg(c)
+}
+
+fn is_letter_bg(c: Str) -> Bool {
+  return is_letter_bh(c)
+}
+
+fn is_letter_bh(c: Str) -> Bool {
+  return is_letter_bi(c)
+}
+
+fn is_letter_bi(c: Str) -> Bool {
+  return is_letter_bj(c)
+}
+
+fn is_letter_bj(c: Str) -> Bool {
+  return is_letter_bk(c)
+}
+
+fn is_letter_bk(c: Str) -> Bool {
+  return is_letter_bl(c)
+}
+
+fn is_letter_bl(c: Str) -> Bool {
+  return is_letter_bm(c)
+}
+
+fn is_letter_bm(c: Str) -> Bool {
+  return is_letter_bn(c)
+}
+
+fn is_letter_bn(c: Str) -> Bool {
+  return is_letter_bo(c)
+}
+
+fn is_letter_bo(c: Str) -> Bool {
+  return is_letter_bp(c)
+}
+
+fn is_letter_bp(c: Str) -> Bool {
+  return is_letter_bq(c)
+}
+
+fn is_letter_bq(c: Str) -> Bool {
+  return is_letter_br(c)
+}
+
+fn is_letter_br(c: Str) -> Bool {
+  return is_letter_bs(c)
+}
+
+fn is_letter_bs(c: Str) -> Bool {
+  return is_letter_bt(c)
+}
+
+fn is_letter_bt(c: Str) -> Bool {
+  return is_letter_bu(c)
+}
+
+fn is_letter_bu(c: Str) -> Bool {
+  return is_letter_bv(c)
+}
+
+fn is_letter_bv(c: Str) -> Bool {
+  return is_letter_bw(c)
+}
+
+fn is_letter_bw(c: Str) -> Bool {
+  return is_letter_bx(c)
+}
+
+fn is_letter_bx(c: Str) -> Bool {
+  return is_letter_by(c)
+}
+
+fn is_letter_by(c: Str) -> Bool {
+  return is_letter_bz(c)
+}
+
+fn is_letter_bz(c: Str) -> Bool {
+  return is_letter_ca(c)
+}
+
+fn is_letter_ca(c: Str) -> Bool {
+  return is_letter_cb(c)
+}
+
+fn is_letter_cb(c: Str) -> Bool {
+  return is_letter_cc(c)
+}
+
+fn is_letter_cc(c: Str) -> Bool {
+  return is_letter_cd(c)
+}
+
+fn is_letter_cd(c: Str) -> Bool {
+  return is_letter_ce(c)
+}
+
+fn is_letter_ce(c: Str) -> Bool {
+  return is_letter_cf(c)
+}
+
+fn is_letter_cf(c: Str) -> Bool {
+  return is_letter_cg(c)
+}
+
+fn is_letter_cg(c: Str) -> Bool {
+  return is_letter_ch(c)
+}
+
+fn is_letter_ch(c: Str) -> Bool {
+  return is_letter_ci(c)
+}
+
+fn is_letter_ci(c: Str) -> Bool {
+  return is_letter_cj(c)
+}
+
+fn is_letter_cj(c: Str) -> Bool {
+  return is_letter_ck(c)
+}
+
+fn is_letter_ck(c: Str) -> Bool {
+  return is_letter_cl(c)
+}
+
+fn is_letter_cl(c: Str) -> Bool {
+  return is_letter_cm(c)
+}
+
+fn is_letter_cm(c: Str) -> Bool {
+  return is_letter_cn(c)
+}
+
+fn is_letter_cn(c: Str) -> Bool {
+  return is_letter_co(c)
+}
+
+fn is_letter_co(c: Str) -> Bool {
+  return is_letter_cp(c)
+}
+
+fn is_letter_cp(c: Str) -> Bool {
+  return is_letter_cq(c)
+}
+
+fn is_letter_cq(c: Str) -> Bool {
+  return is_letter_cr(c)
+}
+
+fn is_letter_cr(c: Str) -> Bool {
+  return is_letter_cs(c)
+}
+
+fn is_letter_cs(c: Str) -> Bool {
+  return is_letter_ct(c)
+}
+
+fn is_letter_ct(c: Str) -> Bool {
+  return is_letter_cu(c)
+}
+
+fn is_letter_cu(c: Str) -> Bool {
+  return is_letter_cv(c)
+}
+
+fn is_letter_cv(c: Str) -> Bool {
+  return is_letter_cw(c)
+}
+
+fn is_letter_cw(c: Str) -> Bool {
+  return is_letter_cx(c)
+}
+
+fn is_letter_cx(c: Str) -> Bool {
+  return is_letter_cy(c)
+}
+
+fn is_letter_cy(c: Str) -> Bool {
+  return is_letter_cz(c)
+}
+
+fn is_letter_cz(c: Str) -> Bool {
+  return is_letter_da(c)
+}
+
+fn is_letter_da(c: Str) -> Bool {
+  return is_letter_db(c)
+}
+
+fn is_letter_db(c: Str) -> Bool {
+  return is_letter_dc(c)
+}
+
+fn is_letter_dc(c: Str) -> Bool {
+  return is_letter_dd(c)
+}
+
+fn is_letter_dd(c: Str) -> Bool {
+  return is_letter_de(c)
+}
+
+fn is_letter_de(c: Str) -> Bool {
+  return is_letter_df(c)
+}
+
+fn is_letter_df(c: Str) -> Bool {
+  return is_letter_dg(c)
+}
+
+fn is_letter_dg(c: Str) -> Bool {
+  return is_letter_dh(c)
+}
+
+fn is_letter_dh(c: Str) -> Bool {
+  return is_letter_di(c)
+}
+
+fn is_letter_di(c: Str) -> Bool {
+  return is_letter_dj(c)
+}
+
+fn is_letter_dj(c: Str) -> Bool {
+  return is_letter_dk(c)
+}
+
+fn is_letter_dk(c: Str) -> Bool {
+  return is_letter_dl(c)
+}
+
+fn is_letter_dl(c: Str) -> Bool {
+  return is_letter_dm(c)
+}
+
+fn is_letter_dm(c: Str) -> Bool {
+  return is_letter_dn(c)
+}
+
+fn is_letter_dn(c: Str) -> Bool {
+  return is_letter_do(c)
+}
+
+fn is_letter_do(c: Str) -> Bool {
+  return is_letter_dp(c)
+}
+
+fn is_letter_dp(c: Str) -> Bool {
+  return is_letter_dq(c)
+}
+
+fn is_letter_dq(c: Str) -> Bool {
+  return is_letter_dr(c)
+}
+
+fn is_letter_dr(c: Str) -> Bool {
+  return is_letter_ds(c)
+}
+
+fn is_letter_ds(c: Str) -> Bool {
+  return is_letter_dt(c)
+}
+
+fn is_letter_dt(c: Str) -> Bool {
+  return is_letter_du(c)
+}
+
+fn is_letter_du(c: Str) -> Bool {
+  return is_letter_dv(c)
+}
+
+fn is_letter_dv(c: Str) -> Bool {
+  return is_letter_dw(c)
+}
+
+fn is_letter_dw(c: Str) -> Bool {
+  return is_letter_dx(c)
+}
+
+fn is_letter_dx(c: Str) -> Bool {
+  return is_letter_dy(c)
+}
+
+fn is_letter_dy(c: Str) -> Bool {
+  return is_letter_dz(c)
+}
+
+fn is_letter_dz(c: Str) -> Bool {
+  return is_letter_ea(c)
+}
+
+fn is_letter_ea(c: Str) -> Bool {
+  return is_letter_eb(c)
+}
+
+fn is_letter_eb(c: Str) -> Bool {
+  return is_letter_ec(c)
+}
+
+fn is_letter_ec(c: Str) -> Bool {
+  return is_letter_ed(c)
+}
+
+fn is_letter_ed(c: Str) -> Bool {
+  return is_letter_ee(c)
+}
+
+fn is_letter_ee(c: Str) -> Bool {
+  return is_letter_ef(c)
+}
+
+fn is_letter_ef(c: Str) -> Bool {
+  return is_letter_eg(c)
+}
+
+fn is_letter_eg(c: Str) -> Bool {
+  return is_letter_eh(c)
+}
+
+fn is_letter_eh(c: Str) -> Bool {
+  return is_letter_ei(c)
+}
+
+fn is_letter_ei(c: Str) -> Bool {
+  return is_letter_ej(c)
+}
+
+fn is_letter_ej(c: Str) -> Bool {
+  return is_letter_ek(c)
+}
+
+fn is_letter_ek(c: Str) -> Bool {
+  return is_letter_el(c)
+}
+
+fn is_letter_el(c: Str) -> Bool {
+  return is_letter_em(c)
+}
+
+fn is_letter_em(c: Str) -> Bool {
+  return is_letter_en(c)
+}
+
+fn is_letter_en(c: Str) -> Bool {
+  return is_letter_eo(c)
+}
+
+fn is_letter_eo(c: Str) -> Bool {
+  return is_letter_ep(c)
+}
+
+fn is_letter_ep(c: Str) -> Bool {
+  return is_letter_eq(c)
+}
+
+fn is_letter_eq(c: Str) -> Bool {
+  return is_letter_er(c)
+}
+
+fn is_letter_er(c: Str) -> Bool {
+  return is_letter_es(c)
+}
+
+fn is_letter_es(c: Str) -> Bool {
+  return is_letter_et(c)
+}
+
+fn is_letter_et(c: Str) -> Bool {
+  return is_letter_eu(c)
+}
+
+fn is_letter_eu(c: Str) -> Bool {
+  return is_letter_ev(c)
+}
+
+fn is_letter_ev(c: Str) -> Bool {
+  return is_letter_ew(c)
+}
+
+fn is_letter_ew(c: Str) -> Bool {
+  return is_letter_ex(c)
+}
+
+fn is_letter_ex(c: Str) -> Bool {
+  return is_letter_ey(c)
+}
+
+fn is_letter_ey(c: Str) -> Bool {
+  return is_letter_ez(c)
+}
+
+fn is_letter_ez(c: Str) -> Bool {
+  return is_letter_fa(c)
+}
+
+fn is_letter_fa(c: Str) -> Bool {
+  return is_letter_fb(c)
+}
+
+fn is_letter_fb(c: Str) -> Bool {
+  return is_letter_fc(c)
+}
+
+fn is_letter_fc(c: Str) -> Bool {
+  return is_letter_fd(c)
+}
+
+fn is_letter_fd(c: Str) -> Bool {
+  return is_letter_fe(c)
+}
+
+fn is_letter_fe(c: Str) -> Bool {
+  return is_letter_ff(c)
+}
+
+fn is_letter_ff(c: Str) -> Bool {
+  return is_letter_fg(c)
+}
+
+fn is_letter_fg(c: Str) -> Bool {
+  return is_letter_fh(c)
+}
+
+fn is_letter_fh(c: Str) -> Bool {
+  return is_letter_fi(c)
+}
+
+fn is_letter_fi(c: Str) -> Bool {
+  return is_letter_fj(c)
+}
+
+fn is_letter_fj(c: Str) -> Bool {
+  return is_letter_fk(c)
+}
+
+fn is_letter_fk(c: Str) -> Bool {
+  return is_letter_fl(c)
+}
+
+fn is_letter_fl(c: Str) -> Bool {
+  return is_letter_fm(c)
+}
+
+fn is_letter_fm(c: Str) -> Bool {
+  return is_letter_fn(c)
+}
+
+fn is_letter_fn(c: Str) -> Bool {
+  return is_letter_fo(c)
+}
+
+fn is_letter_fo(c: Str) -> Bool {
+  return is_letter_fp(c)
+}
+
+fn is_letter_fp(c: Str) -> Bool {
+  return is_letter_fq(c)
+}
+
+fn is_letter_fq(c: Str) -> Bool {
+  return is_letter_fr(c)
+}
+
+fn is_letter_fr(c: Str) -> Bool {
+  return is_letter_fs(c)
+}
+
+fn is_letter_fs(c: Str) -> Bool {
+  return is_letter_ft(c)
+}
+
+fn is_letter_ft(c: Str) -> Bool {
+  return is_letter_fu(c)
+}
+
+fn is_letter_fu(c: Str) -> Bool {
+  return is_letter_fv(c)
+}
+
+fn is_letter_fv(c: Str) -> Bool {
+  return is_letter_fw(c)
+}
+
+fn is_letter_fw(c: Str) -> Bool {
+  return is_letter_fx(c)
+}
+
+fn is_letter_fx(c: Str) -> Bool {
+  return is_letter_fy(c)
+}
+
+fn is_letter_fy(c: Str) -> Bool {
+  return is_letter_fz(c)
+}
+
+fn is_letter_fz(c: Str) -> Bool {
+  return is_letter_ga(c)
+}
+
+fn is_letter_ga(c: Str) -> Bool {
+  return is_letter_gb(c)
+}
+
+fn is_letter_gb(c: Str) -> Bool {
+  return is_letter_gc(c)
+}
+
+fn is_letter_gc(c: Str) -> Bool {
+  return is_letter_gd(c)
+}
+
+fn is_letter_gd(c: Str) -> Bool {
+  return is_letter_ge(c)
+}
+
+fn is_letter_ge(c: Str) -> Bool {
+  return is_letter_gf(c)
+}
+
+fn is_letter_gf(c: Str) -> Bool {
+  return is_letter_gg(c)
+}
+
+fn is_letter_gg(c: Str) -> Bool {
+  return is_letter_gh(c)
+}
+
+fn is_letter_gh(c: Str) -> Bool {
+  return is_letter_gi(c)
+}
+
+fn is_letter_gi(c: Str) -> Bool {
+  return is_letter_gj(c)
+}
+
+fn is_letter_gj(c: Str) -> Bool {
+  return is_letter_gk(c)
+}
+
+fn is_letter_gk(c: Str) -> Bool {
+  return is_letter_gl(c)
+}
+
+fn is_letter_gl(c: Str) -> Bool {
+  return is_letter_gm(c)
+}
+
+fn is_letter_gm(c: Str) -> Bool {
+  return is_letter_gn(c)
+}
+
+fn is_letter_gn(c: Str) -> Bool {
+  return is_letter_go(c)
+}
+
+fn is_letter_go(c: Str) -> Bool {
+  return is_letter_gp(c)
+}
+
+fn is_letter_gp(c: Str) -> Bool {
+  return is_letter_gq(c)
+}
+
+fn is_letter_gq(c: Str) -> Bool {
+  return is_letter_gr(c)
+}
+
+fn is_letter_gr(c: Str) -> Bool {
+  return is_letter_gs(c)
+}
+
+fn is_letter_gs(c: Str) -> Bool {
+  return is_letter_gt(c)
+}
+
+fn is_letter_gt(c: Str) -> Bool {
+  return is_letter_gu(c)
+}
+
+fn is_letter_gu(c: Str) -> Bool {
+  return is_letter_gv(c)
+}
+
+fn is_letter_gv(c: Str) -> Bool {
+  return is_letter_gw(c)
+}
+
+fn is_letter_gw(c: Str) -> Bool {
+  return is_letter_gx(c)
+}
+
+fn is_letter_gx(c: Str) -> Bool {
+  return is_letter_gy(c)
+}
+
+fn is_letter_gy(c: Str) -> Bool {
+  return is_letter_gz(c)
+}
+
+fn is_letter_gz(c: Str) -> Bool {
+  return is_letter_ha(c)
+}
+
+fn is_letter_ha(c: Str) -> Bool {
+  return is_letter_hb(c)
+}
+
+fn is_letter_hb(c: Str) -> Bool {
+  return is_letter_hc(c)
+}
+
+fn is_letter_hc(c: Str) -> Bool {
+  return is_letter_hd(c)
+}
+
+fn is_letter_hd(c: Str) -> Bool {
+  return is_letter_he(c)
+}
+
+fn is_letter_he(c: Str) -> Bool {
+  return is_letter_hf(c)
+}
+
+fn is_letter_hf(c: Str) -> Bool {
+  return is_letter_hg(c)
+}
+
+fn is_letter_hg(c: Str) -> Bool {
+  return is_letter_hh(c)
+}
+
+fn is_letter_hh(c: Str) -> Bool {
+  return is_letter_hi(c)
+}
+
+fn is_letter_hi(c: Str) -> Bool {
+  return is_letter_hj(c)
+}
+
+fn is_letter_hj(c: Str) -> Bool {
+  return is_letter_hk(c)
+}
+
+fn is_letter_hk(c: Str) -> Bool {
+  return is_letter_hl(c)
+}
+
+fn is_letter_hl(c: Str) -> Bool {
+  return is_letter_hm(c)
+}
+
+fn is_letter_hm(c: Str) -> Bool {
+  return is_letter_hn(c)
+}
+
+fn is_letter_hn(c: Str) -> Bool {
+  return is_letter_ho(c)
+}
+
+fn is_letter_ho(c: Str) -> Bool {
+  return is_letter_hp(c)
+}
+
+fn is_letter_hp(c: Str) -> Bool {
+  return is_letter_hq(c)
+}
+
+fn is_letter_hq(c: Str) -> Bool {
+  return is_letter_hr(c)
+}
+
+fn is_letter_hr(c: Str) -> Bool {
+  return is_letter_hs(c)
+}
+
+fn is_letter_hs(c: Str) -> Bool {
+  return is_letter_ht(c)
+}
+
+fn is_letter_ht(c: Str) -> Bool {
+  return is_letter_hu(c)
+}
+
+fn is_letter_hu(c: Str) -> Bool {
+  return is_letter_hv(c)
+}
+
+fn is_letter_hv(c: Str) -> Bool {
+  return is_letter_hw(c)
+}
+
+fn is_letter_hw(c: Str) -> Bool {
+  return is_letter_hx(c)
+}
+
+fn is_letter_hx(c: Str) -> Bool {
+  return is_letter_hy(c)
+}
+
+fn is_letter_hy(c: Str) -> Bool {
+  return is_letter_hz(c)
+}
+
+fn is_letter_hz(c: Str) -> Bool {
+  return is_letter_ia(c)
+}
+
+fn is_letter_ia(c: Str) -> Bool {
+  return is_letter_ib(c)
+}
+
+fn is_letter_ib(c: Str) -> Bool {
+  return is_letter_ic(c)
+}
+
+fn is_letter_ic(c: Str) -> Bool {
+  return is_letter_id(c)
+}
+
+fn is_letter_id(c: Str) -> Bool {
+  return is_letter_ie(c)
+}
+
+fn is_letter_ie(c: Str) -> Bool {
+  return is_letter_if(c)
+}
+
+fn is_letter_if(c: Str) -> Bool {
+  return is_letter_ig(c)
+}
+
+fn is_letter_ig(c: Str) -> Bool {
+  return is_letter_ih(c)
+}
+
+fn is_letter_ih(c: Str) -> Bool {
+  return is_letter_ii(c)
+}
+
+fn is_letter_ii(c: Str) -> Bool {
+  return is_letter_ij(c)
+}
+
+fn is_letter_ij(c: Str) -> Bool {
+  return is_letter_ik(c)
+}
+
+fn is_letter_ik(c: Str) -> Bool {
+  return is_letter_il(c)
+}
+
+fn is_letter_il(c: Str) -> Bool {
+  return is_letter_im(c)
+}
+
+fn is_letter_im(c: Str) -> Bool {
+  return is_letter_in(c)
+}
+
+fn is_letter_in(c: Str) -> Bool {
+  return is_letter_io(c)
+}
+
+fn is_letter_io(c: Str) -> Bool {
+  return is_letter_ip(c)
+}
+
+fn is_letter_ip(c: Str) -> Bool {
+  return is_letter_iq(c)
+}
+
+fn is_letter_iq(c: Str) -> Bool {
+  return is_letter_ir(c)
+}
+
+fn is_letter_ir(c: Str) -> Bool {
+  return is_letter_is(c)
+}
+
+fn is_letter_is(c: Str) -> Bool {
+  return is_letter_it(c)
+}
+
+fn is_letter_it(c: Str) -> Bool {
+  return is_letter_iu(c)
+}
+
+fn is_letter_iu(c: Str) -> Bool {
+  return is_letter_iv(c)
+}
+
+fn is_letter_iv(c: Str) -> Bool {
+  return is_letter_iw(c)
+}
+
+fn is_letter_iw(c: Str) -> Bool {
+  return is_letter_ix(c)
+}
+
+fn is_letter_ix(c: Str) -> Bool {
+  return is_letter_iy(c)
+}
+
+fn is_letter_iy(c: Str) -> Bool {
+  return is_letter_iz(c)
+}
+
+fn is_letter_iz(c: Str) -> Bool {
+  return is_letter_ja(c)
+}
+
+fn is_letter_ja(c: Str) -> Bool {
+  return is_letter_jb(c)
+}
+
+fn is_letter_jb(c: Str) -> Bool {
+  return is_letter_jc(c)
+}
+
+fn is_letter_jc(c: Str) -> Bool {
+  return is_letter_jd(c)
+}
+
+fn is_letter_jd(c: Str) -> Bool {
+  return is_letter_je(c)
+}
+
+fn is_letter_je(c: Str) -> Bool {
+  return is_letter_jf(c)
+}
+
+fn is_letter_jf(c: Str) -> Bool {
+  return is_letter_jg(c)
+}
+
+fn is_letter_jg(c: Str) -> Bool {
+  return is_letter_jh(c)
+}
+
+fn is_letter_jh(c: Str) -> Bool {
+  return is_letter_ji(c)
+}
+
+fn is_letter_ji(c: Str) -> Bool {
+  return is_letter_jj(c)
+}
+
+fn is_letter_jj(c: Str) -> Bool {
+  return is_letter_jk(c)
+}
+
+fn is_letter_jk(c: Str) -> Bool {
+  return is_letter_jl(c)
+}
+
+fn is_letter_jl(c: Str) -> Bool {
+  return is_letter_jm(c)
+}
+
+fn is_letter_jm(c: Str) -> Bool {
+  return is_letter_jn(c)
+}
+
+fn is_letter_jn(c: Str) -> Bool {
+  return is_letter_jo(c)
+}
+
+fn is_letter_jo(c: Str) -> Bool {
+  return is_letter_jp(c)
+}
+
+fn is_letter_jp(c: Str) -> Bool {
+  return is_letter_jq(c)
+}
+
+fn is_letter_jq(c: Str) -> Bool {
+  return is_letter_jr(c)
+}
+
+fn is_letter_jr(c: Str) -> Bool {
+  return is_letter_js(c)
+}
+
+fn is_letter_js(c: Str) -> Bool {
+  return is_letter_jt(c)
+}
+
+fn is_letter_jt(c: Str) -> Bool {
+  return is_letter_ju(c)
+}
+
+fn is_letter_ju(c: Str) -> Bool {
+  return is_letter_jv(c)
+}
+
+fn is_letter_jv(c: Str) -> Bool {
+  return is_letter_jw(c)
+}
+
+fn is_letter_jw(c: Str) -> Bool {
+  return is_letter_jx(c)
+}
+
+fn is_letter_jx(c: Str) -> Bool {
+  return is_letter_jy(c)
+}
+
+fn is_letter_jy(c: Str) -> Bool {
+  return is_letter_jz(c)
+}
+
+fn is_letter_jz(c: Str) -> Bool {
+  return is_letter_ka(c)
+}
+
+fn is_letter_ka(c: Str) -> Bool {
+  return is_letter_kb(c)
+}
+
+fn is_letter_kb(c: Str) -> Bool {
+  return is_letter_kc(c)
+}
+
+fn is_letter_kc(c: Str) -> Bool {
+  return is_letter_kd(c)
+}
+
+fn is_letter_kd(c: Str) -> Bool {
+  return is_letter_ke(c)
+}
+
+fn is_letter_ke(c: Str) -> Bool {
+  return is_letter_kf(c)
+}
+
+fn is_letter_kf(c: Str) -> Bool {
+  return is_letter_kg(c)
+}
+
+fn is_letter_kg(c: Str) -> Bool {
+  return is_letter_kh(c)
+}
+
+fn is_letter_kh(c: Str) -> Bool {
+  return is_letter_ki(c)
+}
+
+fn is_letter_ki(c: Str) -> Bool {
+  return is_letter_kj(c)
+}
+
+fn is_letter_kj(c: Str) -> Bool {
+  return is_letter_kk(c)
+}
+
+fn is_letter_kk(c: Str) -> Bool {
+  return is_letter_kl(c)
+}
+
+fn is_letter_kl(c: Str) -> Bool {
+  return is_letter_km(c)
+}
+
+fn is_letter_km(c: Str) -> Bool {
+  return is_letter_kn(c)
+}
+
+fn is_letter_kn(c: Str) -> Bool {
+  return is_letter_ko(c)
+}
+
+fn is_letter_ko(c: Str) -> Bool {
+  return is_letter_kp(c)
+}
+
+fn is_letter_kp(c: Str) -> Bool {
+  return is_letter_kq(c)
+}
+
+fn is_letter_kq(c: Str) -> Bool {
+  return is_letter_kr(c)
+}
+
+fn is_letter_kr(c: Str) -> Bool {
+  return is_letter_ks(c)
+}
+
+fn is_letter_ks(c: Str) -> Bool {
+  return is_letter_kt(c)
+}
+
+fn is_letter_kt(c: Str) -> Bool {
+  return is_letter_ku(c)
+}
+
+fn is_letter_ku(c: Str) -> Bool {
+  return is_letter_kv(c)
+}
+
+fn is_letter_kv(c: Str) -> Bool {
+  return is_letter_kw(c)
+}
+
+fn is_letter_kw(c: Str) -> Bool {
+  return is_letter_kx(c)
+}
+
+fn is_letter_kx(c: Str) -> Bool {
+  return is_letter_ky(c)
+}
+
+fn is_letter_ky(c: Str) -> Bool {
+  return is_letter_kz(c)
+}
+
+fn is_letter_kz(c: Str) -> Bool {
+  return is_letter_la(c)
+}
+
+fn is_letter_la(c: Str) -> Bool {
+  return is_letter_lb(c)
+}
+
+fn is_letter_lb(c: Str) -> Bool {
+  return is_letter_lc(c)
+}
+
+fn is_letter_lc(c: Str) -> Bool {
+  return is_letter_ld(c)
+}
+
+fn is_letter_ld(c: Str) -> Bool {
+  return is_letter_le(c)
+}
+
+fn is_letter_le(c: Str) -> Bool {
+  return is_letter_lf(c)
+}
+
+fn is_letter_lf(c: Str) -> Bool {
+  return is_letter_lg(c)
+}
+
+fn is_letter_lg(c: Str) -> Bool {
+  return is_letter_lh(c)
+}
+
+fn is_letter_lh(c: Str) -> Bool {
+  return is_letter_li(c)
+}
+
+fn is_letter_li(c: Str) -> Bool {
+  return is_letter_lj(c)
+}
+
+fn is_letter_lj(c: Str) -> Bool {
+  return is_letter_lk(c)
+}
+
+fn is_letter_lk(c: Str) -> Bool {
+  return is_letter_ll(c)
+}
+
+fn is_letter_ll(c: Str) -> Bool {
+  return is_letter_lm(c)
+}
+
+fn is_letter_lm(c: Str) -> Bool {
+  return is_letter_ln(c)
+}
+
+fn is_letter_ln(c: Str) -> Bool {
+  return is_letter_lo(c)
+}
+
+fn is_letter_lo(c: Str) -> Bool {
+  return is_letter_lp(c)
+}
+
+fn is_letter_lp(c: Str) -> Bool {
+  return is_letter_lq(c)
+}
+
+fn is_letter_lq(c: Str) -> Bool {
+  return is_letter_lr(c)
+}
+
+fn is_letter_lr(c: Str) -> Bool {
+  return is_letter_ls(c)
+}
+
+fn is_letter_ls(c: Str) -> Bool {
+  return is_letter_lt(c)
+}
+
+fn is_letter_lt(c: Str) -> Bool {
+  return is_letter_lu(c)
+}
+
+fn is_letter_lu(c: Str) -> Bool {
+  return is_letter_lv(c)
+}
+
+fn is_letter_lv(c: Str) -> Bool {
+  return is_letter_lw(c)
+}
+
+fn is_letter_lw(c: Str) -> Bool {
+  return is_letter_lx(c)
+}
+
+fn is_letter_lx(c: Str) -> Bool {
+  return is_letter_ly(c)
+}
+
+fn is_letter_ly(c: Str) -> Bool {
+  return is_letter_lz(c)
+}
+
+fn is_letter_lz(c: Str) -> Bool {
+  return is_letter_ma(c)
+}
+
+fn is_letter_ma(c: Str) -> Bool {
+  return is_letter_mb(c)
+}
+
+fn is_letter_mb(c: Str) -> Bool {
+  return is_letter_mc(c)
+}
+
+fn is_letter_mc(c: Str) -> Bool {
+  return is_letter_md(c)
+}
+
+fn is_letter_md(c: Str) -> Bool {
+  return is_letter_me(c)
+}
+
+fn is_letter_me(c: Str) -> Bool {
+  return is_letter_mf(c)
+}
+
+fn is_letter_mf(c: Str) -> Bool {
+  return is_letter_mg(c)
+}
+
+fn is_letter_mg(c: Str) -> Bool {
+  return is_letter_mh(c)
+}
+
+fn is_letter_mh(c: Str) -> Bool {
+  return is_letter_mi(c)
+}
+
+fn is_letter_mi(c: Str) -> Bool {
+  return is_letter_mj(c)
+}
+
+fn is_letter_mj(c: Str) -> Bool {
+  return is_letter_mk(c)
+}
+
+fn is_letter_mk(c: Str) -> Bool {
+  return is_letter_ml(c)
+}
+
+fn is_letter_ml(c: Str) -> Bool {
+  return is_letter_mm(c)
+}
+
+fn is_letter_mm(c: Str) -> Bool {
+  return is_letter_mn(c)
+}
+
+fn is_letter_mn(c: Str) -> Bool {
+  return is_letter_mo(c)
+}
+
+fn is_letter_mo(c: Str) -> Bool {
+  return is_letter_mp(c)
+}
+
+fn is_letter_mp(c: Str) -> Bool {
+  return is_letter_mq(c)
+}
+
+fn is_letter_mq(c: Str) -> Bool {
+  return is_letter_mr(c)
+}
+
+fn is_letter_mr(c: Str) -> Bool {
+  return is_letter_ms(c)
+}
+
+fn is_letter_ms(c: Str) -> Bool {
+  return is_letter_mt(c)
+}
+
+fn is_letter_mt(c: Str) -> Bool {
+  return is_letter_mu(c)
+}
+
+fn is_letter_mu(c: Str) -> Bool {
+  return is_

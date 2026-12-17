@@ -1,0 +1,406 @@
+// Integer expression evaluator.
+
+type Tok = Num(Int) | Plus | Minus | Star | Slash | Percent | LParen | RParen
+
+// ---- Lexer ----
+// Returns None if there's any invalid character.
+fn lex(s: Str) -> Opt[List[Tok]] {
+  let toks: List[Tok] = []
+  let i = 0
+  let n = len(s)
+  while i < n {
+    let c = slice(s, i, i + 1)
+    if c == " " {
+      i = i + 1
+    } else if c == "+" {
+      push(toks, Plus())
+      i = i + 1
+    } else if c == "-" {
+      push(toks, Minus())
+      i = i + 1
+    } else if c == "*" {
+      push(toks, Star())
+      i = i + 1
+    } else if c == "/" {
+      push(toks, Slash())
+      i = i + 1
+    } else if c == "%" {
+      push(toks, Percent())
+      i = i + 1
+    } else if c == "(" {
+      push(toks, LParen())
+      i = i + 1
+    } else if c == ")" {
+      push(toks, RParen())
+      i = i + 1
+    } else if is_digit(c) {
+      let j = i
+      while j < n and is_digit(slice(s, j, j + 1)) {
+        j = j + 1
+      }
+      let num = unwrap_or(parse_int(slice(s, i, j)), 0)
+      push(toks, Num(num))
+      i = j
+    } else {
+      return None()
+    }
+  }
+  return Some(toks)
+}
+
+// ---- Parser ----
+// We use a mutable index in a list of length 1 to simulate a cursor.
+// Returns Opt[Int] on success; None on parse error.
+
+fn parse_expr(toks: List[Tok], pos: List[Int]) -> Opt[Int] {
+  let left = parse_term(toks, pos)
+  match left {
+    None => return None(),
+    Some(lv) => {
+      var acc = lv
+      var more = true
+      while more {
+        let p = pos[0]
+        if p < len(toks) {
+          let t = toks[p]
+          match t {
+            Plus => {
+              pos[0] = p + 1
+              let r = parse_term(toks, pos)
+              match r {
+                None => return None(),
+                Some(rv) => acc = acc + rv
+              }
+            }
+            Minus => {
+              pos[0] = p + 1
+              let r = parse_term(toks, pos)
+              match r {
+                None => return None(),
+                Some(rv) => acc = acc - rv
+              }
+            }
+            _ => more = false
+          }
+        } else {
+          more = false
+        }
+      }
+      return Some(acc)
+    }
+  }
+}
+
+fn parse_term(toks: List[Tok], pos: List[Int]) -> Opt[Int] {
+  let left = parse_unary(toks, pos)
+  match left {
+    None => return None(),
+    Some(lv) => {
+      var acc = lv
+      var more = true
+      while more {
+        let p = pos[0]
+        if p < len(toks) {
+          let t = toks[p]
+          match t {
+            Star => {
+              pos[0] = p + 1
+              let r = parse_unary(toks, pos)
+              match r {
+                None => return None(),
+                Some(rv) => acc = acc * rv
+              }
+            }
+            Slash => {
+              pos[0] = p + 1
+              let r = parse_unary(toks, pos)
+              match r {
+                None => return None(),
+                Some(rv) => {
+                  if rv == 0 {
+                    // Signal div0: we can't easily propagate; use a sentinel via fail.
+                    // Instead, evaluate lazily: use a special marker. We'll handle div0
+                    // at a higher level by checking during evaluation. Since we can't
+                    // distinguish, we use fail() with a specific message.
+                    fail("div0")
+                  } else {
+                    acc = quot(acc, rv)
+                  }
+                }
+              }
+            }
+            Percent => {
+              pos[0] = p + 1
+              let r = parse_unary(toks, pos)
+              match r {
+                None => return None(),
+                Some(rv) => {
+                  if rv == 0 {
+                    fail("div0")
+                  } else {
+                    acc = rem(acc, rv)
+                  }
+                }
+              }
+            }
+            _ => more = false
+          }
+        } else {
+          more = false
+        }
+      }
+      return Some(acc)
+    }
+  }
+}
+
+fn parse_unary(toks: List[Tok], pos: List[Int]) -> Opt[Int] {
+  let p = pos[0]
+  if p >= len(toks) {
+    return None()
+  }
+  let t = toks[p]
+  match t {
+    Minus => {
+      pos[0] = p + 1
+      let r = parse_unary(toks, pos)
+      match r {
+        None => return None(),
+        Some(v) => return Some(0 - v)
+      }
+    }
+    _ => return parse_atom(toks, pos)
+  }
+}
+
+fn parse_atom(toks: List[Tok], pos: List[Int]) -> Opt[Int] {
+  let p = pos[0]
+  if p >= len(toks) {
+    return None()
+  }
+  let t = toks[p]
+  match t {
+    Num(n) => {
+      pos[0] = p + 1
+      return Some(n)
+    }
+    LParen => {
+      pos[0] = p + 1
+      let inner = parse_expr(toks, pos)
+      match inner {
+        None => return None(),
+        Some(v) => {
+          let q = pos[0]
+          if q >= len(toks) {
+            return None()
+          }
+          match toks[q] {
+            RParen => {
+              pos[0] = q + 1
+              return Some(v)
+            }
+            _ => return None()
+          }
+        }
+      }
+    }
+    _ => return None()
+  }
+}
+
+// Evaluate a single line. Returns a Str: either the number or "ERR parse"/"ERR div0".
+fn eval_line(line: Str) -> Str {
+  let lexed = lex(line)
+  match lexed {
+    None => return "ERR parse",
+    Some(toks) => {
+      let pos: List[Int] = [0]
+      // We need to detect div0. We'll catch it via a helper that returns Opt.
+      // We can't catch fail(), so instead we pre-scan? No—we must evaluate.
+      // Approach: modify parse to return a special result. Simpler: re-implement
+      // evaluation with a tagged result. But we already wrote parse using fail.
+      // Let's instead wrap: we can't catch. So change strategy: do a separate
+      // evaluation pass that returns Opt[Int] with None meaning div0.
+      // We'll rewrite below with a different function set.
+      return eval_tokens(toks)
+    }
+  }
+}
+
+// ---- Evaluation with explicit error propagation ----
+// We use a result type: Opt[Int] where None = parse error, and a separate
+// flag for div0. Actually let's use a record {ok: Bool, div0: Bool, val: Int}.
+
+type Res = {ok: Bool, div0: Bool, val: Int}
+
+fn ok_res(v: Int) -> Res { return {ok: true, div0: false, val: v} }
+fn err_res() -> Res { return {ok: false, div0: false, val: 0} }
+fn div0_res() -> Res { return {ok: false, div0: true, val: 0} }
+
+fn eval_tokens(toks: List[Tok]) -> Str {
+  let pos: List[Int] = [0]
+  let r = ev_expr(toks, pos)
+  if not r.ok {
+    if r.div0 {
+      return "ERR div0"
+    } else {
+      return "ERR parse"
+    }
+  }
+  if pos[0] != len(toks) {
+    return "ERR parse"
+  }
+  return str(r.val)
+}
+
+fn ev_expr(toks: List[Tok], pos: List[Int]) -> Res {
+  let l = ev_term(toks, pos)
+  if not l.ok {
+    return l
+  }
+  var acc = l.val
+  var more = true
+  while more {
+    let p = pos[0]
+    if p >= len(toks) {
+      more = false
+    } else {
+      let t = toks[p]
+      match t {
+        Plus => {
+          pos[0] = p + 1
+          let r = ev_term(toks, pos)
+          if not r.ok {
+            return r
+          }
+          acc = acc + r.val
+        }
+        Minus => {
+          pos[0] = p + 1
+          let r = ev_term(toks, pos)
+          if not r.ok {
+            return r
+          }
+          acc = acc - r.val
+        }
+        _ => more = false
+      }
+    }
+  }
+  return ok_res(acc)
+}
+
+fn ev_term(toks: List[Tok], pos: List[Int]) -> Res {
+  let l = ev_unary(toks, pos)
+  if not l.ok {
+    return l
+  }
+  var acc = l.val
+  var more = true
+  while more {
+    let p = pos[0]
+    if p >= len(toks) {
+      more = false
+    } else {
+      let t = toks[p]
+      match t {
+        Star => {
+          pos[0] = p + 1
+          let r = ev_unary(toks, pos)
+          if not r.ok {
+            return r
+          }
+          acc = acc * r.val
+        }
+        Slash => {
+          pos[0] = p + 1
+          let r = ev_unary(toks, pos)
+          if not r.ok {
+            return r
+          }
+          if r.val == 0 {
+            return div0_res()
+          }
+          acc = quot(acc, r.val)
+        }
+        Percent => {
+          pos[0] = p + 1
+          let r = ev_unary(toks, pos)
+          if not r.ok {
+            return r
+          }
+          if r.val == 0 {
+            return div0_res()
+          }
+          acc = rem(acc, r.val)
+        }
+        _ => more = false
+      }
+    }
+  }
+  return ok_res(acc)
+}
+
+fn ev_unary(toks: List[Tok], pos: List[Int]) -> Res {
+  let p = pos[0]
+  if p >= len(toks) {
+    return err_res()
+  }
+  let t = toks[p]
+  match t {
+    Minus => {
+      pos[0] = p + 1
+      let r = ev_unary(toks, pos)
+      if not r.ok {
+        return r
+      }
+      return ok_res(0 - r.val)
+    }
+    _ => return ev_atom(toks, pos)
+  }
+}
+
+fn ev_atom(toks: List[Tok], pos: List[Int]) -> Res {
+  let p = pos[0]
+  if p >= len(toks) {
+    return err_res()
+  }
+  let t = toks[p]
+  match t {
+    Num(n) => {
+      pos[0] = p + 1
+      return ok_res(n)
+    }
+    LParen => {
+      pos[0] = p + 1
+      let inner = ev_expr(toks, pos)
+      if not inner.ok {
+        return inner
+      }
+      let q = pos[0]
+      if q >= len(toks) {
+        return err_res()
+      }
+      match toks[q] {
+        RParen => {
+          pos[0] = q + 1
+          return ok_res(inner.val)
+        }
+        _ => return err_res()
+      }
+    }
+    _ => return err_res()
+  }
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    // ignore blank lines: but "blank" means empty after trim? Task says ignore blank lines.
+    // A line with only spaces: treat as blank too? "ignore blank lines" — safest: if trim is empty, skip.
+    if len(trim(line)) == 0 {
+      continue
+    }
+    print(eval_line(line))
+  }
+}

@@ -1,0 +1,122 @@
+[
+ {
+  "input": "",
+  "output": ""
+ },
+ {
+  "input": "STOCK x\n",
+  "output": "ERR unknown sku\n"
+ },
+ {
+  "input": "ADD a 0\nADD a 05\nADD a 5\nSTOCK a\n",
+  "output": "ERR qty\nERR qty\nOK\n5 0\n"
+ },
+ {
+  "input": "ADD a 5\nRESERVE o1 a 5\nRESERVE o2 a 1\nSTOCK a\nSHIP o1\nSTOCK a\nSHIP o1\n",
+  "output": "OK\nOK\nERR insufficient\n0 5\nOK\n0 0\nERR not reserved\n"
+ },
+ {
+  "input": "ADD a 3\nRESERVE o1 a 2\nCANCEL o1\nRESERVE o1 a 1\nCANCEL o1\nSTOCK a\n",
+  "output": "OK\nOK\nOK\nERR order exists\nERR not reserved\n3 0\n"
+ },
+ {
+  "input": "RESERVE o1 b 1\nSHIP zz\nFOO\nADD a\nADD a 2 3\n",
+  "output": "ERR unknown sku\nERR unknown order\nERR bad command\nERR bad command\nERR bad command\n"
+ },
+ {
+  "input": "ADD a 2\nRESERVE o a -1\nRESERVE o a x\nSTOCK a\n",
+  "output": "OK\nERR qty\nERR qty\n2 0\n"
+ },
+ {
+  "input": "SHIP o5\nSTOCK widget\nSTOCK widget\nCANCEL o3\nRESERVE o1 a 10\nADD b 0\nSHIP o4\n",
+  "output": "ERR unknown order\nERR unknown sku\nERR unknown sku\nERR unknown order\nERR unknown sku\nERR qty\nERR unknown order\n"
+ },
+ {
+  "input": "SHIP o0\nSHIP o2\nSHIP o4\nRESERVE o4 b 9\nADD b 0\n",
+  "output": "ERR unknown order\nERR unknown order\nERR unknown order\nERR unknown sku\nERR qty\n"
+ },
+ {
+  "input": "RESERVE o0 b 5\nSTOCK widget\nADD a 8\nADD a 0\nSTOCK widget\nCANCEL o4\nRESERVE o3 widget 6\nSTOCK a\nCANCEL o4\nSTOCK b\nSTOCK widget\nRESERVE o3 b 7\nSHIP o2\nSTOCK a\nRESERVE o0 widget 8\nRESERVE o2 a 1\nCANCEL o4\nADD b 10\nSHIP o0\nRESERVE o2 a 8\nSTOCK a\n",
+  "output": "ERR unknown sku\nERR unknown sku\nOK\nERR qty\nERR unknown sku\nERR unknown order\nERR unknown sku\n8 0\nERR unknown order\nERR unknown sku\nERR unknown sku\nERR unknown sku\nERR unknown order\n8 0\nERR unknown sku\nOK\nERR unknown order\nOK\nERR unknown order\nERR order exists\n7 1\n"
+ },
+ {
+  "input": "RESERVE o0 a 3\nCANCEL o4\nRESERVE o3 b 3\nCANCEL o2\nSTOCK widget\nSHIP o5\nSTOCK a\nSTOCK b\nRESERVE o4 b 2\nADD a 17\nADD a 0\n",
+  "output": "ERR unknown sku\nERR unknown order\nERR unknown sku\nERR unknown order\nERR unknown sku\nERR unknown order\nERR unknown sku\nERR unknown sku\nERR unknown sku\nOK\nERR qty\n"
+ },
+ {
+  "input": "CANCEL o1\nRESERVE o1 a 1\nRESERVE o2 b 12\nRESERVE o0 b 7\nSTOCK b\nRESERVE o2 a 8\nSTOCK a\nRESERVE o5 widget 1\nADD b 0\nSHIP o1\nSHIP o5\nSHIP o4\nADD b 0\nRESERVE o0 b 9\nSHIP o0\nRESERVE o5 b 12\n",
+  "output": "ERR unknown order\nERR unknown sku\nERR unknown sku\nERR unknown sku\nERR unknown sku\nERR unknown sku\nERR unknown sku\nERR unknown sku\nERR qty\nERR unknown order\nERR unknown order\nERR unknown order\nERR qty\nERR unknown sku\nERR unknown order\nERR unknown sku\n"
+ },
+ {
+  "input": "RESERVE o4 b 7\nSTOCK b\nSTOCK widget\nSTOCK widget\nSTOCK a\nSTOCK widget\nSTOCK b\nSTOCK b\nRESERVE o5 b 7\nCANCEL o1\nCANCEL o3\nRESERVE o1 a 10\nADD widget 7\nRESERVE o1 a 12\nRESERVE o5 a 2\nADD a 0\nSHIP o5\nADD widget 0\nSHIP o4\nRESERVE o5 b 3\nADD widget 19\nCANCEL o2\n",
+  "output": "ERR unknown sku\nERR unknown sku\nERR unknown sku\nERR unknown sku\nERR unknown sku\nERR unknown sku\nERR unknown sku\nERR unknown sku\nERR unknown sku\nERR unknown order\nERR unknown order\nERR unknown sku\nOK\nERR unknown sku\nERR unknown sku\nERR qty\nERR unknown order\nERR qty\nERR unknown order\nERR unknown sku\nOK\nERR unknown order\n"
+ },
+ {
+  "input": "ADD a 5\nADD widget 0\nADD b 6\nSTOCK widget\nCANCEL o4\nCANCEL o1\nCANCEL o3\nSTOCK widget\nSHIP o4\nRESERVE o2 widget 7\nSHIP o5\nSHIP o4\nRESERVE o0 a 7\nRESERVE o5 widget 10\nADD widget 0\nRESERVE o5 b 8\nCANCEL o1\nCANCEL o5\nADD widget 1\nSTOCK a\n",
+  "output": "OK\nERR qty\nOK\nERR unknown sku\nERR unknown order\nERR unknown order\nERR unknown order\nERR unknown sku\nERR unknown order\nERR unknown sku\nERR unknown order\nERR unknown order\nERR insufficient\nERR unknown sku\nERR qty\nERR insufficient\nERR unknown order\nERR unknown order\nOK\n5 0\n"
+ },
+ {
+  "input": "RESERVE o1 b 10\nADD widget 11\nCANCEL o2\nRESERVE o3 widget 12\nSTOCK widget\nRESERVE o1 b 6\nSTOCK a\nCANCEL o0\nSTOCK widget\nRESERVE o1 widget 1\nRESERVE o5 b 4\nADD widget 8\nSHIP o2\nSTOCK a\nRESERVE o2 a 2\nSTOCK a\nADD a 0\nCANCEL o4\nADD widget 12\nRESERVE o3 a 7\nCANCEL o5\nADD a 0\nADD b 6\nADD a 0\nADD b 12\nSTOCK b\nSTOCK a\nADD a 0\nADD b 5\nSHIP o0\nADD a 2\nADD widget 0\nSHIP o3\nRESERVE o5 widget 3\nSHIP o2\n",
+  "output": "ERR unknown sku\nOK\nERR unknown order\nERR insufficient\n11 0\nERR unknown sku\nERR unknown sku\nERR unknown order\n11 0\nOK\nERR unknown sku\nOK\nERR unknown order\nERR unknown sku\nERR unknown sku\nERR unknown sku\nERR qty\nERR unknown order\nOK\nERR unknown sku\nERR unknown order\nERR qty\nOK\nERR qty\nOK\n18 0\nERR unknown sku\nERR qty\nOK\nERR unknown order\nOK\nERR qty\nERR unknown order\nOK\nERR unknown order\n"
+ },
+ {
+  "input": "RESERVE o0 b 6\nSHIP o1\nRESERVE o3 b 4\nSHIP o4\nRESERVE o3 widget 9\nRESERVE o5 a 7\nADD widget 13\nADD a 0\nADD a 0\nADD widget 0\nSTOCK widget\nSHIP o1\nADD widget 0\nADD b 17\nADD a 0\nADD b 2\nSTOCK widget\nRESERVE o3 widget 12\nADD a 13\nRESERVE o3 b 7\nCANCEL o4\nSHIP o5\nCANCEL o3\nADD a 0\nADD a 0\nSTOCK a\nADD widget 0\nSHIP o0\nSTOCK a\nSHIP o4\nSTOCK a\nADD a 0\nCANCEL o1\nADD a 0\nRESERVE o5 widget 8\nSHIP o4\n",
+  "output": "ERR unknown sku\nERR unknown order\nERR unknown sku\nERR unknown order\nERR unknown sku\nERR unknown sku\nOK\nERR qty\nERR qty\nERR qty\n13 0\nERR unknown order\nERR qty\nOK\nERR qty\nOK\n13 0\nOK\nOK\nERR order exists\nERR unknown order\nERR unknown order\nOK\nERR qty\nERR qty\n13 0\nERR qty\nERR unknown order\n13 0\nERR unknown order\n13 0\nERR qty\nERR unknown order\nERR qty\nOK\nERR unknown order\n"
+ },
+ {
+  "input": "ADD a 0\nRESERVE o4 a 4\nADD widget 11\nSTOCK b\nSTOCK b\nSTOCK a\nADD b 16\nADD b 0\nSTOCK widget\nCANCEL o5\nADD widget 9\nRESERVE o5 widget 8\nRESERVE o0 b 9\nRESERVE o2 a 7\nRESERVE o1 b 11\nADD b 16\nSTOCK widget\nADD widget 11\nADD a 0\nADD widget 0\nRESERVE o1 widget 7\nSHIP o1\nRESERVE o4 b 12\nADD widget 0\nCANCEL o2\nRESERVE o5 widget 6\nADD a 0\nRESERVE o0 b 4\nSTOCK widget\nADD b 5\nRESERVE o2 widget 12\nSTOCK b\nADD a 18\n",
+  "output": "ERR qty\nERR unknown sku\nOK\nERR unknown sku\nERR unknown sku\nERR unknown sku\nOK\nERR qty\n11 0\nERR unknown order\nOK\nOK\nOK\nERR unknown sku\nERR insufficient\nOK\n12 8\nOK\nERR qty\nERR qty\nOK\nOK\nOK\nERR qty\nERR unknown order\nERR order exists\nERR qty\nERR order exists\n16 8\nOK\nOK\n16 21\nOK\n"
+ },
+ {
+  "input": "SHIP o0\nADD b 16\nADD b 2\nSTOCK a\nCANCEL o4\nSTOCK b\nSTOCK widget\nSTOCK widget\nSTOCK a\nRESERVE o5 b 12\nSTOCK widget\nSHIP o0\nSHIP o1\nSHIP o3\n",
+  "output": "ERR unknown order\nOK\nOK\nERR unknown sku\nERR unknown order\n18 0\nERR unknown sku\nERR unknown sku\nERR unknown sku\nOK\nERR unknown sku\nERR unknown order\nERR unknown order\nERR unknown order\n"
+ },
+ {
+  "input": "ADD widget 19\nADD b 0\nSHIP o5\nSHIP o3\nSTOCK widget\nADD b 0\nSTOCK a\nADD widget 18\nADD a 16\nRESERVE o3 b 11\nSTOCK a\nSHIP o4\nRESERVE o4 b 9\nSTOCK b\nRESERVE o4 a 6\nRESERVE o1 widget 5\nSTOCK widget\nSHIP o0\nSTOCK widget\nRESERVE o4 b 1\nSTOCK widget\nRESERVE o0 b 3\nSHIP o2\nADD a 0\n",
+  "output": "OK\nERR qty\nERR unknown order\nERR unknown order\n19 0\nERR qty\nERR unknown sku\nOK\nOK\nERR unknown sku\n16 0\nERR unknown order\nERR unknown sku\nERR unknown sku\nOK\nOK\n32 5\nERR unknown order\n32 5\nERR order exists\n32 5\nERR unknown sku\nERR unknown order\nERR qty\n"
+ },
+ {
+  "input": "SHIP o4\nADD b 0\nSHIP o5\nSHIP o3\nADD widget 17\nSHIP o4\nADD b 6\nRESERVE o4 a 4\nADD widget 0\nCANCEL o4\nRESERVE o1 a 6\nADD a 15\nSTOCK b\nCANCEL o3\nSTOCK a\nADD a 0\nADD b 0\nRESERVE o5 b 7\nRESERVE o3 b 9\nADD widget 16\nSTOCK widget\nADD a 6\nADD b 11\nADD b 20\nSHIP o3\nCANCEL o4\nSHIP o5\nADD a 19\nSTOCK a\nADD widget 0\nADD b 4\nSHIP o0\nADD b 0\nSTOCK widget\nRESERVE o2 a 12\nSTOCK b\nSHIP o1\n",
+  "output": "ERR unknown order\nERR qty\nERR unknown order\nERR unknown order\nOK\nERR unknown order\nOK\nERR unknown sku\nERR qty\nERR unknown order\nERR unknown sku\nOK\n6 0\nERR unknown order\n15 0\nERR qty\nERR qty\nERR insufficient\nERR insufficient\nOK\n33 0\nOK\nOK\nOK\nERR unknown order\nERR unknown order\nERR unknown order\nOK\n40 0\nERR qty\nOK\nERR unknown order\nERR qty\n33 0\nOK\n41 0\nERR unknown order\n"
+ },
+ {
+  "input": "STOCK b\nADD a 4\nRESERVE o3 b 5\nADD a 0\n",
+  "output": "ERR unknown sku\nOK\nERR unknown sku\nERR qty\n"
+ },
+ {
+  "input": "RESERVE o5 widget 10\nRESERVE o5 a 7\nRESERVE o2 a 10\nRESERVE o3 widget 9\nADD b 5\nSTOCK widget\nADD widget 0\nCANCEL o5\nRESERVE o5 widget 5\nADD b 9\n",
+  "output": "ERR unknown sku\nERR unknown sku\nERR unknown sku\nERR unknown sku\nOK\nERR unknown sku\nERR qty\nERR unknown order\nERR unknown sku\nOK\n"
+ },
+ {
+  "input": "STOCK a\nRESERVE o5 widget 3\nCANCEL o2\nSTOCK b\nCANCEL o0\nSHIP o2\nADD a 0\nCANCEL o3\nSHIP o5\nADD a 0\nSHIP o2\nSTOCK widget\nRESERVE o1 b 3\nRESERVE o0 widget 5\nADD widget 0\nSHIP o2\nRESERVE o5 widget 5\nSHIP o3\nSHIP o2\nRESERVE o1 b 11\nSTOCK a\nADD a 0\nRESERVE o1 widget 10\nADD b 13\nRESERVE o5 a 7\nSHIP o4\n",
+  "output": "ERR unknown sku\nERR unknown sku\nERR unknown order\nERR unknown sku\nERR unknown order\nERR unknown order\nERR qty\nERR unknown order\nERR unknown order\nERR qty\nERR unknown order\nERR unknown sku\nERR unknown sku\nERR unknown sku\nERR qty\nERR unknown order\nERR unknown sku\nERR unknown order\nERR unknown order\nERR unknown sku\nERR unknown sku\nERR qty\nERR unknown sku\nOK\nERR unknown sku\nERR unknown order\n"
+ },
+ {
+  "input": "SHIP o3\nSTOCK a\nADD widget 0\nRESERVE o2 b 8\nADD a 11\nCANCEL o4\n",
+  "output": "ERR unknown order\nERR unknown sku\nERR qty\nERR unknown sku\nOK\nERR unknown order\n"
+ },
+ {
+  "input": "STOCK widget\nCANCEL o0\nCANCEL o4\nSHIP o5\nSTOCK a\nRESERVE o5 a 11\nRESERVE o5 a 8\nRESERVE o0 a 12\nRESERVE o0 b 7\nSTOCK widget\nCANCEL o2\nSTOCK widget\nCANCEL o2\nRESERVE o2 b 11\nRESERVE o2 b 9\nADD widget 0\nADD a 0\nADD a 19\n",
+  "output": "ERR unknown sku\nERR unknown order\nERR unknown order\nERR unknown order\nERR unknown sku\nERR unknown sku\nERR unknown sku\nERR unknown sku\nERR unknown sku\nERR unknown sku\nERR unknown order\nERR unknown sku\nERR unknown order\nERR unknown sku\nERR unknown sku\nERR qty\nERR qty\nOK\n"
+ },
+ {
+  "input": "CANCEL o2\nRESERVE o4 widget 8\nRESERVE o2 widget 10\nRESERVE o3 a 5\nSHIP o2\nCANCEL o5\nADD a 17\nRESERVE o0 b 12\nSTOCK b\nRESERVE o5 a 6\nRESERVE o4 b 11\nADD a 6\nSHIP o2\nSHIP o2\nSHIP o5\nADD widget 0\nADD a 6\nRESERVE o0 b 12\nSTOCK a\nRESERVE o1 widget 5\nADD widget 0\nSHIP o0\nADD a 13\nSTOCK a\nRESERVE o5 a 7\nCANCEL o3\nSHIP o5\nSHIP o2\nSTOCK widget\nSTOCK b\nCANCEL o5\nRESERVE o2 b 10\nRESERVE o5 b 7\nADD b 0\nSHIP o3\n",
+  "output": "ERR unknown order\nERR unknown sku\nERR unknown sku\nERR unknown sku\nERR unknown order\nERR unknown order\nOK\nERR unknown sku\nERR unknown sku\nOK\nERR unknown sku\nOK\nERR unknown order\nERR unknown order\nOK\nERR qty\nOK\nERR unknown sku\n23 0\nERR unknown sku\nERR qty\nERR unknown order\nOK\n36 0\nERR order exists\nERR unknown order\nERR not reserved\nERR unknown order\nERR unknown sku\nERR unknown sku\nERR not reserved\nERR unknown sku\nERR order exists\nERR qty\nERR unknown order\n"
+ },
+ {
+  "input": "RESERVE o2 widget 11\nSHIP o5\nSHIP o2\nRESERVE o1 a 6\nSTOCK b\nSHIP o4\nRESERVE o4 a 1\nSHIP o5\nRESERVE o4 widget 12\nRESERVE o1 a 4\nSTOCK b\nADD b 0\nCANCEL o3\nADD widget 4\nSHIP o0\nCANCEL o2\nSTOCK widget\nADD a 0\nSHIP o1\nCANCEL o1\nADD widget 14\nRESERVE o2 b 10\nRESERVE o4 b 2\nRESERVE o4 widget 8\nADD a 0\n",
+  "output": "ERR unknown sku\nERR unknown order\nERR unknown order\nERR unknown sku\nERR unknown sku\nERR unknown order\nERR unknown sku\nERR unknown order\nERR unknown sku\nERR unknown sku\nERR unknown sku\nERR qty\nERR unknown order\nOK\nERR unknown order\nERR unknown order\n4 0\nERR qty\nERR unknown order\nERR unknown order\nOK\nERR unknown sku\nERR unknown sku\nOK\nERR qty\n"
+ },
+ {
+  "input": "CANCEL o3\nSHIP o2\nRESERVE o0 a 2\nSTOCK widget\nADD a 0\nSHIP o1\nADD widget 0\nCANCEL o1\nRESERVE o1 widget 9\nADD b 0\nSTOCK widget\nRESERVE o3 widget 12\n",
+  "output": "ERR unknown order\nERR unknown order\nERR unknown sku\nERR unknown sku\nERR qty\nERR unknown order\nERR qty\nERR unknown order\nERR unknown sku\nERR qty\nERR unknown sku\nERR unknown sku\n"
+ },
+ {
+  "input": "RESERVE o2 b 3\nSTOCK a\nRESERVE o0 widget 6\nSTOCK a\nADD b 0\nRESERVE o1 widget 1\nSHIP o2\nADD b 0\nRESERVE o0 widget 8\nADD a 0\nADD a 20\nADD widget 12\nSHIP o0\nADD widget 0\nADD b 5\nADD a 0\nSTOCK b\nSTOCK b\nRESERVE o3 a 6\nRESERVE o3 b 11\nSHIP o4\nSHIP o1\nSTOCK a\nADD widget 7\nSTOCK a\nSHIP o1\nADD widget 12\nADD a 0\nRESERVE o5 a 3\nSHIP o4\nSTOCK b\nSHIP o0\nSTOCK b\nRESERVE o1 a 12\nRESERVE o3 widget 4\n",
+  "output": "ERR unknown sku\nERR unknown sku\nERR unknown sku\nERR unknown sku\nERR qty\nERR unknown sku\nERR unknown order\nERR qty\nERR unknown sku\nERR qty\nOK\nOK\nERR unknown order\nERR qty\nOK\nERR qty\n5 0\n5 0\nOK\nERR order exists\nERR unknown order\nERR unknown order\n14 6\nOK\n14 6\nERR unknown order\nOK\nERR qty\nOK\nERR unknown order\n5 0\nERR unknown order\n5 0\nERR insufficient\nERR order exists\n"
+ },
+ {
+  "input": "SHIP o2\nADD a 0\nSTOCK a\nSHIP o1\nRESERVE o1 widget 11\nRESERVE o0 a 2\nADD a 11\nSTOCK a\nSTOCK b\nRESERVE o2 widget 4\nSTOCK b\nADD widget 0\nRESERVE o0 b 1\nSTOCK a\nSHIP o1\nSHIP o4\nADD a 0\nADD widget 0\nSHIP o1\nSHIP o1\nRESERVE o1 a 5\nADD widget 0\nCANCEL o5\nSHIP o5\nADD b 0\nSTOCK b\nRESERVE o3 widget 9\nSHIP o3\nADD widget 2\nADD a 0\nSTOCK widget\n",
+  "output": "ERR unknown order\nERR qty\nERR unknown sku\nERR unknown order\nERR unknown sku\nERR unknown sku\nOK\n11 0\nERR unknown sku\nERR unknown sku\nERR unknown sku\nERR qty\nERR unknown sku\n11 0\nERR unknown order\nERR unknown order\nERR qty\nERR qty\nERR unknown order\nERR unknown order\nOK\nERR qty\nERR unknown order\nERR unknown order\nERR qty\nERR unknown sku\nERR unknown sku\nERR unknown order\nOK\nERR qty\n2 0\n"
+ }
+]

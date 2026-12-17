@@ -1,0 +1,138 @@
+type ParsedLine = {name: Str, deps: List[Str]}
+type Graph = {names: List[Str], deps: Map[Str, List[Str]]}
+
+fn parse_line(line: Str) -> Opt[ParsedLine]
+  requires true
+{
+  let t = trim(line)
+  if len(t) == 0 { return None }
+  let colon = find(t, ":")
+  if colon < 0 { return None }
+  let name = trim(slice(t, 0, colon))
+  if len(name) == 0 { return None }
+  let rest = trim(slice(t, colon + 1, len(t)))
+  let deps = words(rest)
+  return Some({name: name, deps: deps})
+}
+
+fn add_task(names: List[Str], name: Str)
+  requires true
+{
+  if not contains(names, name) {
+    push(names, name)
+  }
+}
+
+fn build_graph(lines: List[Str]) -> Graph
+  requires true
+{
+  var names: List[Str] = []
+  var deps: Map[Str, List[Str]] = {}
+  for line in lines {
+    let p = parse_line(line)
+    match p {
+      Some(rec) => {
+        add_task(names, rec.name)
+        if not has(deps, rec.name) {
+          deps[rec.name] = []
+        }
+        for d in rec.deps {
+          add_task(names, d)
+          if not has(deps, rec.name) {
+            deps[rec.name] = []
+          }
+          let cur = deps[rec.name]
+          if not contains(cur, d) {
+            push(cur, d)
+          }
+        }
+      }
+      None => {}
+    }
+  }
+  for n in names {
+    if not has(deps, n) {
+      deps[n] = []
+    }
+  }
+  return {names: names, deps: deps}
+}
+
+fn topo(names: List[Str], deps: Map[Str, List[Str]]) -> Opt[List[Str]]
+  requires true
+{
+  var indeg: Map[Str, Int] = {}
+  for n in names {
+    indeg[n] = 0
+  }
+  for n in names {
+    let ds = deps[n]
+    for d in ds {
+      indeg[n] = indeg[n] + 1
+    }
+  }
+  var rdeps: Map[Str, List[Str]] = {}
+  for n in names {
+    rdeps[n] = []
+  }
+  for n in names {
+    let ds = deps[n]
+    for d in ds {
+      push(rdeps[d], n)
+    }
+  }
+  var ready: List[Str] = []
+  for n in names {
+    if indeg[n] == 0 {
+      push(ready, n)
+    }
+  }
+  var result: List[Str] = []
+  while len(ready) > 0 {
+    let s = sort(ready)
+    let pick = s[0]
+    var new_ready: List[Str] = []
+    var skipped = false
+    for x in ready {
+      if not skipped and x == pick {
+        skipped = true
+      } else {
+        push(new_ready, x)
+      }
+    }
+    ready = new_ready
+    push(result, pick)
+    let rs = rdeps[pick]
+    for r in rs {
+      indeg[r] = indeg[r] - 1
+      if indeg[r] == 0 {
+        push(ready, r)
+      }
+    }
+  }
+  if len(result) != len(names) {
+    return None
+  }
+  return Some(result)
+}
+
+fn main() io {
+  let lines = read_lines()
+  let g = build_graph(lines)
+  let r = topo(g.names, g.deps)
+  match r {
+    Some(order) => {
+      for n in order {
+        print(n)
+      }
+    }
+    None => {
+      print("CYCLE")
+    }
+  }
+}
+
+example parse_line("build: compile test") == Some({name: "build", deps: ["compile", "test"]})
+example parse_line("compile:") == Some({name: "compile", deps: []})
+example parse_line("") == None
+example parse_line("   ") == None

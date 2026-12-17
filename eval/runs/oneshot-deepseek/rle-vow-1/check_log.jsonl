@@ -1,0 +1,2 @@
+{"ts": 1797465591.191465, "static_ok": false, "static_s": 0.017, "passed": 0, "total": 1, "src_bytes": 2708, "diag": "error[E260] at solution.vow:15:5: cannot assign to 'out', declared with let\n  fix: declare it with var out = ...\n1 error; nothing was run\n"}
+{"ts": 1797465593.968794, "static_ok": false, "static_s": 0.017, "passed": 0, "total": 1, "src_bytes": 2708, "diag": "error[E260] at solution.vow:16:5: cannot assign to 'i', declared with let\n  fix: declare it with var i = ...\n1 error; nothing was run\n"}

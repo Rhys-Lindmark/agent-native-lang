@@ -1,0 +1,2 @@
+{"ts": 1797465555.69388, "static_ok": false, "static_s": 0.015, "passed": 0, "total": 2, "src_bytes": 2935, "diag": "error[E123] at solution.vow:60:16: expected an expression but found ')'\n1 error; nothing was run\n"}
+{"ts": 1797465561.033489, "static_ok": false, "static_s": 0.016, "passed": 0, "total": 2, "src_bytes": 2946, "diag": "error[E124] at solution.vow:76:3: expected fn, type, law or example at top level but found '=='\n  fix: statements go inside fn main() io { ... }\n1 error; nothing was run\n"}

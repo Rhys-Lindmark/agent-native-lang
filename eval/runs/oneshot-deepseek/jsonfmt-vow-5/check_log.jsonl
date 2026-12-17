@@ -1,0 +1,2 @@
+{"ts": 1797465567.38512, "static_ok": false, "static_s": 0.016, "passed": 0, "total": 2, "src_bytes": 10518, "diag": "error[E110] at solution.vow:74:23: expected '{' but found 'xD800'\n  fix: blocks are written { ... }\n1 error; nothing was run\n"}
+{"ts": 1797465575.3252149, "static_ok": false, "static_s": 0.019, "passed": 0, "total": 2, "src_bytes": 9480, "diag": "error[E206] at solution.vow:12:1: function 'is_digit' is already defined (built-in)\n  fix: rename it\n1 error; nothing was run\n"}

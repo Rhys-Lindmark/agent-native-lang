@@ -1,0 +1,401 @@
+// JSON canonicalizer in Vow
+
+type JVal = JNull | JBool(Bool) | JNum(Str) | JStr(Str) | JArr(List[JVal]) | JObj(List[Pair])
+
+type Pair = {key: Str, val: JVal}
+
+// ---------- String decoding ----------
+
+fn hex_val(c: Str) -> Int {
+  let o = ord(c)
+  if o >= 48 and o <= 57 { return o - 48 }
+  if o >= 97 and o <= 102 { return o - 87 }
+  if o >= 65 and o <= 70 { return o - 55 }
+  return -1
+}
+
+fn is_hex(c: Str) -> Bool {
+  return hex_val(c) >= 0
+}
+
+// Parse 4 hex digits starting at index i, return [value, nextIndex] or None
+fn parse_hex4(s: Str, i: Int) -> Opt[List[Int]] {
+  if i + 4 > len(s) { return None }
+  var v = 0
+  for k in range(i, i + 4) {
+    let h = hex_val(s[k])
+    if h < 0 { return None }
+    v = v * 16 + h
+  }
+  return Some([v, i + 4])
+}
+
+// Decode a JSON string body (between quotes) from s[i..j), returns Opt[Str]
+fn decode_string(s: Str, i: Int, j: Int) -> Opt[Str] {
+  var out: List[Str] = []
+  var k = i
+  while k < j {
+    let c = s[k]
+    if c == "\\" {
+      if k + 1 >= j { return None }
+      let e = s[k + 1]
+      if e == "\"" { push(out, "\""); k = k + 2 }
+      else if e == "\\" { push(out, "\\"); k = k + 2 }
+      else if e == "/" { push(out, "/"); k = k + 2 }
+      else if e == "b" { push(out, chr(8)); k = k + 2 }
+      else if e == "f" { push(out, chr(12)); k = k + 2 }
+      else if e == "n" { push(out, chr(10)); k = k + 2 }
+      else if e == "r" { push(out, chr(13)); k = k + 2 }
+      else if e == "t" { push(out, chr(9)); k = k + 2 }
+      else if e == "u" {
+        let r1 = parse_hex4(s, k + 2)
+        if not is_some(r1) { return None }
+        let v1 = unwrap_or(r1, [0, 0])
+        let cp1 = v1[0]
+        var next = v1[1]
+        if cp1 >= 0xD800 and cp1 <= 0xDBFF {
+          // high surrogate: need low surrogate
+          if next + 6 > j { return None }
+          if s[next] != "\\" or s[next + 1] != "u" { return None }
+          let r2 = parse_hex4(s, next + 2)
+          if not is_some(r2) { return None }
+          let v2 = unwrap_or(r2, [0, 0])
+          let cp2 = v2[0]
+          if cp2 < 0xDC00 or cp2 > 0xDFFF { return None }
+          let combined = 0x10000 + (cp1 - 0xD800) * 0x400 + (cp2 - 0xDC00)
+          push(out, chr(combined))
+          k = v2[1]
+        } else if cp1 >= 0xDC00 and cp1 <= 0xDFFF {
+          // lone low surrogate: keep as-is (will be escaped on output)
+          push(out, chr(cp1))
+          k = next
+        } else {
+          push(out, chr(cp1))
+          k = next
+        }
+      } else {
+        return None
+      }
+    } else {
+      let o = ord(c)
+      if o < 0x20 { return None }
+      push(out, c)
+      k = k + 1
+    }
+  }
+  return Some(join(out, ""))
+}
+
+// ---------- Number parsing ----------
+
+// Parse a JSON number starting at i. Return [numText, nextIndex] or None.
+fn parse_number(s: Str, i: Int) -> Opt[List[Any]] {
+  // We'll return as [Str, Int] but Vow doesn't have Any. Use a wrapper.
+  return None
+}
+
+// Since Vow lacks Any, use a record for results.
+type NumRes = {text: Str, next: Int}
+type ParseRes = {val: JVal, next: Int}
+type StrRes = {text: Str, next: Int}
+
+fn parse_number2(s: Str, i: Int) -> Opt[NumRes] {
+  let n = len(s)
+  var k = i
+  if k < n and s[k] == "-" { k = k + 1 }
+  if k >= n { return None }
+  if s[k] == "0" {
+    k = k + 1
+  } else if s[k] >= "1" and s[k] <= "9" {
+    k = k + 1
+    while k < n and s[k] >= "0" and s[k] <= "9" { k = k + 1 }
+  } else {
+    return None
+  }
+  if k < n and s[k] == "." {
+    k = k + 1
+    if k >= n or not (s[k] >= "0" and s[k] <= "9") { return None }
+    while k < n and s[k] >= "0" and s[k] <= "9" { k = k + 1 }
+  }
+  if k < n and (s[k] == "e" or s[k] == "E") {
+    k = k + 1
+    if k < n and (s[k] == "+" or s[k] == "-") { k = k + 1 }
+    if k >= n or not (s[k] >= "0" and s[k] <= "9") { return None }
+    while k < n and s[k] >= "0" and s[k] <= "9" { k = k + 1 }
+  }
+  return Some({text: slice(s, i, k), next: k})
+}
+
+// ---------- Value parsing ----------
+
+fn is_ws(c: Str) -> Bool {
+  return c == " " or c == "\t" or c == "\r" or c == "\n"
+}
+
+fn skip_ws(s: Str, i: Int) -> Int {
+  var k = i
+  while k < len(s) and is_ws(s[k]) { k = k + 1 }
+  return k
+}
+
+// Parse a JSON value at position i. Returns Opt[ParseRes].
+fn parse_value(s: Str, i: Int) -> Opt[ParseRes] {
+  let n = len(s)
+  let k = skip_ws(s, i)
+  if k >= n { return None }
+  let c = s[k]
+  if c == "{" {
+    return parse_object(s, k + 1)
+  }
+  if c == "[" {
+    return parse_array(s, k + 1)
+  }
+  if c == "\"" {
+    return parse_str_tok(s, k + 1)
+  }
+  if c == "t" {
+    if k + 4 <= n and slice(s, k, k + 4) == "true" {
+      return Some({val: JBool(true), next: k + 4})
+    }
+    return None
+  }
+  if c == "f" {
+    if k + 5 <= n and slice(s, k, k + 5) == "false" {
+      return Some({val: JBool(false), next: k + 5})
+    }
+    return None
+  }
+  if c == "n" {
+    if k + 4 <= n and slice(s, k, k + 4) == "null" {
+      return Some({val: JNull, next: k + 4})
+    }
+    return None
+  }
+  if c == "-" or (c >= "0" and c <= "9") {
+    let r = parse_number2(s, k)
+    if not is_some(r) { return None }
+    let nr = unwrap_or(r, {text: "", next: 0})
+    return Some({val: JNum(nr.text), next: nr.next})
+  }
+  return None
+}
+
+fn parse_str_tok(s: Str, i: Int) -> Opt[ParseRes] {
+  // i points just after opening quote
+  let n = len(s)
+  var k = i
+  while k < n {
+    let c = s[k]
+    if c == "\\" {
+      k = k + 2
+    } else if c == "\"" {
+      let dec = decode_string(s, i, k)
+      if not is_some(dec) { return None }
+      return Some({val: JStr(unwrap_or(dec, "")), next: k + 1})
+    } else {
+      k = k + 1
+    }
+  }
+  return None
+}
+
+fn parse_array(s: Str, i: Int) -> Opt[ParseRes] {
+  let n = len(s)
+  var elems: List[JVal] = []
+  var k = skip_ws(s, i)
+  if k < n and s[k] == "]" {
+    return Some({val: JArr(elems), next: k + 1})
+  }
+  while true {
+    let r = parse_value(s, k)
+    if not is_some(r) { return None }
+    let pr = unwrap_or(r, {val: JNull, next: 0})
+    push(elems, pr.val)
+    k = skip_ws(s, pr.next)
+    if k >= n { return None }
+    if s[k] == "," {
+      k = skip_ws(s, k + 1)
+      // trailing comma check: next must be start of a value
+      if k >= n { return None }
+      if s[k] == "]" { return None }
+    } else if s[k] == "]" {
+      return Some({val: JArr(elems), next: k + 1})
+    } else {
+      return None
+    }
+  }
+  return None
+}
+
+fn parse_object(s: Str, i: Int) -> Opt[ParseRes] {
+  let n = len(s)
+  var pairs: List[Pair] = []
+  var k = skip_ws(s, i)
+  if k < n and s[k] == "}" {
+    return Some({val: JObj(pairs), next: k + 1})
+  }
+  while true {
+    if k >= n or s[k] != "\"" { return None }
+    let kr = parse_str_tok(s, k + 1)
+    if not is_some(kr) { return None }
+    let kres = unwrap_or(kr, {val: JNull, next: 0})
+    let key = match kres.val { JStr(x) => x, _ => "" }
+    k = skip_ws(s, kres.next)
+    if k >= n or s[k] != ":" { return None }
+    k = skip_ws(s, k + 1)
+    let vr = parse_value(s, k)
+    if not is_some(vr) { return None }
+    let vres = unwrap_or(vr, {val: JNull, next: 0})
+    push(pairs, {key: key, val: vres.val})
+    k = skip_ws(s, vres.next)
+    if k >= n { return None }
+    if s[k] == "," {
+      k = skip_ws(s, k + 1)
+      if k >= n { return None }
+      if s[k] == "}" { return None }
+    } else if s[k] == "}" {
+      return Some({val: JObj(pairs), next: k + 1})
+    } else {
+      return None
+    }
+  }
+  return None
+}
+
+// ---------- Object deduplication (last wins) ----------
+
+fn dedup_pairs(pairs: List[Pair]) -> List[Pair] {
+  // Build a map from key -> last value, then produce a list.
+  // Map iteration preserves insertion order; but we need last value.
+  // We'll do: iterate, record last index for each key.
+  var m: Map[Str, JVal] = {}
+  for p in pairs {
+    m[p.key] = p.val
+  }
+  var out: List[Pair] = []
+  for key in keys(m) {
+    push(out, {key: key, val: get_or(m, key, JNull)})
+  }
+  return out
+}
+
+// ---------- Output ----------
+
+fn hex4(n: Int) -> Str {
+  let digits = "0123456789abcdef"
+  let d1 = quot(n, 4096)
+  let d2 = quot(rem(n, 4096), 256)
+  let d3 = quot(rem(n, 256), 16)
+  let d4 = rem(n, 16)
+  return join([digits[d1], digits[d2], digits[d3], digits[d4]], "")
+}
+
+fn encode_string(s: Str) -> Str {
+  var out: List[Str] = []
+  push(out, "\"")
+  for c in chars(s) {
+    let o = ord(c)
+    if c == "\"" { push(out, "\\\"") }
+    else if c == "\\" { push(out, "\\\\") }
+    else if o == 10 { push(out, "\\n") }
+    else if o == 9 { push(out, "\\t") }
+    else if o == 13 { push(out, "\\r") }
+    else if o < 0x20 { push(out, "\\u" + hex4(o)) }
+    else if o >= 0xD800 and o <= 0xDFFF { push(out, "\\u" + hex4(o)) }
+    else { push(out, c) }
+  }
+  push(out, "\"")
+  return join(out, "")
+}
+
+fn cmp_keys_utf16(a: Str, b: Str) -> Int {
+  // Compare by UTF-16 code units. Vow strings are code points, so we need
+  // to convert each code point to UTF-16 units.
+  let ca = utf16_units(a)
+  let cb = utf16_units(b)
+  let na = len(ca)
+  let nb = len(cb)
+  var i = 0
+  while i < na and i < nb {
+    if ca[i] < cb[i] { return -1 }
+    if ca[i] > cb[i] { return 1 }
+    i = i + 1
+  }
+  if na < nb { return -1 }
+  if na > nb { return 1 }
+  return 0
+}
+
+fn utf16_units(s: Str) -> List[Int] {
+  var out: List[Int] = []
+  for c in chars(s) {
+    let o = ord(c)
+    if o >= 0x10000 {
+      let v = o - 0x10000
+      let hi = 0xD800 + quot(v, 0x400)
+      let lo = 0xDC00 + rem(v, 0x400)
+      push(out, hi)
+      push(out, lo)
+    } else {
+      push(out, o)
+    }
+  }
+  return out
+}
+
+fn sort_pairs(pairs: List[Pair]) -> List[Pair] {
+  return sort_by(pairs, fn(p) => utf16_units(p.key))
+}
+
+fn render(v: JVal, indent: Int) -> Str {
+  match v {
+    JNull => { return "null" }
+    JBool(b) => { return if b { "true" } else { "false" } }
+    JNum(t) => { return t }
+    JStr(s) => { return encode_string(s) }
+    JArr(xs) => {
+      if len(xs) == 0 { return "[]" }
+      let pad = repeat(" ", indent + 2)
+      let closePad = repeat(" ", indent)
+      var parts: List[Str] = []
+      for x in xs {
+        push(parts, pad + render(x, indent + 2))
+      }
+      return "[\n" + join(parts, ",\n") + "\n" + closePad + "]"
+    }
+    JObj(pairs) => {
+      let dp = dedup_pairs(pairs)
+      if len(dp) == 0 { return "{}" }
+      let sorted = sort_pairs(dp)
+      let pad = repeat(" ", indent + 2)
+      let closePad = repeat(" ", indent)
+      var parts: List[Str] = []
+      for p in sorted {
+        push(parts, pad + encode_string(p.key) + ": " + render(p.val, indent + 2))
+      }
+      return "{\n" + join(parts, ",\n") + "\n" + closePad + "}"
+    }
+  }
+}
+
+fn main() io {
+  let input = read_all()
+  let n = len(input)
+  let start = skip_ws(input, 0)
+  if start >= n {
+    print("ERR")
+    return
+  }
+  let r = parse_value(input, start)
+  if not is_some(r) {
+    print("ERR")
+    return
+  }
+  let pr = unwrap_or(r, {val: JNull, next: 0})
+  let end = skip_ws(input, pr.next)
+  if end != n {
+    print("ERR")
+    return
+  }
+  print(render(pr.val, 0))
+}

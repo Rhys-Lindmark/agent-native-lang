@@ -1,0 +1,146 @@
+type Account = {name: Str, balance: Int}
+
+fn find_account(accounts: List[Account], name: Str) -> Int
+  ensures result >= -1
+  ensures result < len(accounts)
+{
+  var i = 0
+  while i < len(accounts) {
+    if accounts[i].name == name {
+      return i
+    }
+    i = i + 1
+  }
+  return -1
+}
+
+fn process(accounts: List[Account], line: Str) -> Str
+{
+  let parts = words(line)
+  if len(parts) == 0 {
+    return ""
+  }
+  let cmd = parts[0]
+  if cmd == "OPEN" {
+    if len(parts) != 2 {
+      return "ERR amount"
+    }
+    let name = parts[1]
+    let idx = find_account(accounts, name)
+    if idx >= 0 {
+      return "ERR exists"
+    }
+    push(accounts, {name: name, balance: 0})
+    return "OK"
+  } else if cmd == "DEPOSIT" {
+    if len(parts) != 3 {
+      return "ERR amount"
+    }
+    let name = parts[1]
+    let amt = parse_int(parts[2])
+    let idx = find_account(accounts, name)
+    if idx < 0 {
+      return "ERR unknown"
+    }
+    match amt {
+      Some(a) => {
+        if a <= 0 {
+          return "ERR amount"
+        }
+        accounts[idx].balance = accounts[idx].balance + a
+        return "OK"
+      }
+      None => {
+        return "ERR amount"
+      }
+    }
+  } else if cmd == "WITHDRAW" {
+    if len(parts) != 3 {
+      return "ERR amount"
+    }
+    let name = parts[1]
+    let amt = parse_int(parts[2])
+    let idx = find_account(accounts, name)
+    if idx < 0 {
+      return "ERR unknown"
+    }
+    match amt {
+      Some(a) => {
+        if a <= 0 {
+          return "ERR amount"
+        }
+        if a > accounts[idx].balance {
+          return "ERR insufficient"
+        }
+        accounts[idx].balance = accounts[idx].balance - a
+        return "OK"
+      }
+      None => {
+        return "ERR amount"
+      }
+    }
+  } else if cmd == "TRANSFER" {
+    if len(parts) != 4 {
+      return "ERR amount"
+    }
+    let from = parts[1]
+    let to = parts[2]
+    let amt = parse_int(parts[3])
+    let fi = find_account(accounts, from)
+    let ti = find_account(accounts, to)
+    if fi < 0 or ti < 0 {
+      return "ERR unknown"
+    }
+    if from == to {
+      return "ERR self"
+    }
+    match amt {
+      Some(a) => {
+        if a <= 0 {
+          return "ERR amount"
+        }
+        if a > accounts[fi].balance {
+          return "ERR insufficient"
+        }
+        accounts[fi].balance = accounts[fi].balance - a
+        accounts[ti].balance = accounts[ti].balance + a
+        return "OK"
+      }
+      None => {
+        return "ERR amount"
+      }
+    }
+  } else if cmd == "BALANCE" {
+    if len(parts) != 2 {
+      return "ERR unknown"
+    }
+    let name = parts[1]
+    let idx = find_account(accounts, name)
+    if idx < 0 {
+      return "ERR unknown"
+    }
+    return str(accounts[idx].balance)
+  } else {
+    return "ERR unknown"
+  }
+}
+
+fn main() io {
+  let lines = read_lines()
+  var accounts: List[Account] = []
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 {
+      continue
+    }
+    let r = process(accounts, t)
+    if len(r) > 0 {
+      print(r)
+    }
+  }
+  var total = 0
+  for a in accounts {
+    total = total + a.balance
+  }
+  print("TOTAL " + str(total))
+}

@@ -1,0 +1,165 @@
+type Ins = {op: Str, args: List[Str]}
+
+fn is_alpha(c: Str) -> Bool {
+  let n = ord(c)
+  return (n >= 65 and n <= 90) or (n >= 97 and n <= 122) or c == "_"
+}
+
+fn is_dig(c: Str) -> Bool {
+  let n = ord(c)
+  return n >= 48 and n <= 57
+}
+
+fn valid_name(s: Str) -> Bool {
+  let cs = chars(s)
+  if len(cs) == 0 { return false }
+  if not is_alpha(cs[0]) { return false }
+  for c in cs {
+    if not (is_alpha(c) or is_dig(c)) { return false }
+  }
+  return true
+}
+
+fn arity(op: Str) -> Int {
+  if op == "push" or op == "jmp" or op == "jz" or op == "call" { return 1 }
+  if contains(["add", "sub", "mul", "div", "mod", "lt", "eq", "dup", "swap", "over", "drop", "print", "ret", "halt"], op) { return 0 }
+  return -1
+}
+
+fn main() io {
+  let lines = read_lines()
+  var items: List[Ins] = []
+  var labels: Map[Str, Int] = {}
+  var dup = false
+  for raw in lines {
+    var line = raw
+    let h = find(line, "#")
+    if h >= 0 { line = slice(line, 0, h) }
+    line = trim(line)
+    if len(line) == 0 { continue }
+    if ends_with(line, ":") and valid_name(slice(line, 0, len(line) - 1)) {
+      let nm = slice(line, 0, len(line) - 1)
+      if has(labels, nm) { dup = true } else { labels[nm] = len(items) }
+      continue
+    }
+    let ws = words(line)
+    push(items, {op: ws[0], args: slice(ws, 1, len(ws))})
+  }
+  if dup {
+    print("ERR duplicate label")
+    return
+  }
+  for it in items {
+    let a = arity(it.op)
+    if a < 0 or len(it.args) != a {
+      print("ERR bad instruction")
+      return
+    }
+    if it.op == "push" {
+      if not is_some(parse_int(it.args[0])) {
+        print("ERR bad instruction")
+        return
+      }
+    }
+    if it.op == "jmp" or it.op == "jz" or it.op == "call" {
+      if not has(labels, it.args[0]) {
+        print("ERR unknown label")
+        return
+      }
+    }
+  }
+  let n = len(items)
+  var stack: List[Int] = []
+  var calls: List[Int] = []
+  var pc = 0
+  var steps = 0
+  while pc < n {
+    if steps >= 100000 {
+      print("ERR step limit")
+      return
+    }
+    steps = steps + 1
+    let it = items[pc]
+    let op = it.op
+    pc = pc + 1
+    if op == "push" {
+      push(stack, unwrap_or(parse_int(it.args[0]), 0))
+    } else if op == "add" or op == "sub" or op == "mul" or op == "div" or op == "mod" or op == "lt" or op == "eq" {
+      if len(stack) < 2 {
+        print("ERR stack underflow")
+        return
+      }
+      let b = pop(stack)
+      let a = pop(stack)
+      if op == "add" { push(stack, a + b) }
+      else if op == "sub" { push(stack, a - b) }
+      else if op == "mul" { push(stack, a * b) }
+      else if op == "lt" { push(stack, if a < b { 1 } else { 0 }) }
+      else if op == "eq" { push(stack, if a == b { 1 } else { 0 }) }
+      else {
+        if b == 0 {
+          print("ERR division by zero")
+          return
+        }
+        if op == "div" { push(stack, quot(a, b)) } else { push(stack, rem(a, b)) }
+      }
+    } else if op == "dup" {
+      if len(stack) < 1 {
+        print("ERR stack underflow")
+        return
+      }
+      push(stack, stack[len(stack) - 1])
+    } else if op == "swap" {
+      if len(stack) < 2 {
+        print("ERR stack underflow")
+        return
+      }
+      let b = pop(stack)
+      let a = pop(stack)
+      push(stack, b)
+      push(stack, a)
+    } else if op == "over" {
+      if len(stack) < 2 {
+        print("ERR stack underflow")
+        return
+      }
+      push(stack, stack[len(stack) - 2])
+    } else if op == "drop" {
+      if len(stack) < 1 {
+        print("ERR stack underflow")
+        return
+      }
+      let d = pop(stack)
+    } else if op == "print" {
+      if len(stack) < 1 {
+        print("ERR stack underflow")
+        return
+      }
+      print(pop(stack))
+    } else if op == "jmp" {
+      pc = labels[it.args[0]]
+    } else if op == "jz" {
+      if len(stack) < 1 {
+        print("ERR stack underflow")
+        return
+      }
+      let v = pop(stack)
+      if v == 0 { pc = labels[it.args[0]] }
+    } else if op == "call" {
+      if len(calls) >= 1000 {
+        print("ERR call depth")
+        return
+      }
+      push(calls, pc)
+      pc = labels[it.args[0]]
+    } else if op == "ret" {
+      if len(calls) == 0 {
+        print("ERR return without call")
+        return
+      }
+      pc = pop(calls)
+    } else if op == "halt" {
+      return
+    }
+  }
+}

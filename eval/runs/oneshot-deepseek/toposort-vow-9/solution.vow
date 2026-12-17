@@ -1,0 +1,92 @@
+fn main() io {
+  let lines = read_lines()
+  var deps: Map[Str, List[Str]] = {}
+  var all_names: List[Str] = []
+  var seen: Map[Str, Bool] = {}
+
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 { continue }
+    let colon = find(t, ":")
+    let name = trim(slice(t, 0, colon))
+    let rest = trim(slice(t, colon + 1, len(t)))
+    if not has(seen, name) {
+      seen[name] = true
+      push(all_names, name)
+    }
+    if not has(deps, name) {
+      deps[name] = []
+    }
+    let ds = words(rest)
+    for d in ds {
+      if not has(seen, d) {
+        seen[d] = true
+        push(all_names, d)
+      }
+      push(deps[name], d)
+    }
+  }
+
+  for n in all_names {
+    if not has(deps, n) {
+      deps[n] = []
+    }
+  }
+
+  var indeg: Map[Str, Int] = {}
+  for n in all_names {
+    indeg[n] = 0
+  }
+  var dep_set: Map[Str, Map[Str, Bool]] = {}
+  for n in all_names {
+    var s: Map[Str, Bool] = {}
+    let dl = deps[n]
+    for d in dl {
+      s[d] = true
+    }
+    dep_set[n] = s
+    indeg[n] = len(s)
+  }
+
+  var dependents: Map[Str, List[Str]] = {}
+  for n in all_names {
+    dependents[n] = []
+  }
+  for n in all_names {
+    let s = dep_set[n]
+    for d in keys(s) {
+      push(dependents[d], n)
+    }
+  }
+
+  var ready: List[Str] = []
+  for n in all_names {
+    if indeg[n] == 0 {
+      push(ready, n)
+    }
+  }
+  ready = sort(ready)
+
+  var result: List[Str] = []
+  while len(ready) > 0 {
+    let n = ready[0]
+    ready = slice(ready, 1, len(ready))
+    push(result, n)
+    let ds = dependents[n]
+    for m in ds {
+      indeg[m] = indeg[m] - 1
+      if indeg[m] == 0 {
+        push(ready, m)
+        ready = sort(ready)
+      }
+    }
+  }
+
+  if len(result) != len(all_names) {
+    print("CYCLE")
+  } else {
+    for n in result {
+      print(n)
+    }
+  }
+}

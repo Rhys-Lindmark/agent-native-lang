@@ -1,0 +1,2 @@
+{"ts": 1797465531.433193, "static_ok": false, "static_s": 0.016, "passed": 0, "total": 1, "src_bytes": 4759, "diag": "error[E110] at solution.vow:77:20: expected ',' but found '('\n  fix: insert ','\n1 error; nothing was run\n"}
+{"ts": 1797465535.106424, "static_ok": false, "static_s": 0.017, "passed": 0, "total": 1, "src_bytes": 4548, "diag": "error[E110] at solution.vow:166:13: expected ',' but found '('\n  fix: insert ','\n1 error; nothing was run\n"}

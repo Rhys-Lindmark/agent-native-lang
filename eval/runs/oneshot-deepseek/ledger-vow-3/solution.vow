@@ -1,0 +1,114 @@
+type Account = {name: Str, bal: Int}
+
+fn find_acct(accts: List[Account], name: Str) -> Opt[Int]
+  ensures true
+{
+  var i = 0
+  while i < len(accts) {
+    if accts[i].name == name { return Some(i) }
+    i = i + 1
+  }
+  return None
+}
+
+fn is_pos_int(s: Str) -> Bool {
+  let p = parse_int(s)
+  match p {
+    Some(n) => n > 0,
+    None => false
+  }
+}
+
+fn handle(var accts: List[Account], line: Str) -> Str
+  requires true
+{
+  let toks = words(line)
+  if len(toks) == 0 { return "" }
+  let cmd = toks[0]
+  if cmd == "OPEN" {
+    if len(toks) < 2 { return "ERR amount" }
+    let name = toks[1]
+    match find_acct(accts, name) {
+      Some(_) => return "ERR exists",
+      None => {
+        push(accts, {name: name, bal: 0})
+        return "OK"
+      }
+    }
+  } else if cmd == "DEPOSIT" {
+    if len(toks) < 3 { return "ERR amount" }
+    let name = toks[1]
+    let amt = toks[2]
+    match find_acct(accts, name) {
+      None => return "ERR unknown",
+      Some(i) => {
+        if not is_pos_int(amt) { return "ERR amount" }
+        let n = unwrap_or(parse_int(amt), 0)
+        accts[i].bal = accts[i].bal + n
+        return "OK"
+      }
+    }
+  } else if cmd == "WITHDRAW" {
+    if len(toks) < 3 { return "ERR amount" }
+    let name = toks[1]
+    let amt = toks[2]
+    match find_acct(accts, name) {
+      None => return "ERR unknown",
+      Some(i) => {
+        if not is_pos_int(amt) { return "ERR amount" }
+        let n = unwrap_or(parse_int(amt), 0)
+        if n > accts[i].bal { return "ERR insufficient" }
+        accts[i].bal = accts[i].bal - n
+        return "OK"
+      }
+    }
+  } else if cmd == "TRANSFER" {
+    if len(toks) < 4 { return "ERR amount" }
+    let from = toks[1]
+    let to = toks[2]
+    let amt = toks[3]
+    let fi = find_acct(accts, from)
+    let ti = find_acct(accts, to)
+    match fi {
+      None => return "ERR unknown",
+      Some(f) => {
+        match ti {
+          None => return "ERR unknown",
+          Some(t) => {
+            if from == to { return "ERR self" }
+            if not is_pos_int(amt) { return "ERR amount" }
+            let n = unwrap_or(parse_int(amt), 0)
+            if n > accts[f].bal { return "ERR insufficient" }
+            accts[f].bal = accts[f].bal - n
+            accts[t].bal = accts[t].bal + n
+            return "OK"
+          }
+        }
+      }
+    }
+  } else if cmd == "BALANCE" {
+    if len(toks) < 2 { return "ERR unknown" }
+    let name = toks[1]
+    match find_acct(accts, name) {
+      None => return "ERR unknown",
+      Some(i) => return str(accts[i].bal)
+    }
+  }
+  return ""
+}
+
+fn main() io {
+  let lines = read_lines()
+  let accts: List[Account] = []
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 { continue }
+    let r = handle(accts, t)
+    if len(r) > 0 { print(r) }
+  }
+  var total = 0
+  for a in accts {
+    total = total + a.bal
+  }
+  print("TOTAL " + str(total))
+}

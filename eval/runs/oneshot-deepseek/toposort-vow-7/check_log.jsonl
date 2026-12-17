@@ -1,0 +1,2 @@
+{"ts": 1797465618.9331899, "static_ok": false, "static_s": 0.029, "passed": 0, "total": 2, "src_bytes": 3377, "diag": "error[E104] at solution.vow:14:8: unexpected character '!'\n  fix: use `and`, `or`, `not`\n1 error; nothing was run\n"}
+{"ts": 1797465621.5807092, "static_ok": false, "static_s": 0.038, "passed": 0, "total": 2, "src_bytes": 2946, "diag": "error[E260] at solution.vow:29:45: 'push' changes 'existing', which is declared with let\n  fix: declare it with var existing = ...\n1 error; nothing was run\n"}

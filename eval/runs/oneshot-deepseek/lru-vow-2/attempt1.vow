@@ -1,0 +1,47 @@
+type Entry = {key: Str, val: Str}
+
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 {
+    return
+  }
+  let cap = unwrap_or(parse_int(lines[0]), 0)
+  var order: List[Str] = []
+  var store: Map[Str, Str] = {}
+  var i = 1
+  while i < len(lines) {
+    let line = lines[i]
+    let parts = words(line)
+    if len(parts) >= 2 and parts[0] == "GET" {
+      let k = parts[1]
+      if has(store, k) {
+        print(get_or(store, k, ""))
+        // move to most recently used
+        let idx = index_of(order, k)
+        if idx >= 0 {
+          remove_at(order, idx)
+        }
+        push(order, k)
+      } else {
+        print("-1")
+      }
+    } else if len(parts) >= 3 and parts[0] == "PUT" {
+      let k = parts[1]
+      let v = parts[2]
+      if cap > 0 {
+        store[k] = v
+        let idx = index_of(order, k)
+        if idx >= 0 {
+          remove_at(order, idx)
+        }
+        push(order, k)
+        while len(order) > cap {
+          let evict = order[0]
+          remove_at(order, 0)
+          delete(store, evict)
+        }
+      }
+    }
+    i = i + 1
+  }
+}

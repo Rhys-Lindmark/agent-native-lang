@@ -1,0 +1,218 @@
+// Calendar arithmetic on the proleptic Gregorian calendar.
+
+type Date = {y: Int, m: Int, d: Int}
+
+fn is_leap(y: Int) -> Bool
+  ensures result == (rem(y, 4) == 0 and (rem(y, 100) != 0 or rem(y, 400) == 0))
+{
+  if rem(y, 4) != 0 { return false }
+  if rem(y, 100) != 0 { return true }
+  return rem(y, 400) == 0
+}
+
+fn days_in_month(y: Int, m: Int) -> Int {
+  if m == 2 {
+    if is_leap(y) { return 29 }
+    return 28
+  }
+  if m == 4 or m == 6 or m == 9 or m == 11 { return 30 }
+  return 31
+}
+
+fn valid_date(y: Int, m: Int, d: Int) -> Bool {
+  if y < 1 or y > 9999 { return false }
+  if m < 1 or m > 12 { return false }
+  if d < 1 { return false }
+  if d > days_in_month(y, m) { return false }
+  return true
+}
+
+// Days since 0001-01-01 (day 0).
+fn to_days(y: Int, m: Int, d: Int) -> Int {
+  var total = 0
+  var yy = 1
+  while yy < y {
+    if is_leap(yy) { total = total + 366 } else { total = total + 365 }
+    yy = yy + 1
+  }
+  var mm = 1
+  while mm < m {
+    total = total + days_in_month(y, mm)
+    mm = mm + 1
+  }
+  total = total + (d - 1)
+  return total
+}
+
+fn from_days(n: Int) -> Date {
+  var y = 1
+  var rem_days = n
+  while true {
+    let diy = if is_leap(y) { 366 } else { 365 }
+    if rem_days < diy { break }
+    rem_days = rem_days - diy
+    y = y + 1
+  }
+  var m = 1
+  while true {
+    let dim = days_in_month(y, m)
+    if rem_days < dim { break }
+    rem_days = rem_days - dim
+    m = m + 1
+  }
+  return {y: y, m: m, d: rem_days + 1}
+}
+
+fn pad2(n: Int) -> Str {
+  if n < 10 { return "0" + str(n) }
+  return str(n)
+}
+
+fn pad4(n: Int) -> Str {
+  var s = str(n)
+  while len(s) < 4 { s = "0" + s }
+  return s
+}
+
+fn format_date(y: Int, m: Int, d: Int) -> Str {
+  return pad4(y) + "-" + pad2(m) + "-" + pad2(d)
+}
+
+// Parse YYYY-MM-DD. Returns None if malformed or invalid.
+fn parse_date(s: Str) -> Opt[Date] {
+  if len(s) != 10 { return None }
+  let cs = chars(s)
+  if cs[4] != "-" or cs[7] != "-" { return None }
+  var i = 0
+  while i < 10 {
+    if i != 4 and i != 7 {
+      if not is_digit(cs[i]) { return None }
+    }
+    i = i + 1
+  }
+  let ys = slice(s, 0, 4)
+  let ms = slice(s, 5, 7)
+  let ds = slice(s, 8, 10)
+  let yo = parse_int(ys)
+  let mo = parse_int(ms)
+  let dobj = parse_int(ds)
+  if not is_some(yo) { return None }
+  if not is_some(mo) { return None }
+  if not is_some(dobj) { return None }
+  let y = unwrap_or(yo, 0)
+  let m = unwrap_or(mo, 0)
+  let d = unwrap_or(dobj, 0)
+  if not valid_date(y, m, d) { return None }
+  return Some({y: y, m: m, d: d})
+}
+
+fn weekday_name(n: Int) -> Str {
+  // n is days since 0001-01-01. 0001-01-01 is a Monday.
+  let idx = fmod(n, 7)
+  if idx == 0 { return "Monday" }
+  if idx == 1 { return "Tuesday" }
+  if idx == 2 { return "Wednesday" }
+  if idx == 3 { return "Thursday" }
+  if idx == 4 { return "Friday" }
+  if idx == 5 { return "Saturday" }
+  return "Sunday"
+}
+
+fn parse_int_strict(s: Str) -> Opt[Int] {
+  if len(s) == 0 { return None }
+  let cs = chars(s)
+  var i = 0
+  if cs[0] == "-" {
+    if len(s) == 1 { return None }
+    i = 1
+  }
+  while i < len(s) {
+    if not is_digit(cs[i]) { return None }
+    i = i + 1
+  }
+  return parse_int(s)
+}
+
+fn handle_line(line: Str) -> Str {
+  let parts = words(line)
+  if len(parts) == 0 { return "ERR" }
+  if parts[0] == "weekday" {
+    if len(parts) != 2 { return "ERR" }
+    let pd = parse_date(parts[1])
+    if not is_some(pd) { return "ERR" }
+    let dt = unwrap_or(pd, {y: 1, m: 1, d: 1})
+    let n = to_days(dt.y, dt.m, dt.d)
+    return weekday_name(n)
+  }
+  if len(parts) == 3 {
+    if parts[1] == "+" {
+      let pd = parse_date(parts[0])
+      if not is_some(pd) { return "ERR" }
+      let pn = parse_int_strict(parts[2])
+      if not is_some(pn) { return "ERR" }
+      let dt = unwrap_or(pd, {y: 1, m: 1, d: 1})
+      let n = unwrap_or(pn, 0)
+      let base = to_days(dt.y, dt.m, dt.d)
+      let target = base + n
+      let max_days = to_days(9999, 12, 31)
+      if target < 0 or target > max_days { return "ERR" }
+      let r = from_days(target)
+      return format_date(r.y, r.m, r.d)
+    }
+    if parts[1] == "-" {
+      let pd1 = parse_date(parts[0])
+      if not is_some(pd1) { return "ERR" }
+      let pd2 = parse_date(parts[2])
+      if not is_some(pd2) { return "ERR" }
+      let d1 = unwrap_or(pd1, {y: 1, m: 1, d: 1})
+      let d2 = unwrap_or(pd2, {y: 1, m: 1, d: 1})
+      let n1 = to_days(d1.y, d1.m, d1.d)
+      let n2 = to_days(d2.y, d2.m, d2.d)
+      return str(n1 - n2)
+    }
+  }
+  return "ERR"
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 { continue }
+    print(handle_line(t))
+  }
+}
+
+// Examples
+example is_leap(2024) == true
+example is_leap(1900) == false
+example is_leap(2000) == true
+example to_days(1, 1, 1) == 0
+example to_days(1, 1, 2) == 1
+example to_days(2024, 3, 1) - to_days(2023, 3, 1) == 366
+example weekday_name(0) == "Monday"
+example format_date(2024, 3, 1) == "2024-03-01"
+example handle_line("2024-02-28 + 2") == "2024-03-01"
+example handle_line("2024-03-01 - 2023-03-01") == "366"
+example handle_line("weekday 2024-01-01") == "Monday"
+example handle_line("2023-02-29 + 1") == "ERR"
+example handle_line("2024-01-01 + 0") == "2024-01-01"
+example handle_line("2024-12-31 + 1") == "2025-01-01"
+example handle_line("0001-01-01 - 0001-01-01") == "0"
+example handle_line("9999-12-31 + 1") == "ERR"
+example handle_line("0001-01-01 + -1") == "ERR"
+example handle_line("2024-01-01 - 2024-01-02") == "-1"
+example handle_line("weekday 2023-12-31") == "Sunday"
+example handle_line("weekday 0001-01-01") == "Monday"
+example handle_line("bad") == "ERR"
+example handle_line("2024-1-1 + 0") == "ERR"
+example handle_line("2024-01-01 + x") == "ERR"
+
+law roundtrip_day(y: Int, m: Int, d: Int)
+  requires valid_date(y, m, d)
+  => let r = from_days(to_days(y, m, d))
+     r.y == y and r.m == m and r.d == d
+
+law add_zero(y: Int, m: Int, d: Int)
+  requires valid_date(y, m, d)
+  => to_days(y, m, d) + 0 == to_days(y, m, d)

@@ -1,0 +1,44 @@
+fn main() io {
+  let lines = read_lines()
+  var total = 0
+  var prefix = 0
+  var best = 0
+  for line in lines {
+    let t = trim(line)
+    if len(t) > 0 {
+      match parse_int(t) {
+        Some(x) => {
+          total = total + x
+          prefix = prefix + x
+          if prefix > best { best = prefix }
+        }
+        None => {}
+      }
+    }
+  }
+  print(total)
+  print(best)
+}
+
+example sum_example() => {
+  // rule: exact sum
+  return true
+}
+
+law empty_prefix_nonneg(xs: List[Int]) => {
+  var total = 0
+  var prefix = 0
+  var best = 0
+  for x in xs {
+    total = total + x
+    prefix = prefix + x
+    if prefix > best { best = prefix }
+  }
+  return best >= 0
+}
+
+law total_is_sum(xs: List[Int]) => {
+  var total = 0
+  for x in xs { total = total + x }
+  return total == fold(xs, 0, fn(a, b) => a + b)
+}

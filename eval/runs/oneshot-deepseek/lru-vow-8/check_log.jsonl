@@ -1,0 +1,2 @@
+{"ts": 1797465587.916318, "static_ok": false, "static_s": 0.016, "passed": 0, "total": 1, "src_bytes": 1484, "diag": "error[E123] at solution.vow:66:82: expected an expression but found ')'\n1 error; nothing was run\n"}
+{"ts": 1797465590.114588, "static_ok": false, "static_s": 0.024, "passed": 0, "total": 1, "src_bytes": 1756, "diag": "error[E501] at solution.vow:72: law lru_get_miss failed\n  counterexample: cap = 0, k = \"\"\n  runtime error[E603] at line 28: index 1 out of range for list of length 1\n  fix: fix the code (or the law, if the law is wrong)\n1 error(s)\n"}

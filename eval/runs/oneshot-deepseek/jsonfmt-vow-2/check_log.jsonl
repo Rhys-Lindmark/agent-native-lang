@@ -1,0 +1,2 @@
+{"ts": 1797465563.894845, "static_ok": false, "static_s": 0.016, "passed": 0, "total": 2, "src_bytes": 9443, "diag": "error[E103] at solution.vow:395:23: unknown escape \\u\n  fix: valid escapes: \\n \\t \\r \\\\ \\\" \\0 \\u{hex}\n1 error; nothing was run\n"}
+{"ts": 1797465571.131146, "static_ok": false, "static_s": 0.02, "passed": 0, "total": 2, "src_bytes": 9443, "diag": "error[E206] at solution.vow:52:1: function 'is_digit' is already defined (built-in)\n  fix: rename it\n1 error; nothing was run\n"}

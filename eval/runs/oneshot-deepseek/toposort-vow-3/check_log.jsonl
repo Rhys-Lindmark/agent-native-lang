@@ -1,0 +1,2 @@
+{"ts": 1797465611.269378, "static_ok": false, "static_s": 0.018, "passed": 0, "total": 2, "src_bytes": 1405, "diag": "error[E260] at solution.vow:13:7: assignment changes 'deps', which is declared with let\n  fix: declare it with var deps = ...\n1 error; nothing was run\n"}
+{"ts": 1797465613.550348, "static_ok": false, "static_s": 0.018, "passed": 0, "total": 2, "src_bytes": 1405, "diag": "error[E260] at solution.vow:14:12: 'push' changes 'order', which is declared with let\n  fix: declare it with var order = ...\n1 error; nothing was run\n"}

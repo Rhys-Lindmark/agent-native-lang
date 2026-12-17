@@ -1,0 +1,2 @@
+{"ts": 1797465551.504626, "static_ok": false, "static_s": 0.017, "passed": 0, "total": 1, "src_bytes": 6016, "diag": "error[E111] at solution.vow:45:25: expected a type name but found '{'\n1 error; nothing was run\n"}
+{"ts": 1797465556.74437, "static_ok": false, "static_s": 0.017, "passed": 0, "total": 1, "src_bytes": 5910, "diag": "error[E123] at solution.vow:213:6: expected an expression but found 'let'\n1 error; nothing was run\n"}

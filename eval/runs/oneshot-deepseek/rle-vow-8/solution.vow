@@ -1,0 +1,89 @@
+fn encode(s: Str) -> Str
+  ensures len(result) >= 0
+{
+  if len(s) == 0 { return "" }
+  var out = ""
+  var i = 0
+  while i < len(s) {
+    let c = s[i]
+    var j = i + 1
+    while j < len(s) and s[j] == c {
+      j = j + 1
+    }
+    out = out + str(j - i) + c
+    i = j
+  }
+  return out
+}
+
+fn is_alpha(c: Str) -> Bool {
+  return (c >= "A" and c <= "Z") or (c >= "a" and c <= "z")
+}
+
+fn is_digit(c: Str) -> Bool {
+  return c >= "0" and c <= "9"
+}
+
+fn decode(s: Str) -> Opt[Str] {
+  var out = ""
+  var i = 0
+  let n = len(s)
+  while i < n {
+    if not is_digit(s[i]) { return None }
+    if s[i] == "0" { return None }
+    var num = 0
+    var j = i
+    while j < n and is_digit(s[j]) {
+      num = num * 10 + (ord(s[j]) - ord("0"))
+      j = j + 1
+    }
+    if j >= n { return None }
+    if not is_alpha(s[j]) { return None }
+    let c = s[j]
+    var k = 0
+    while k < num {
+      out = out + c
+      k = k + 1
+    }
+    i = j + 1
+  }
+  return Some(out)
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    if len(line) == 0 { continue }
+    let cmd = line[0]
+    if len(line) < 2 { continue }
+    if line[1] != " " { continue }
+    let rest = slice(line, 2, len(line))
+    if cmd == "E" {
+      print(encode(rest))
+    } else if cmd == "D" {
+      match decode(rest) {
+        Some(x) => print(x),
+        None => print("ERR")
+      }
+    }
+  }
+}
+
+example encode("aaab") == "3a1b"
+example encode("zzzzzzzzzzzz") == "12z"
+example encode("") == ""
+example decode("3a1b") == Some("aaab")
+example decode("0a") == None
+example decode("2a2a") == Some("aaaa")
+example decode("") == Some("")
+example decode("12z") == Some("zzzzzzzzzzzz")
+example decode("a") == None
+example decode("2") == None
+example decode("2A") == Some("AA")
+example decode("01a") == None
+
+law encode_decode(s: Str) requires all(chars(s), fn(c) => is_alpha(c))
+  => decode(encode(s)) == Some(s)
+
+law decode_encode(s: Str) requires is_some(decode(s))
+  => encode(unwrap_or(decode(s), "")) == s

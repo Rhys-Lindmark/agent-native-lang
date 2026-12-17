@@ -1,0 +1,2 @@
+{"ts": 1797465594.5603142, "static_ok": false, "static_s": 0.017, "passed": 0, "total": 1, "src_bytes": 2011, "diag": "error[E206] at solution.vow:19:1: function 'is_letter' is already defined (built-in)\n  fix: rename it\n1 error; nothing was run\n"}
+{"ts": 1797465596.66124, "static_ok": false, "static_s": 0.017, "passed": 0, "total": 1, "src_bytes": 1971, "diag": "error[E206] at solution.vow:23:1: function 'is_digit' is already defined (built-in)\n  fix: rename it\n1 error; nothing was run\n"}

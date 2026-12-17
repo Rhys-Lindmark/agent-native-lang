@@ -1,0 +1,104 @@
+type Cmd = Open(Str) | Deposit(Str, Int) | Withdraw(Str, Int)
+         | Transfer(Str, Str, Int) | Balance(Str) | Bad(Str)
+
+fn parse_amt(tok: Str) -> Opt[Int] {
+  match parse_int(tok) {
+    Some(n) => if n > 0 { Some(n) } else { None }
+    None => None
+  }
+}
+
+fn parse_line(line: Str) -> Cmd {
+  let parts = words(line)
+  if len(parts) == 0 { return Bad("") }
+  let head = parts[0]
+  if head == "OPEN" {
+    if len(parts) == 2 { return Open(parts[1]) }
+    return Bad(head)
+  }
+  if head == "DEPOSIT" {
+    if len(parts) == 3 {
+      match parse_amt(parts[2]) {
+        Some(n) => return Deposit(parts[1], n)
+        None => return Bad(head)
+      }
+    }
+    return Bad(head)
+  }
+  if head == "WITHDRAW" {
+    if len(parts) == 3 {
+      match parse_amt(parts[2]) {
+        Some(n) => return Withdraw(parts[1], n)
+        None => return Bad(head)
+      }
+    }
+    return Bad(head)
+  }
+  if head == "TRANSFER" {
+    if len(parts) == 4 {
+      match parse_amt(parts[3]) {
+        Some(n) => return Transfer(parts[1], parts[2], n)
+        None => return Bad(head)
+      }
+    }
+    return Bad(head)
+  }
+  if head == "BALANCE" {
+    if len(parts) == 2 { return Balance(parts[1]) }
+    return Bad(head)
+  }
+  return Bad(head)
+}
+
+// Returns the result line for the command, mutating balances on success.
+fn run_cmd(cmd: Cmd, var bal: Map[Str, Int]) -> Str {
+  match cmd {
+    Open(name) => {
+      if has(bal, name) { return "ERR exists" }
+      bal[name] = 0
+      return "OK"
+    }
+    Deposit(name, amt) => {
+      if not has(bal, name) { return "ERR unknown" }
+      bal[name] = bal[name] + amt
+      return "OK"
+    }
+    Withdraw(name, amt) => {
+      if not has(bal, name) { return "ERR unknown" }
+      if bal[name] < amt { return "ERR insufficient" }
+      bal[name] = bal[name] - amt
+      return "OK"
+    }
+    Transfer(from, to, amt) => {
+      if not has(bal, from) { return "ERR unknown" }
+      if not has(bal, to) { return "ERR unknown" }
+      if from == to { return "ERR self" }
+      if bal[from] < amt { return "ERR insufficient" }
+      bal[from] = bal[from] - amt
+      bal[to] = bal[to] + amt
+      return "OK"
+    }
+    Balance(name) => {
+      if not has(bal, name) { return "ERR unknown" }
+      return str(bal[name])
+    }
+    Bad(_) => {
+      return "ERR amount"
+    }
+  }
+}
+
+fn main() io {
+  let lines = read_lines()
+  var bal: Map[Str, Int] = {}
+  for line in lines {
+    if len(trim(line)) == 0 { continue }
+    let cmd = parse_line(line)
+    print(run_cmd(cmd, bal))
+  }
+  var total = 0
+  for k in keys(bal) {
+    total = total + bal[k]
+  }
+  print("TOTAL " + str(total))
+}

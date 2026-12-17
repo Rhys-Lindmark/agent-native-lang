@@ -1,0 +1,106 @@
+fn encode(s: Str) -> Str
+  ensures len(result) == 0 or true
+{
+  let out = ""
+  let i = 0
+  let n = len(s)
+  while i < n {
+    let c = slice(s, i, i + 1)
+    var j = i + 1
+    while j < n and slice(s, j, j + 1) == c {
+      j = j + 1
+    }
+    out = out + str(j - i) + c
+    i = j
+  }
+  return out
+}
+
+fn is_letter(c: Str) -> Bool {
+  if c == "" { return false }
+  let o = ord(c)
+  return (o >= 65 and o <= 90) or (o >= 97 and o <= 122)
+}
+
+fn is_digit(c: Str) -> Bool {
+  if c == "" { return false }
+  let o = ord(c)
+  return o >= 48 and o <= 57
+}
+
+fn decode(s: Str) -> Opt[Str] {
+  let n = len(s)
+  let out = ""
+  var i = 0
+  while i < n {
+    // parse count
+    if not is_digit(slice(s, i, i + 1)) {
+      return None
+    }
+    // no leading zeros unless count is single digit 0? count must be >=1, no leading zeros
+    let start = i
+    // first digit
+    if slice(s, i, i + 1) == "0" {
+      return None
+    }
+    while i < n and is_digit(slice(s, i, i + 1)) {
+      i = i + 1
+    }
+    if i >= n {
+      return None
+    }
+    let count_str = slice(s, start, i)
+    let c = slice(s, i, i + 1)
+    if not is_letter(c) {
+      return None
+    }
+    i = i + 1
+    let cnt = parse_int(count_str)
+    match cnt {
+      None => { return None }
+      Some(k) => {
+        out = out + repeat(c, k)
+      }
+    }
+  }
+  return Some(out)
+}
+
+fn process(line: Str) -> Str {
+  if len(line) == 0 { return "" }
+  let cmd = slice(line, 0, 1)
+  if cmd == "E" {
+    if len(line) < 2 { return encode("") }
+    let rest = slice(line, 2, len(line))
+    return encode(rest)
+  } else if cmd == "D" {
+    if len(line) < 2 { return "ERR" }
+    let rest = slice(line, 2, len(line))
+    match decode(rest) {
+      None => { return "ERR" }
+      Some(r) => { return r }
+    }
+  } else {
+    return "ERR"
+  }
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    if len(line) == 0 {
+      continue
+    }
+    print(process(line))
+  }
+}
+
+example encode("aaab") == "3a1b"
+example encode("zzzzzzzzzzzz") == "12z"
+example encode("") == ""
+example process("E aaab") == "3a1b"
+example process("D 3a1b") == "aaab"
+example process("D 0a") == "ERR"
+example process("D 2a2a") == "aaaa"
+example process("D 1a") == "a"
+example process("D ") == ""

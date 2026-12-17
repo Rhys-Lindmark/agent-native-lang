@@ -1,0 +1,29 @@
+fn main() io {
+  let lines = read_lines()
+  var total = 0
+  var prefix = 0
+  var best = 0
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 {
+      continue
+    }
+    match parse_int(t) {
+      Some(x) => {
+        total = total + x
+        prefix = prefix + x
+        if prefix > best {
+          best = prefix
+        }
+      }
+      None => {
+        fail("invalid integer: " + t)
+      }
+    }
+  }
+  print(total)
+  print(best)
+}
+
+example parse_int("3") == Some(3)
+example parse_int("-10") == Some(-10)

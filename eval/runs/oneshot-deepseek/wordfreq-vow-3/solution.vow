@@ -1,0 +1,67 @@
+fn is_word_char(c: Str) -> Bool {
+  return is_digit(c) or (c >= "a" and c <= "z") or (c >= "A" and c <= "Z")
+}
+
+fn to_lower(c: Str) -> Str {
+  if c >= "A" and c <= "Z" {
+    return chr(ord(c) + 32)
+  }
+  return c
+}
+
+fn tokenize(s: Str) -> List[Str] {
+  var result: List[Str] = []
+  var cur = ""
+  for c in chars(s) {
+    if is_word_char(c) {
+      cur = cur + to_lower(c)
+    } else {
+      if len(cur) > 0 {
+        push(result, cur)
+        cur = ""
+      }
+    }
+  }
+  if len(cur) > 0 {
+    push(result, cur)
+  }
+  return result
+}
+
+fn count_words(ws: List[Str]) -> Map[Str, Int] {
+  var m: Map[Str, Int] = {}
+  for w in ws {
+    m[w] = get_or(m, w, 0) + 1
+  }
+  return m
+}
+
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 {
+    return
+  }
+  let k = unwrap_or(parse_int(lines[0]), 0)
+  var text = ""
+  for i in range(1, len(lines)) {
+    text = text + lines[i] + "\n"
+  }
+  let ws = tokenize(text)
+  let counts = count_words(ws)
+  let ks = keys(counts)
+  let sorted = sort_by(ks, fn(w) => [0 - get_or(counts, w, 0), w])
+  var limit = k
+  if limit > len(sorted) {
+    limit = len(sorted)
+  }
+  for i in range(0, limit) {
+    let w = sorted[i]
+    print(w + " " + str(get_or(counts, w, 0)))
+  }
+}
+
+example tokenize("the cat") == ["the", "cat"]
+example tokenize("A-Z") == ["a", "z"]
+example tokenize("") == []
+example tokenize("it's") == ["it", "s"]
+example tokenize("Hello, World!") == ["hello", "world"]

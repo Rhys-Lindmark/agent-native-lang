@@ -1,0 +1,2 @@
+{"ts": 1797465602.537566, "static_ok": false, "static_s": 0.015, "passed": 0, "total": 1, "src_bytes": 21794, "diag": "error[E104] at solution.vow:1:1: unexpected character '`'\n  fix: remove it\n1 error; nothing was run\n"}
+{"ts": 1797465605.563023, "static_ok": false, "static_s": 0.019, "passed": 0, "total": 1, "src_bytes": 2259, "diag": "error[E206] at solution.vow:3:1: function 'is_letter' is already defined (built-in)\n  fix: rename it\n1 error; nothing was run\n"}

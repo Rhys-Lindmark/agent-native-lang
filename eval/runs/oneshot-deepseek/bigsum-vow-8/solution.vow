@@ -1,0 +1,36 @@
+fn compute(xs: List[Int]) -> {total: Int, best: Int} {
+  var total = 0
+  var prefix = 0
+  var best = 0
+  for x in xs {
+    total = total + x
+    prefix = prefix + x
+    if prefix > best { best = prefix }
+  }
+  return {total: total, best: best}
+}
+
+fn main() io {
+  let lines = read_lines()
+  var xs: List[Int] = []
+  for line in lines {
+    let t = trim(line)
+    if len(t) > 0 {
+      match parse_int(t) {
+        Some(x) => { push(xs, x) }
+        None => {}
+      }
+    }
+  }
+  let r = compute(xs)
+  print(r.total)
+  print(r.best)
+}
+
+example empty_input() => compute([]) == {total: 0, best: 0}
+
+example simple() => compute([3, -10, 4]) == {total: -3, best: 3}
+
+law best_nonneg(xs: List[Int]) => compute(xs).best >= 0
+
+law total_is_sum(xs: List[Int]) => compute(xs).total == fold(xs, 0, fn(a, b) => a + b)

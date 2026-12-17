@@ -1,0 +1,2 @@
+{"ts": 1797465586.286206, "static_ok": false, "static_s": 0.018, "passed": 0, "total": 1, "src_bytes": 1334, "diag": "error[E301] at solution.vow:61:9: 'main' does I/O but is called from an example\n  fix: contracts, laws and examples may only call pure functions\n1 error; nothing was run\n"}
+{"ts": 1797465588.0293949, "static_ok": true, "static_s": 0.023, "passed": 1, "total": 1, "src_bytes": 1269}

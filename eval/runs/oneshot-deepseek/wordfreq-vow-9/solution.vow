@@ -1,0 +1,106 @@
+type Entry = {w: Str, c: Int}
+
+fn is_word_char(c: Str) -> Bool {
+  if len(c) != 1 { return false }
+  let n = ord(c)
+  return (n >= 97 and n <= 122) or (n >= 48 and n <= 57)
+}
+
+fn to_lower_ascii(c: Str) -> Str {
+  let n = ord(c)
+  if n >= 65 and n <= 90 { return chr(n + 32) }
+  return c
+}
+
+fn extract_words(text: Str) -> List[Str] {
+  let result: List[Str] = []
+  var cur = ""
+  let cs = chars(text)
+  for c in cs {
+    if is_word_char(c) {
+      cur = cur + to_lower_ascii(c)
+    } else {
+      if len(cur) > 0 {
+        push(result, cur)
+        cur = ""
+      }
+    }
+  }
+  if len(cur) > 0 {
+    push(result, cur)
+  }
+  return result
+}
+
+fn count_words(words: List[Str]) -> Map[Str, Int] {
+  let m: Map[Str, Int] = {}
+  for w in words {
+    let prev = get_or(m, w, 0)
+    m[w] = prev + 1
+  }
+  return m
+}
+
+fn sorted_entries(m: Map[Str, Int]) -> List[Entry] {
+  let entries: List[Entry] = []
+  for k in keys(m) {
+    push(entries, {w: k, c: m[k]})
+  }
+  let sorted = sort_by(entries, fn(e) => [-e.c, e.w])
+  return sorted
+}
+
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 {
+    return
+  }
+  let k = unwrap_or(parse_int(lines[0]), 0)
+  var text = ""
+  var first = true
+  for i in range(1, len(lines)) {
+    if not first {
+      text = text + "\n"
+    }
+    text = text + lines[i]
+    first = false
+  }
+  let words = extract_words(text)
+  let m = count_words(words)
+  let entries = sorted_entries(m)
+  var limit = k
+  if limit > len(entries) {
+    limit = len(entries)
+  }
+  for i in range(0, limit) {
+    let e = entries[i]
+    print(e.w + " " + str(e.c))
+  }
+}
+
+example extract_words("the cat and the hat") == ["the", "cat", "and", "the", "hat"]
+example extract_words("Hello, World!") == ["hello", "world"]
+example extract_words("") == []
+example extract_words("a1b2 c3") == ["a1b2", "c3"]
+example extract_words("don't") == ["don", "t"]
+example extract_words("ABC def") == ["abc", "def"]
+example extract_words("...") == []
+
+law extract_words_no_empty(s: Str) => all(extract_words(s), fn(w) => len(w) > 0)
+
+law count_sum(words: List[Str]) => sum(values(count_words(words))) == len(words)
+
+law sort_by_count_desc(words: List[Str]) => {
+  let entries = sorted_entries(count_words(words))
+  var ok = true
+  for i in range(0, len(entries) - 1) {
+    let a = entries[i]
+    let b = entries[i + 1]
+    if a.c < b.c {
+      ok = false
+    } else if a.c == b.c and a.w > b.w {
+      ok = false
+    }
+  }
+  return ok
+}

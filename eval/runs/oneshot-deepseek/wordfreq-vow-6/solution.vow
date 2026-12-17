@@ -1,0 +1,93 @@
+fn is_word_char(c: Str) -> Bool {
+  let o = ord(c)
+  return (o >= 97 and o <= 122) or (o >= 48 and o <= 57)
+}
+
+fn tokenize(text: Str) -> List[Str] {
+  var result: List[Str] = []
+  var cur = ""
+  for c in chars(text) {
+    let lc = lower(c)
+    if is_word_char(lc) {
+      cur = cur + lc
+    } else {
+      if len(cur) > 0 {
+        push(result, cur)
+        cur = ""
+      }
+    }
+  }
+  if len(cur) > 0 {
+    push(result, cur)
+  }
+  return result
+}
+
+fn count_words(words: List[Str]) -> Map[Str, Int] {
+  var m: Map[Str, Int] = {}
+  for w in words {
+    m[w] = get_or(m, w, 0) + 1
+  }
+  return m
+}
+
+fn ord_of_str(s: Str) -> List[Int] {
+  var r: List[Int] = []
+  for c in chars(s) {
+    push(r, ord(c))
+  }
+  return r
+}
+
+fn top_k(m: Map[Str, Int], k: Int) -> List[Str] {
+  let ks = keys(m)
+  let sorted = sort_by(ks, fn(w) => sort_key(m, w))
+  var out: List[Str] = []
+  var i = 0
+  while i < len(sorted) and i < k {
+    push(out, sorted[i])
+    i = i + 1
+  }
+  return out
+}
+
+fn sort_key(m: Map[Str, Int], w: Str) -> List[Int] {
+  var r: List[Int] = []
+  push(r, -get_or(m, w, 0))
+  for c in chars(w) {
+    push(r, ord(c))
+  }
+  return r
+}
+
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 {
+    return
+  }
+  let k = unwrap_or(parse_int(trim(lines[0])), 0)
+  var text = ""
+  var i = 1
+  while i < len(lines) {
+    if i > 1 {
+      text = text + "\n"
+    }
+    text = text + lines[i]
+    i = i + 1
+  }
+  let words = tokenize(text)
+  let m = count_words(words)
+  let top = top_k(m, k)
+  for w in top {
+    print(w + " " + str(get_or(m, w, 0)))
+  }
+}
+
+example tokenize("the cat and the hat") == ["the", "cat", "and", "the", "hat"]
+example tokenize("Hello, World!") == ["hello", "world"]
+example tokenize("a1b2 c3") == ["a1b2", "c3"]
+example tokenize("") == []
+example tokenize("!!!") == []
+example tokenize("don't") == ["don", "t"]
+law tokenize_all_word_chars(s: Str) => all(tokenize(s), fn(w) => len(w) > 0)
+law tokenize_no_separators(s: Str) => all(tokenize(s), fn(w) => all(chars(w), fn(c) => is_word_char(c)))

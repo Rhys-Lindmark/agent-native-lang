@@ -1,0 +1,84 @@
+type Task = {name: Str, deps: List[Str]}
+
+fn parse_lines(lines: List[Str]) -> Map[Str, List[Str]] {
+  var graph: Map[Str, List[Str]] = {}
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 { continue }
+    let colon = find(t, ":")
+    if colon < 0 { continue }
+    let name = trim(slice(t, 0, colon))
+    let rest = trim(slice(t, colon + 1, len(t)))
+    let deps = words(rest)
+    if not has(graph, name) {
+      graph[name] = []
+    }
+    for d in deps {
+      if not contains(graph[name], d) {
+        push(graph[name], d)
+      }
+      if not has(graph, d) {
+        graph[d] = []
+      }
+    }
+  }
+  return graph
+}
+
+fn topo(graph: Map[Str, List[Str]]) -> List[Str] {
+  var indeg: Map[Str, Int] = {}
+  var names = keys(graph)
+  for n in names {
+    indeg[n] = 0
+  }
+  for n in names {
+    for d in graph[n] {
+      indeg[d] = indeg[d] + 1
+    }
+  }
+  var ready: List[Str] = []
+  for n in names {
+    if indeg[n] == 0 {
+      push(ready, n)
+    }
+  }
+  var result: List[Str] = []
+  while len(ready) > 0 {
+    let sorted = sort(ready)
+    let cur = sorted[0]
+    push(result, cur)
+    ready = slice(sorted, 1, len(sorted))
+    for d in graph[cur] {
+      indeg[d] = indeg[d] - 1
+      if indeg[d] == 0 {
+        push(ready, d)
+      }
+    }
+  }
+  if len(result) != len(names) {
+    return ["CYCLE"]
+  }
+  return result
+}
+
+fn main() io {
+  let lines = read_lines()
+  let graph = parse_lines(lines)
+  let order = topo(graph)
+  for n in order {
+    print(n)
+  }
+}
+
+example parse_lines(["a: b", "b: c", "c:"]) == mk_map_abc()
+example topo(parse_lines(["build: compile test", "test: compile", "compile:"])) == ["compile", "test", "build"]
+example topo(parse_lines(["a: b", "b: a"])) == ["CYCLE"]
+example topo(parse_lines([])) == []
+
+fn mk_map_abc() -> Map[Str, List[Str]] {
+  var m: Map[Str, List[Str]] = {}
+  m["a"] = ["b"]
+  m["b"] = ["c"]
+  m["c"] = []
+  return m
+}

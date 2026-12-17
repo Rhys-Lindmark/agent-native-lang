@@ -1,0 +1,94 @@
+type Account = {balance: Int}
+
+fn parse_amt(tok: Str) -> Opt[Int] {
+  let v = parse_int(tok)
+  match v {
+    Some(n) => {
+      if n > 0 { return Some(n) } else { return None }
+    }
+    None => return None
+  }
+}
+
+fn get_bal(m: Map[Str, Account], name: Str) -> Int {
+  return m[name].balance
+}
+
+fn main() io {
+  let lines = read_lines()
+  var accounts: Map[Str, Account] = {}
+  for line in lines {
+    let toks = words(line)
+    if len(toks) == 0 { continue }
+    let cmd = toks[0]
+    if cmd == "OPEN" {
+      let name = toks[1]
+      if has(accounts, name) {
+        print("ERR exists")
+      } else {
+        accounts[name] = {balance: 0}
+        print("OK")
+      }
+    } else if cmd == "DEPOSIT" {
+      let name = toks[1]
+      let amt_opt = parse_amt(toks[2])
+      if not has(accounts, name) {
+        print("ERR unknown")
+      } else if is_some(amt_opt) == false {
+        print("ERR amount")
+      } else {
+        let amt = unwrap_or(amt_opt, 0)
+        accounts[name].balance = accounts[name].balance + amt
+        print("OK")
+      }
+    } else if cmd == "WITHDRAW" {
+      let name = toks[1]
+      let amt_opt = parse_amt(toks[2])
+      if not has(accounts, name) {
+        print("ERR unknown")
+      } else if is_some(amt_opt) == false {
+        print("ERR amount")
+      } else {
+        let amt = unwrap_or(amt_opt, 0)
+        if accounts[name].balance < amt {
+          print("ERR insufficient")
+        } else {
+          accounts[name].balance = accounts[name].balance - amt
+          print("OK")
+        }
+      }
+    } else if cmd == "TRANSFER" {
+      let from = toks[1]
+      let to = toks[2]
+      let amt_opt = parse_amt(toks[3])
+      if not has(accounts, from) or not has(accounts, to) {
+        print("ERR unknown")
+      } else if from == to {
+        print("ERR self")
+      } else if is_some(amt_opt) == false {
+        print("ERR amount")
+      } else {
+        let amt = unwrap_or(amt_opt, 0)
+        if accounts[from].balance < amt {
+          print("ERR insufficient")
+        } else {
+          accounts[from].balance = accounts[from].balance - amt
+          accounts[to].balance = accounts[to].balance + amt
+          print("OK")
+        }
+      }
+    } else if cmd == "BALANCE" {
+      let name = toks[1]
+      if not has(accounts, name) {
+        print("ERR unknown")
+      } else {
+        print(accounts[name].balance)
+      }
+    }
+  }
+  var total = 0
+  for k in keys(accounts) {
+    total = total + accounts[k].balance
+  }
+  print("TOTAL " + str(total))
+}

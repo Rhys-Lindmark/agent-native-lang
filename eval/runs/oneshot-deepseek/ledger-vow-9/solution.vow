@@ -1,0 +1,106 @@
+type Cmd = Open(Str) | Deposit(Str, Int) | Withdraw(Str, Int) | Transfer(Str, Str, Int) | Balance(Str) | Bad
+
+fn parse_cmd(line: Str) -> Cmd {
+  let parts = words(line)
+  if len(parts) == 2 {
+    if parts[0] == "OPEN" { return Open(parts[1]) }
+    if parts[0] == "BALANCE" { return Balance(parts[1]) }
+    return Bad
+  }
+  if len(parts) == 3 {
+    if parts[0] == "DEPOSIT" {
+      match parse_int(parts[2]) {
+        Some(n) => return Deposit(parts[1], n),
+        None => return Bad
+      }
+    }
+    if parts[0] == "WITHDRAW" {
+      match parse_int(parts[2]) {
+        Some(n) => return Withdraw(parts[1], n),
+        None => return Bad
+      }
+    }
+    return Bad
+  }
+  if len(parts) == 4 {
+    if parts[0] == "TRANSFER" {
+      match parse_int(parts[3]) {
+        Some(n) => return Transfer(parts[1], parts[2], n),
+        None => return Bad
+      }
+    }
+    return Bad
+  }
+  return Bad
+}
+
+fn main() io {
+  let lines = read_lines()
+  var balances: Map[Str, Int] = {}
+  for line in lines {
+    if trim(line) == "" { continue }
+    let cmd = parse_cmd(line)
+    match cmd {
+      Open(name) => {
+        if has(balances, name) {
+          print("ERR exists")
+        } else {
+          balances[name] = 0
+          print("OK")
+        }
+      }
+      Deposit(name, amt) => {
+        if not has(balances, name) {
+          print("ERR unknown")
+        } else if amt <= 0 {
+          print("ERR amount")
+        } else {
+          balances[name] = get_or(balances, name, 0) + amt
+          print("OK")
+        }
+      }
+      Withdraw(name, amt) => {
+        if not has(balances, name) {
+          print("ERR unknown")
+        } else if amt <= 0 {
+          print("ERR amount")
+        } else if amt > get_or(balances, name, 0) {
+          print("ERR insufficient")
+        } else {
+          balances[name] = get_or(balances, name, 0) - amt
+          print("OK")
+        }
+      }
+      Transfer(from, to, amt) => {
+        if not has(balances, from) or not has(balances, to) {
+          print("ERR unknown")
+        } else if from == to {
+          print("ERR self")
+        } else if amt <= 0 {
+          print("ERR amount")
+        } else if amt > get_or(balances, from, 0) {
+          print("ERR insufficient")
+        } else {
+          balances[from] = get_or(balances, from, 0) - amt
+          balances[to] = get_or(balances, to, 0) + amt
+          print("OK")
+        }
+      }
+      Balance(name) => {
+        if not has(balances, name) {
+          print("ERR unknown")
+        } else {
+          print(str(get_or(balances, name, 0)))
+        }
+      }
+      Bad => {
+        print("ERR amount")
+      }
+    }
+  }
+  var total = 0
+  for k in keys(balances) {
+    total = total + get_or(balances, k, 0)
+  }
+  print("TOTAL " + str(total))
+}

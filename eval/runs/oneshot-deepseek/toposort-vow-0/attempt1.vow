@@ -1,0 +1,84 @@
+fn main() io {
+  let lines = read_lines()
+  let deps: Map[Str, List[Str]] = {}
+  let all_names: Map[Str, Bool] = {}
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 {
+      continue
+    }
+    let colon = find(t, ":")
+    if colon < 0 {
+      continue
+    }
+    let name = trim(slice(t, 0, colon))
+    let rest = trim(slice(t, colon + 1, len(t)))
+    if len(name) == 0 {
+      continue
+    }
+    if not has(all_names, name) {
+      all_names[name] = true
+    }
+    if not has(deps, name) {
+      deps[name] = []
+    }
+    let existing = deps[name]
+    let parts = words(rest)
+    for p in parts {
+      if not has(all_names, p) {
+        all_names[p] = true
+      }
+      if not contains(existing, p) {
+        push(existing, p)
+      }
+    }
+  }
+  let names = keys(all_names)
+  let sorted_names = sort(names)
+  let indeg: Map[Str, Int] = {}
+  let adj: Map[Str, List[Str]] = {}
+  for n in sorted_names {
+    indeg[n] = 0
+    adj[n] = []
+  }
+  for n in sorted_names {
+    let ds = get_or(deps, n, [])
+    for d in ds {
+      let cur = adj[d]
+      push(cur, n)
+      indeg[n] = indeg[n] + 1
+    }
+  }
+  let ready: List[Str] = []
+  for n in sorted_names {
+    if indeg[n] == 0 {
+      push(ready, n)
+    }
+  }
+  let result: List[Str] = []
+  while len(ready) > 0 {
+    let best_i = 0
+    for i in range(1, len(ready)) {
+      if ready[i] < ready[best_i] {
+        best_i = i
+      }
+    }
+    let node = ready[best_i]
+    remove_at(ready, best_i)
+    push(result, node)
+    let outs = adj[node]
+    for o in outs {
+      indeg[o] = indeg[o] - 1
+      if indeg[o] == 0 {
+        push(ready, o)
+      }
+    }
+  }
+  if len(result) != len(sorted_names) {
+    print("CYCLE")
+  } else {
+    for r in result {
+      print(r)
+    }
+  }
+}

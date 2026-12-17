@@ -1,0 +1,89 @@
+fn encode(s: Str) -> Str {
+  var out = ""
+  var i = 0
+  while i < len(s) {
+    var j = i
+    while j < len(s) and s[j] == s[i] {
+      j = j + 1
+    }
+    out = out + str(j - i) + slice(s, i, i + 1)
+    i = j
+  }
+  return out
+}
+
+fn parse_count(s: Str, start: Int) -> Opt[Int] {
+  // parse decimal count with no leading zeros, >= 1; return Some(count) and
+  // we also need to know where it ended. Use a helper returning Opt of pair.
+  if start >= len(s) {
+    return None
+  }
+  if not is_digit(s[start]) {
+    return None
+  }
+  if s[start] == "0" {
+    return None
+  }
+  var j = start
+  while j < len(s) and is_digit(s[j]) {
+    j = j + 1
+  }
+  let p = parse_int(slice(s, start, j))
+  match p {
+    Some(n) => Some(n),
+    None => None,
+  }
+}
+
+fn decode(s: Str) -> Opt[Str] {
+  var out = ""
+  var i = 0
+  while i < len(s) {
+    // parse count
+    if not is_digit(s[i]) {
+      return None
+    }
+    if s[i] == "0" {
+      return None
+    }
+    var j = i
+    while j < len(s) and is_digit(s[j]) {
+      j = j + 1
+    }
+    let p = parse_int(slice(s, i, j))
+    match p {
+      None => { return None },
+      Some(n) => {
+        if j >= len(s) {
+          return None
+        }
+        let c = s[j]
+        if not is_letter(c) {
+          return None
+        }
+        out = out + repeat(c, n)
+        i = j + 1
+      },
+    }
+  }
+  return Some(out)
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    if len(line) == 0 {
+      continue
+    }
+    let cmd = slice(line, 0, 1)
+    let rest = slice(line, 2, len(line))
+    if cmd == "E" {
+      print(encode(rest))
+    } else if cmd == "D" {
+      match decode(rest) {
+        Some(t) => print(t),
+        None => print("ERR"),
+      }
+    }
+  }
+}

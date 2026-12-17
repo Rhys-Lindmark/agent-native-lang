@@ -1,0 +1,2 @@
+{"ts": 1797465608.1593459, "static_ok": false, "static_s": 0.017, "passed": 0, "total": 1, "src_bytes": 9134, "diag": "error[E111] at solution.vow:317:19: expected a name but found '_'\n1 error; nothing was run\n"}
+{"ts": 1797465614.216994, "static_ok": false, "static_s": 0.022, "passed": 0, "total": 1, "src_bytes": 8891, "diag": "error[E301] at solution.vow:313:15: 'print' does I/O but is called from pure function 'run_program'\n  fix: mark 'run_program' as io (fn run_program(...) io), or move the I/O into main\n1 error; nothing was run\n"}

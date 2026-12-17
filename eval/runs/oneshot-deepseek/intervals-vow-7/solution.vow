@@ -1,0 +1,67 @@
+type Interval = {lo: Int, hi: Int}
+
+fn parse_interval(line: Str) -> Interval
+  requires len(words(line)) == 2
+  ensures result.lo <= result.hi
+{
+  let parts = words(line)
+  let a = unwrap_or(parse_int(parts[0]), 0)
+  let b = unwrap_or(parse_int(parts[1]), 0)
+  return {lo: a, hi: b}
+}
+
+fn merge_intervals(xs: List[Interval]) -> List[Interval]
+  ensures all(result, fn(r) => r.lo <= r.hi)
+{
+  if len(xs) == 0 {
+    let empty: List[Interval] = []
+    return empty
+  }
+  let sorted = sort_by(xs, fn(i: Interval) -> Int => i.lo)
+  var result: List[Interval] = []
+  push(result, sorted[0])
+  for i in range(1, len(sorted)) {
+    let cur = sorted[i]
+    let last = result[len(result) - 1]
+    // adjacent on integers: cur.lo <= last.hi + 1
+    if cur.lo <= last.hi + 1 {
+      let new_hi = max(last.hi, cur.hi)
+      result[len(result) - 1] = {lo: last.lo, hi: new_hi}
+    } else {
+      push(result, cur)
+    }
+  }
+  return result
+}
+
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 {
+    return
+  }
+  let n = unwrap_or(parse_int(trim(lines[0])), 0)
+  var xs: List[Interval] = []
+  for i in range(0, n) {
+    let line = lines[i + 1]
+    if len(words(line)) == 2 {
+      push(xs, parse_interval(line))
+    }
+  }
+  let merged = merge_intervals(xs)
+  for r in merged {
+    print(str(r.lo) + " " + str(r.hi))
+  }
+}
+
+example merge_intervals([]) == []
+example merge_intervals([{lo: 1, hi: 3}, {lo: 2, hi: 6}, {lo: 8, hi: 10}]) == [{lo: 1, hi: 6}, {lo: 8, hi: 10}]
+example merge_intervals([{lo: 1, hi: 2}, {lo: 3, hi: 4}]) == [{lo: 1, hi: 4}]
+example merge_intervals([{lo: 1, hi: 2}, {lo: 4, hi: 5}]) == [{lo: 1, hi: 2}, {lo: 4, hi: 5}]
+example merge_intervals([{lo: 5, hi: 7}, {lo: 1, hi: 2}]) == [{lo: 1, hi: 2}, {lo: 5, hi: 7}]
+example merge_intervals([{lo: -3, hi: -1}, {lo: -1, hi: 2}]) == [{lo: -3, hi: 2}]
+
+law merge_sorted(xs: List[Interval]) requires all(xs, fn(i) => i.lo <= i.hi)
+  => all(merge_intervals(xs), fn(r) => r.lo <= r.hi)
+
+law merge_nonempty_preserves_count(xs: List[Interval]) requires all(xs, fn(i) => i.lo <= i.hi)
+  => len(merge_intervals(xs)) <= len(xs)

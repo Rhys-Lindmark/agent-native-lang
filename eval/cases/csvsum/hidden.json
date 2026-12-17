@@ -1,0 +1,122 @@
+[
+ {
+  "input": "city amount\ncity,amount\nParis,3\nRome,4\nParis,-1\n",
+  "output": "Paris\t2\nRome\t4\n"
+ },
+ {
+  "input": "a b\na,b\n",
+  "output": ""
+ },
+ {
+  "input": "a b\n",
+  "output": "ERR\n"
+ },
+ {
+  "input": "name n\nname,n\n\"Smith, J\",2\n\"Smith, J\",5\n",
+  "output": "Smith, J\t7\n"
+ },
+ {
+  "input": "k v\nk,v\n\"say \"\"hi\"\"\",1\n",
+  "output": "say \"hi\"\t1\n"
+ },
+ {
+  "input": "k v\nk,v\n\"multi\nline\",7\nx,1\n",
+  "output": "multi\nline\t7\nx\t1\n"
+ },
+ {
+  "input": "k v\nk,v,w\n1,2,3\n",
+  "output": "1\t2\n"
+ },
+ {
+  "input": "k zz\nk,v\na,1\n",
+  "output": "ERR\n"
+ },
+ {
+  "input": "k v\nk,v\n\"unterminated,1\n",
+  "output": "ERR\n"
+ },
+ {
+  "input": "k v\nk,v\na\"b,1\n",
+  "output": "ERR\n"
+ },
+ {
+  "input": "k v\nk,v\na,1.5\n",
+  "output": "ERR\n"
+ },
+ {
+  "input": "k v\nk,v\na,\n",
+  "output": "ERR\n"
+ },
+ {
+  "input": "k v\nk,v\na,1\n\nb,2\n",
+  "output": "a\t1\nb\t2\n"
+ },
+ {
+  "input": "k v\nk,v\na,1",
+  "output": "a\t1\n"
+ },
+ {
+  "input": "k v\nk,v\n\"a\"x,1\n",
+  "output": "ERR\n"
+ },
+ {
+  "input": "k v\nk,v\nb,1\na,2\nB,3\n_,4\n",
+  "output": "B\t3\n_\t4\na\t2\nb\t1\n"
+ },
+ {
+  "input": "k v\nk,k\na,1\n",
+  "output": "ERR\n"
+ },
+ {
+  "input": "v v\nv\n5\n6\n",
+  "output": "5\t5\n6\t6\n"
+ },
+ {
+  "input": "region amt\nregion,amt,note\nNorth,63,x\n\"a,b\",76,\n\"west\",-22,\"l1\nl2\"\nz z,90,x\nNorth,52,\"a,b\"\n\"a,b\",36,\n\"a,b\",84,\n",
+  "output": "North\t115\na,b\t196\nwest\t-22\nz z\t90\n"
+ },
+ {
+  "input": "region amt\nregion,amt,note\nNorth,19,\n\"a,b\",-8,x\n,\"15\",x\nz z,-28,\n",
+  "output": "\t15\nNorth\t19\na,b\t-8\nz z\t-28\n"
+ },
+ {
+  "input": "region amt\nregion,note,amt\n\"\",\"a,b\",\"34\"\nwest,,7\neast,\"a,b\",32\n\"\",\"a,b\",10\nNorth,,22\nNorth,\"l1\nl2\",-15\neast,\"l1\nl2\",92\n\"q\"\"t\",\"l1\nl2\",\"92\"\neast,\"a,b\",-13\n\"west\",\"a,b\",-46\n,,\"-4\"\n\"q\"\"t\",x,-3\n",
+  "output": "\t40\nNorth\t7\neast\t111\nq\"t\t89\nwest\t-39\n"
+ },
+ {
+  "input": "region amt\nnote,region,amt\n\"a,b\",\"North\",-13\n\"a,b\",\"q\"\"t\",-32\nx,,\"-50\"\n\"l1\nl2\",west,70\n,\"\",73\n\"l1\nl2\",\"a,b\",65\n",
+  "output": "\t23\nNorth\t-13\na,b\t65\nq\"t\t-32\nwest\t70\n"
+ },
+ {
+  "input": "region amt\nnote,amt,region\n\"l1\nl2\",-41,\"a,b\"\n\"l1\nl2\",-40,\"q\"\"t\"\n",
+  "output": "a,b\t-41\nq\"t\t-40\n"
+ },
+ {
+  "input": "region amt\namt,note,region\n62,\"x\",\"west\"\n-37,\"l1\nl2\",North\n",
+  "output": "North\t-37\nwest\t62\n"
+ },
+ {
+  "input": "region amt\nnote,region,amt\n\"a,b\",\"\",75\n",
+  "output": "\t75\n"
+ },
+ {
+  "input": "region amt\namt,region,note\n",
+  "output": ""
+ },
+ {
+  "input": "region amt\nnote,region,amt\n",
+  "output": ""
+ },
+ {
+  "input": "region amt\nnote,amt,region\n\"a,b\",46,east\n\"\",37,z z\nx,-28,z z\n\"l1\nl2\",29,z z\n\"x\",-33,\n\"l1\nl2\",\"29\",\"a,b\"\n\"l1\nl2\",11,west\n\"\",\"90\",z z\n\"a,b\",\"36\",\n\"l1\nl2\",\"18\",west\n",
+  "output": "\t3\na,b\t29\neast\t46\nwest\t29\nz z\t128\n"
+ },
+ {
+  "input": "region amt\nregion,note,amt\neast,\"l1\nl2\",99\nz z,,-37\n,\"l1\nl2\",-9\n\"q\"\"t\",,54\neast,\"l1\nl2\",\"13\"\n,\"l1\nl2\",35\neast,\"l1\nl2\",-3\n",
+  "output": "\t26\neast\t109\nq\"t\t54\nz z\t-37\n"
+ },
+ {
+  "input": "region amt\nregion,note,amt\nNorth,\"l1\nl2\",61\n\"a,b\",\"a,b\",36\n\"q\"\"t\",,\"-31\"\n\"North\",\"a,b\",\"16\"\n\"a,b\",\"a,b\",92\neast,x,25\nNorth,\"a,b\",-29\n\"west\",\"l1\nl2\",75\n,\"l1\nl2\",16\n\"\",\"a,b\",8\n",
+  "output": "\t24\nNorth\t48\na,b\t128\neast\t25\nq\"t\t-31\nwest\t75\n"
+ }
+]

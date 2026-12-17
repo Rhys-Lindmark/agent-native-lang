@@ -1,0 +1,2 @@
+{"ts": 1797465617.3280718, "static_ok": false, "static_s": 0.015, "passed": 0, "total": 2, "src_bytes": 3982, "diag": "error[E104] at solution.vow:33:14: unexpected character '!'\n  fix: use `and`, `or`, `not`\n1 error; nothing was run\n"}
+{"ts": 1797465620.5749052, "static_ok": false, "static_s": 0.019, "passed": 0, "total": 2, "src_bytes": 3988, "diag": "error[E111] at solution.vow:51:47: expected a type name but found '{'\n1 error; nothing was run\n"}

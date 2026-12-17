@@ -1,0 +1,2 @@
+{"ts": 1797465593.329609, "static_ok": false, "static_s": 0.014, "passed": 0, "total": 2, "src_bytes": 10859, "diag": "error[E104] at solution.vow:42:37: unexpected character ';'\n  fix: Vow ends statements with a newline; delete the `;`\n1 error; nothing was run\n"}
+{"ts": 1797465603.8164291, "static_ok": false, "static_s": 0.025, "passed": 0, "total": 2, "src_bytes": 9580, "diag": "error[E110] at solution.vow:66:20: expected '{' but found 'xD800'\n  fix: blocks are written { ... }\n1 error; nothing was run\n"}

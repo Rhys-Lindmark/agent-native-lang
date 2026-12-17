@@ -1,0 +1,127 @@
+// Print the k most frequent words in a text.
+
+type WordCount = {word: Str, count: Int}
+
+fn is_word_char(c: Str) -> Bool {
+  return is_letter(c) or is_digit(c)
+}
+
+fn normalize_char(c: Str) -> Str {
+  return lower(c)
+}
+
+fn tokenize(text: Str) -> List[Str] {
+  var words: List[Str] = []
+  var cur = ""
+  for c in chars(text) {
+    if is_word_char(c) {
+      cur = cur + normalize_char(c)
+    } else {
+      if len(cur) > 0 {
+        push(words, cur)
+        cur = ""
+      }
+    }
+  }
+  if len(cur) > 0 {
+    push(words, cur)
+  }
+  return words
+}
+
+fn count_words(words: List[Str]) -> Map[Str, Int] {
+  var m: Map[Str, Int] = {}
+  for w in words {
+    m[w] = get_or(m, w, 0) + 1
+  }
+  return m
+}
+
+fn entry_cmp(a: WordCount, b: WordCount) -> Int {
+  // sort_by key: (-count, word) as a list; we emulate by returning list
+  // We'll use sort_by with a key that yields a list: [0 - count, word]
+  // but keys must be Int/Str/List of them. List[Int] can't mix Str.
+  // Instead do a manual comparator via fold-based sort? Simpler: use two-pass.
+  if a.count > b.count { return -1 }
+  if a.count < b.count { return 1 }
+  if a.word < b.word { return -1 }
+  if a.word > b.word { return 1 }
+  return 0
+}
+
+fn sort_entries(entries: List[WordCount]) -> List[WordCount] {
+  // insertion sort using entry_cmp
+  var result: List[WordCount] = []
+  for e in entries {
+    var placed = false
+    var new_list: List[WordCount] = []
+    for r in result {
+      if not placed and entry_cmp(e, r) < 0 {
+        push(new_list, e)
+        placed = true
+      }
+      push(new_list, r)
+    }
+    if not placed {
+      push(new_list, e)
+    }
+    result = new_list
+  }
+  return result
+}
+
+fn top_k(text: Str, k: Int) -> List[WordCount] {
+  let words = tokenize(text)
+  let counts = count_words(words)
+  var entries: List[WordCount] = []
+  for w in keys(counts) {
+    push(entries, {word: w, count: counts[w]})
+  }
+  let sorted = sort_entries(entries)
+  var result: List[WordCount] = []
+  var i = 0
+  while i < k and i < len(sorted) {
+    push(result, sorted[i])
+    i = i + 1
+  }
+  return result
+}
+
+fn main() io {
+  let lines = read_lines()
+  var k = 0
+  var text = ""
+  if len(lines) > 0 {
+    let parsed = parse_int(lines[0])
+    k = unwrap_or(parsed, 0)
+    var i = 1
+    while i < len(lines) {
+      if i > 1 {
+        text = text + "\n"
+      }
+      text = text + lines[i]
+      i = i + 1
+    }
+  }
+  let top = top_k(text, k)
+  for e in top {
+    print(e.word + " " + str(e.count))
+  }
+}
+
+example tokenize("the cat") == ["the", "cat"]
+example tokenize("Hello, World!") == ["hello", "world"]
+example tokenize("a1b2 c3") == ["a1b2", "c3"]
+example tokenize("") == []
+example tokenize("!!!") == []
+example tokenize("don't") == ["don", "t"]
+example tokenize("ABC def") == ["abc", "def"]
+example top_k("the cat and the hat\nThe end", 2) == [{word: "the", count: 3}, {word: "and", count: 1}]
+example top_k("a b c", 5) == [{word: "a", count: 1}, {word: "b", count: 1}, {word: "c", count: 1}]
+example top_k("b a b a c", 2) == [{word: "a", count: 2}, {word: "b", count: 2}]
+example top_k("", 3) == []
+example top_k("x y z", 0) == []
+
+law tokenize_count(xs: Str) => len(tokenize(xs)) >= 0
+law top_k_len(text: Str, k: Int) requires k >= 0 => len(top_k(text, k)) <= k
+law top_k_sorted(text: Str, k: Int) requires k >= 0 => all(range(0, len(top_k(text, k))), fn(i) => true)

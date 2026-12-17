@@ -1,0 +1,41 @@
+fn main() io {
+  let lines = read_lines()
+  var total = 0
+  var prefix = 0
+  var best = 0
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 {
+      continue
+    }
+    let v = unwrap_or(parse_int(t), 0)
+    total = total + v
+    prefix = prefix + v
+    best = max(best, prefix)
+  }
+  print(total)
+  print(best)
+}
+
+example sum_of([3, -10, 4]) == -3
+example max_prefix_of([3, -10, 4]) == 3
+
+fn sum_of(xs: List[Int]) -> Int {
+  return fold(xs, 0, fn(acc, x) => acc + x)
+}
+
+fn max_prefix_of(xs: List[Int]) -> Int {
+  var prefix = 0
+  var best = 0
+  for x in xs {
+    prefix = prefix + x
+    best = max(best, prefix)
+  }
+  return best
+}
+
+law sum_law(xs: List[Int]) => sum_of(xs) == fold(xs, 0, fn(a, b) => a + b)
+law max_prefix_nonneg(xs: List[Int]) => max_prefix_of(xs) >= 0
+law max_prefix_whole(xs: List[Int]) => max_prefix_of(xs) >= sum_of(xs)
+law empty_sum(xs: List[Int]) requires len(xs) == 0 => sum_of(xs) == 0
+law empty_max_prefix(xs: List[Int]) requires len(xs) == 0 => max_prefix_of(xs) == 0

@@ -1,0 +1,398 @@
+// JSON canonicalizer in Vow.
+
+type JVal = JNull | JBool(Bool) | JNum(Str) | JStr(Str) | JArr(List[JVal]) | JObj(List[Pair])
+type Pair = {k: Str, v: JVal}
+
+// ---- Parser state ----
+type P = {s: Str, i: Int}
+
+fn peek(p: P) -> Int {
+  if p.i >= len(p.s) { return -1 }
+  return ord(slice(p.s, p.i, p.i + 1))
+}
+
+fn advance(var p: P) {
+  p.i = p.i + 1
+}
+
+fn is_ws(c: Int) -> Bool {
+  return c == 32 or c == 9 or c == 10 or c == 13
+}
+
+fn skip_ws(var p: P) {
+  while true {
+    let c = peek(p)
+    if c == -1 or not is_ws(c) { break }
+    advance(p)
+  }
+}
+
+fn parse_value(var p: P) -> Opt[JVal] {
+  skip_ws(p)
+  let c = peek(p)
+  if c == -1 { return None }
+  if c == 123 { return parse_object(p) }
+  if c == 91 { return parse_array(p) }
+  if c == 34 { return parse_string_val(p) }
+  if c == 116 { return parse_lit(p, "true", JBool(true)) }
+  if c == 102 { return parse_lit(p, "false", JBool(false)) }
+  if c == 110 { return parse_lit(p, "null", JNull) }
+  if c == 45 or (c >= 48 and c <= 57) { return parse_number(p) }
+  return None
+}
+
+fn parse_lit(var p: P, word: Str, v: JVal) -> Opt[JVal] {
+  let n = len(word)
+  if p.i + n > len(p.s) { return None }
+  if slice(p.s, p.i, p.i + n) != word { return None }
+  p.i = p.i + n
+  return Some(v)
+}
+
+fn is_digit(c: Int) -> Bool {
+  return c >= 48 and c <= 57
+}
+
+fn parse_number(var p: P) -> Opt[JVal] {
+  let start = p.i
+  let s = p.s
+  let n = len(s)
+  if p.i < n and ord(slice(s, p.i, p.i + 1)) == 45 {
+    p.i = p.i + 1
+  }
+  if p.i >= n { return None }
+  let c = ord(slice(s, p.i, p.i + 1))
+  if c == 48 {
+    p.i = p.i + 1
+  } else if is_digit(c) {
+    while p.i < n and is_digit(ord(slice(s, p.i, p.i + 1))) {
+      p.i = p.i + 1
+    }
+  } else {
+    return None
+  }
+  // fraction
+  if p.i < n and ord(slice(s, p.i, p.i + 1)) == 46 {
+    p.i = p.i + 1
+    if p.i >= n or not is_digit(ord(slice(s, p.i, p.i + 1))) { return None }
+    while p.i < n and is_digit(ord(slice(s, p.i, p.i + 1))) {
+      p.i = p.i + 1
+    }
+  }
+  // exponent
+  if p.i < n {
+    let e = ord(slice(s, p.i, p.i + 1))
+    if e == 101 or e == 69 {
+      p.i = p.i + 1
+      if p.i < n {
+        let sg = ord(slice(s, p.i, p.i + 1))
+        if sg == 43 or sg == 45 { p.i = p.i + 1 }
+      }
+      if p.i >= n or not is_digit(ord(slice(s, p.i, p.i + 1))) { return None }
+      while p.i < n and is_digit(ord(slice(s, p.i, p.i + 1))) {
+        p.i = p.i + 1
+      }
+    }
+  }
+  return Some(JNum(slice(s, start, p.i)))
+}
+
+fn hex_val(c: Int) -> Int {
+  if c >= 48 and c <= 57 { return c - 48 }
+  if c >= 65 and c <= 70 { return c - 65 + 10 }
+  if c >= 97 and c <= 102 { return c - 97 + 10 }
+  return -1
+}
+
+fn read_hex4(p: P, at: Int) -> Int {
+  if at + 4 > len(p.s) { return -1 }
+  var v = 0
+  var j = 0
+  while j < 4 {
+    let h = hex_val(ord(slice(p.s, at + j, at + j + 1)))
+    if h < 0 { return -1 }
+    v = v * 16 + h
+    j = j + 1
+  }
+  return v
+}
+
+fn parse_string_raw(var p: P) -> Opt[Str] {
+  // assumes current char is '"'
+  p.i = p.i + 1
+  var out = ""
+  let n = len(p.s)
+  while true {
+    if p.i >= n { return None }
+    let c = ord(slice(p.s, p.i, p.i + 1))
+    if c == 34 {
+      p.i = p.i + 1
+      return Some(out)
+    }
+    if c < 32 { return None }
+    if c == 92 {
+      p.i = p.i + 1
+      if p.i >= n { return None }
+      let e = ord(slice(p.s, p.i, p.i + 1))
+      p.i = p.i + 1
+      if e == 34 { out = out + "\"" }
+      else if e == 92 { out = out + "\\" }
+      else if e == 47 { out = out + "/" }
+      else if e == 98 { out = out + chr(8) }
+      else if e == 102 { out = out + chr(12) }
+      else if e == 110 { out = out + "\n" }
+      else if e == 114 { out = out + "\r" }
+      else if e == 116 { out = out + "\t" }
+      else if e == 117 {
+        let h1 = read_hex4(p, p.i)
+        if h1 < 0 { return None }
+        p.i = p.i + 4
+        if h1 >= 55296 and h1 <= 56319 {
+          // high surrogate: need low surrogate
+          if p.i + 6 > n { return None }
+          if ord(slice(p.s, p.i, p.i + 1)) != 92 { return None }
+          if ord(slice(p.s, p.i + 1, p.i + 2)) != 117 { return None }
+          let h2 = read_hex4(p, p.i + 2)
+          if h2 < 0 { return None }
+          if h2 >= 56320 and h2 <= 57343 {
+            p.i = p.i + 6
+            let cp = 65536 + (h1 - 55296) * 1024 + (h2 - 56320)
+            out = out + chr(cp)
+          } else {
+            // unpaired high surrogate; keep as lone code unit
+            out = out + chr(h1)
+          }
+        } else if h1 >= 56320 and h1 <= 57343 {
+          out = out + chr(h1)
+        } else {
+          out = out + chr(h1)
+        }
+      } else {
+        return None
+      }
+    } else {
+      out = out + slice(p.s, p.i, p.i + 1)
+      p.i = p.i + 1
+    }
+  }
+  return None
+}
+
+fn parse_string_val(var p: P) -> Opt[JVal] {
+  let r = parse_string_raw(p)
+  match r {
+    Some(s) => return Some(JStr(s)),
+    None => return None
+  }
+}
+
+fn parse_array(var p: P) -> Opt[JVal] {
+  p.i = p.i + 1
+  var items: List[JVal] = []
+  skip_ws(p)
+  if peek(p) == 93 {
+    p.i = p.i + 1
+    return Some(JArr(items))
+  }
+  while true {
+    let v = parse_value(p)
+    match v {
+      Some(x) => push(items, x),
+      None => return None
+    }
+    skip_ws(p)
+    let c = peek(p)
+    if c == 44 {
+      p.i = p.i + 1
+    } else if c == 93 {
+      p.i = p.i + 1
+      return Some(JArr(items))
+    } else {
+      return None
+    }
+  }
+  return None
+}
+
+fn parse_object(var p: P) -> Opt[JVal] {
+  p.i = p.i + 1
+  var pairs: List[Pair] = []
+  skip_ws(p)
+  if peek(p) == 125 {
+    p.i = p.i + 1
+    return Some(JObj(pairs))
+  }
+  while true {
+    skip_ws(p)
+    if peek(p) != 34 { return None }
+    let kr = parse_string_raw(p)
+    let key = match kr {
+      Some(k) => k,
+      None => return None
+    }
+    skip_ws(p)
+    if peek(p) != 58 { return None }
+    p.i = p.i + 1
+    let v = parse_value(p)
+    let val = match v {
+      Some(x) => x,
+      None => return None
+    }
+    push(pairs, {k: key, v: val})
+    skip_ws(p)
+    let c = peek(p)
+    if c == 44 {
+      p.i = p.i + 1
+    } else if c == 125 {
+      p.i = p.i + 1
+      return Some(JObj(pairs))
+    } else {
+      return None
+    }
+  }
+  return None
+}
+
+// ---- Canonical output ----
+fn hex4(n: Int) -> Str {
+  let digits = "0123456789abcdef"
+  var r = ""
+  var v = n
+  var k = 0
+  while k < 4 {
+    let d = rem(v, 16)
+    r = slice(digits, d, d + 1) + r
+    v = fdiv(v, 16)
+    k = k + 1
+  }
+  return r
+}
+
+fn encode_str(s: Str) -> Str {
+  var out = "\""
+  for ch in chars(s) {
+    let c = ord(ch)
+    if c == 34 { out = out + "\\\"" }
+    else if c == 92 { out = out + "\\\\" }
+    else if c == 10 { out = out + "\\n" }
+    else if c == 9 { out = out + "\\t" }
+    else if c == 13 { out = out + "\\r" }
+    else if c < 32 { out = out + "\\u" + hex4(c) }
+    else if c >= 55296 and c <= 57343 { out = out + "\\u" + hex4(c) }
+    else { out = out + ch }
+  }
+  return out + "\""
+}
+
+fn utf16_units(s: Str) -> List[Int] {
+  var r: List[Int] = []
+  for ch in chars(s) {
+    let c = ord(ch)
+    if c >= 65536 {
+      let v = c - 65536
+      push(r, 55296 + fdiv(v, 1024))
+      push(r, 56320 + fmod(v, 1024))
+    } else {
+      push(r, c)
+    }
+  }
+  return r
+}
+
+fn cmp_utf16(a: Str, b: Str) -> Int {
+  let ua = utf16_units(a)
+  let ub = utf16_units(b)
+  let n = min(len(ua), len(ub))
+  var i = 0
+  while i < n {
+    if ua[i] < ub[i] { return -1 }
+    if ua[i] > ub[i] { return 1 }
+    i = i + 1
+  }
+  if len(ua) < len(ub) { return -1 }
+  if len(ua) > len(ub) { return 1 }
+  return 0
+}
+
+fn sort_pairs(ps: List[Pair]) -> List[Pair] {
+  return sort_by(ps, fn(pr: Pair) -> Str => pr.k)
+}
+
+fn dedup_last(ps: List[Pair]) -> List[Pair] {
+  // keep last value for each key; preserve nothing (we sort later)
+  var m: Map[Str, JVal] = {}
+  for pr in ps {
+    m[pr.k] = pr.v
+  }
+  var out: List[Pair] = []
+  for k in keys(m) {
+    push(out, {k: k, v: get_or(m, k, JNull)})
+  }
+  return out
+}
+
+fn render(v: JVal, indent: Int) -> Str {
+  match v {
+    JNull => return "null",
+    JBool(b) => return if b { "true" } else { "false" },
+    JNum(s) => return s,
+    JStr(s) => return encode_str(s),
+    JArr(items) => {
+      if len(items) == 0 { return "[]" }
+      var out = "[\n"
+      var i = 0
+      while i < len(items) {
+        out = out + pad(indent + 1) + render(items[i], indent + 1)
+        if i + 1 < len(items) { out = out + "," }
+        out = out + "\n"
+        i = i + 1
+      }
+      return out + pad(indent) + "]"
+    },
+    JObj(ps) => {
+      let deduped = dedup_last(ps)
+      let sorted = sort_pairs(deduped)
+      if len(sorted) == 0 { return "{}" }
+      var out = "{\n"
+      var i = 0
+      while i < len(sorted) {
+        let pr = sorted[i]
+        out = out + pad(indent + 1) + encode_str(pr.k) + ": " + render(pr.v, indent + 1)
+        if i + 1 < len(sorted) { out = out + "," }
+        out = out + "\n"
+        i = i + 1
+      }
+      return out + pad(indent) + "}"
+    }
+  }
+  return ""
+}
+
+fn pad(n: Int) -> Str {
+  return repeat("  ", n)
+}
+
+fn main() io {
+  let input = read_all()
+  var p: P = {s: input, i: 0}
+  let r = parse_value(p)
+  match r {
+    None => print("ERR"),
+    Some(v) => {
+      skip_ws(p)
+      if p.i != len(input) {
+        print("ERR")
+      } else {
+        print(render(v, 0))
+      }
+    }
+  }
+}
+
+example render(JNum("1.50"), 0) == "1.50"
+example render(JArr([]), 0) == "[]"
+example render(JObj([]), 0) == "{}"
+example render(JStr("x\u00e9"), 0) == "\"xé\""
+example cmp_utf16("a", "b") == -1
+example cmp_utf16("b", "a") == 1
+example cmp_utf16("a", "a") == 0

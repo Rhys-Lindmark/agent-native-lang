@@ -1,0 +1,124 @@
+fn parse_line(line: Str) -> Opt[{name: Str, deps: List[Str]}]
+  ensures is_some(result) == (len(words(line)) > 0)
+{
+  let ws = words(line)
+  if len(ws) == 0 { return None }
+  let head = ws[0]
+  // head must end with ':'
+  if not ends_with(head, ":") { return None }
+  let name = slice(head, 0, len(head) - 1)
+  if len(name) == 0 { return None }
+  let deps = slice(ws, 1, len(ws))
+  return Some({name: name, deps: deps})
+}
+
+fn build_graph(lines: List[Str]) -> {nodes: List[Str], edges: Map[Str, List[Str]]}
+{
+  var names: List[Str] = []
+  var seen: Map[Str, Bool] = {}
+  var edges: Map[Str, List[Str]] = {}
+  for line in lines {
+    match parse_line(line) {
+      None => {},
+      Some(p) => {
+        if not has(seen, p.name) {
+          seen[p.name] = true
+          push(names, p.name)
+        }
+        if not has(edges, p.name) {
+          edges[p.name] = []
+        }
+        for d in p.deps {
+          if not has(seen, d) {
+            seen[d] = true
+            push(names, d)
+          }
+          let cur = get_or(edges, p.name, [])
+          if not contains(cur, d) {
+            push(cur, d)
+          }
+          edges[p.name] = cur
+        }
+      }
+    }
+  }
+  // ensure every node has an edge entry
+  for n in names {
+    if not has(edges, n) {
+      edges[n] = []
+    }
+  }
+  return {nodes: names, edges: edges}
+}
+
+fn topo(graph: {nodes: List[Str], edges: Map[Str, List[Str]]}) -> Opt[List[Str]]
+{
+  let nodes = graph.nodes
+  let edges = graph.edges
+  // compute indegree: indegree[v] = number of deps of v not yet emitted
+  // We'll do Kahn's on reverse: edge u->v means u depends on v; v must come before u.
+  // indegree[u] = number of unmet dependencies of u
+  var indeg: Map[Str, Int] = {}
+  for n in nodes {
+    indeg[n] = len(edges[n])
+  }
+  // dependents: for each dep d, list of tasks that depend on d
+  var dependents: Map[Str, List[Str]] = {}
+  for n in nodes {
+    dependents[n] = []
+  }
+  for n in nodes {
+    for d in edges[n] {
+      let lst = get_or(dependents, d, [])
+      push(lst, n)
+      dependents[d] = lst
+    }
+  }
+  // ready set: tasks with indeg 0; pick lexicographically smallest each time
+  var ready: List[Str] = []
+  for n in nodes {
+    if indeg[n] == 0 {
+      push(ready, n)
+    }
+  }
+  var result: List[Str] = []
+  var remaining = len(nodes)
+  while len(ready) > 0 {
+    // pick smallest
+    var bi = 0
+    var i = 1
+    while i < len(ready) {
+      if ready[i] < ready[bi] {
+        bi = i
+      }
+      i = i + 1
+    }
+    let chosen = ready[bi]
+    remove_at(ready, bi)
+    push(result, chosen)
+    remaining = remaining - 1
+    for dep_of in dependents[chosen] {
+      indeg[dep_of] = indeg[dep_of] - 1
+      if indeg[dep_of] == 0 {
+        push(ready, dep_of)
+      }
+    }
+  }
+  if remaining > 0 {
+    return None
+  }
+  return Some(result)
+}
+
+fn main() io {
+  let lines = read_lines()
+  let graph = build_graph(lines)
+  match topo(graph) {
+    None => { print("CYCLE") },
+    Some(order) => {
+      for n in order {
+        print(n)
+      }
+    }
+  }
+}

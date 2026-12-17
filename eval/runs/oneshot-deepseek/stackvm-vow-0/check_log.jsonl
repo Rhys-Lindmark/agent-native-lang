@@ -1,0 +1,2 @@
+{"ts": 1797465600.403612, "static_ok": false, "static_s": 0.017, "passed": 0, "total": 1, "src_bytes": 6986, "diag": "error[E120] at solution.vow:174:19: methods are not supported: '.unwrap_or(...)'\n  fix: call it as a function: unwrap_or(x, ...)\n1 error; nothing was run\n"}
+{"ts": 1797465609.891459, "static_ok": false, "static_s": 0.018, "passed": 0, "total": 1, "src_bytes": 6613, "diag": "error[E111] at solution.vow:231:11: expected a name but found '_'\n1 error; nothing was run\n"}

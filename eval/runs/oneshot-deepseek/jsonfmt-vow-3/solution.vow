@@ -1,0 +1,405 @@
+// JSON canonical printer.
+
+type Json = JObj(List[Member]) | JArr(List[Json]) | JNum(Str) | JStr(Str) | JBool(Bool) | JNull
+type Member = {key: Str, val: Json}
+type StrRes = {val: Str, next: Int}
+type HexRes = {val: Int, next: Int}
+type NumRes = {val: Str, next: Int}
+type ValRes = {val: Json, next: Int}
+
+fn utf16_units(s: Str) -> List[Int] {
+  var out: List[Int] = []
+  for c in chars(s) {
+    let n = ord(c)
+    if n < 65536 { push(out, n) }
+    else {
+      let m = n - 65536
+      push(out, 55296 + fdiv(m, 1024))
+      push(out, 56320 + fmod(m, 1024))
+    }
+  }
+  return out
+}
+
+fn utf16_cmp(a: Str, b: Str) -> Int {
+  let ua = utf16_units(a)
+  let ub = utf16_units(b)
+  let n = min(len(ua), len(ub))
+  var i = 0
+  while i < n {
+    if ua[i] < ub[i] { return -1 }
+    if ua[i] > ub[i] { return 1 }
+    i = i + 1
+  }
+  if len(ua) < len(ub) { return -1 }
+  if len(ua) > len(ub) { return 1 }
+  return 0
+}
+
+fn is_ws(c: Str) -> Bool { return c == " " or c == "\t" or c == "\r" or c == "\n" }
+
+fn is_digit(c: Str) -> Bool {
+  if len(c) != 1 { return false }
+  let n = ord(c)
+  return n >= 48 and n <= 57
+}
+
+fn is_hex(c: Str) -> Bool {
+  if len(c) != 1 { return false }
+  let n = ord(c)
+  return (n >= 48 and n <= 57) or (n >= 65 and n <= 70) or (n >= 97 and n <= 102)
+}
+
+fn hex_val(c: Str) -> Int {
+  let n = ord(c)
+  if n >= 48 and n <= 57 { return n - 48 }
+  if n >= 65 and n <= 70 { return n - 55 }
+  return n - 87
+}
+
+fn is_ident_char(c: Str) -> Bool {
+  if len(c) != 1 { return false }
+  let n = ord(c)
+  return (n >= 48 and n <= 57) or (n >= 65 and n <= 90) or (n >= 97 and n <= 122) or c == "_"
+}
+
+fn skip_ws(s: Str, i: Int) -> Int {
+  var j = i
+  while j < len(s) and is_ws(slice(s, j, j + 1)) { j = j + 1 }
+  return j
+}
+
+fn p_string(s: Str, i: Int) -> Opt[StrRes] {
+  var j = i + 1
+  var out: Str = ""
+  while true {
+    if j >= len(s) { return None }
+    let c = slice(s, j, j + 1)
+    j = j + 1
+    if c == "\"" { return Some({val: out, next: j}) }
+    if c == "\\" {
+      if j >= len(s) { return None }
+      let e = slice(s, j, j + 1)
+      j = j + 1
+      if e == "\"" { out = out + "\"" }
+      else if e == "\\" { out = out + "\\" }
+      else if e == "/" { out = out + "/" }
+      else if e == "b" { out = out + chr(8) }
+      else if e == "f" { out = out + chr(12) }
+      else if e == "n" { out = out + "\n" }
+      else if e == "r" { out = out + "\r" }
+      else if e == "t" { out = out + "\t" }
+      else if e == "u" {
+        let h = p_hex4(s, j)
+        match h {
+          None => return None
+          Some(hv) => {
+            j = hv.next
+            let cp = hv.val
+            if cp >= 55296 and cp <= 56319 {
+              if j >= len(s) or slice(s, j, j + 1) != "\\" { return None }
+              j = j + 1
+              if j >= len(s) or slice(s, j, j + 1) != "u" { return None }
+              j = j + 1
+              let l = p_hex4(s, j)
+              match l {
+                None => return None
+                Some(lv) => {
+                  j = lv.next
+                  if lv.val < 56320 or lv.val > 57343 { return None }
+                  let full = 65536 + (cp - 55296) * 1024 + (lv.val - 56320)
+                  out = out + chr(full)
+                }
+              }
+            } else if cp >= 56320 and cp <= 57343 {
+              return None
+            } else {
+              out = out + chr(cp)
+            }
+          }
+        }
+      } else {
+        return None
+      }
+    } else {
+      if ord(c) < 32 { return None }
+      out = out + c
+    }
+  }
+  return None
+}
+
+fn p_hex4(s: Str, i: Int) -> Opt[HexRes] {
+  var v = 0
+  var j = i
+  var k = 0
+  while k < 4 {
+    if j >= len(s) { return None }
+    let c = slice(s, j, j + 1)
+    if not is_hex(c) { return None }
+    v = v * 16 + hex_val(c)
+    j = j + 1
+    k = k + 1
+  }
+  return Some({val: v, next: j})
+}
+
+fn p_number(s: Str, i: Int) -> Opt[NumRes] {
+  var j = i
+  if j < len(s) and slice(s, j, j + 1) == "-" { j = j + 1 }
+  if j >= len(s) { return None }
+  let c0 = slice(s, j, j + 1)
+  if c0 == "0" {
+    j = j + 1
+  } else if is_digit(c0) {
+    j = j + 1
+    while j < len(s) and is_digit(slice(s, j, j + 1)) { j = j + 1 }
+  } else {
+    return None
+  }
+  if j < len(s) and slice(s, j, j + 1) == "." {
+    j = j + 1
+    if j >= len(s) or not is_digit(slice(s, j, j + 1)) { return None }
+    while j < len(s) and is_digit(slice(s, j, j + 1)) { j = j + 1 }
+  }
+  if j < len(s) {
+    let e = slice(s, j, j + 1)
+    if e == "e" or e == "E" {
+      j = j + 1
+      if j < len(s) {
+        let sc = slice(s, j, j + 1)
+        if sc == "+" or sc == "-" { j = j + 1 }
+      }
+      if j >= len(s) or not is_digit(slice(s, j, j + 1)) { return None }
+      while j < len(s) and is_digit(slice(s, j, j + 1)) { j = j + 1 }
+    }
+  }
+  return Some({val: slice(s, i, j), next: j})
+}
+
+fn p_word(s: Str, i: Int, w: Str) -> Opt[Int] {
+  var j = i
+  for ch in chars(w) {
+    if j >= len(s) or slice(s, j, j + 1) != ch { return None }
+    j = j + 1
+  }
+  if j < len(s) and is_ident_char(slice(s, j, j + 1)) { return None }
+  return Some(j)
+}
+
+fn p_value(s: Str, i: Int) -> Opt[ValRes] {
+  let j = skip_ws(s, i)
+  if j >= len(s) { return None }
+  let c = slice(s, j, j + 1)
+  if c == "{" { return p_object(s, j) }
+  if c == "[" { return p_array(s, j) }
+  if c == "\"" {
+    let r = p_string(s, j)
+    match r {
+      None => return None
+      Some(x) => return Some({val: JStr(x.val), next: x.next})
+    }
+  }
+  if c == "t" {
+    let r = p_word(s, j, "true")
+    match r {
+      None => return None
+      Some(n) => return Some({val: JBool(true), next: n})
+    }
+  }
+  if c == "f" {
+    let r = p_word(s, j, "false")
+    match r {
+      None => return None
+      Some(n) => return Some({val: JBool(false), next: n})
+    }
+  }
+  if c == "n" {
+    let r = p_word(s, j, "null")
+    match r {
+      None => return None
+      Some(n) => return Some({val: JNull, next: n})
+    }
+  }
+  if c == "-" or is_digit(c) {
+    let r = p_number(s, j)
+    match r {
+      None => return None
+      Some(x) => return Some({val: JNum(x.val), next: x.next})
+    }
+  }
+  return None
+}
+
+fn p_object(s: Str, i: Int) -> Opt[ValRes] {
+  var j = i + 1
+  var members: List[Member] = []
+  j = skip_ws(s, j)
+  if j < len(s) and slice(s, j, j + 1) == "}" {
+    return Some({val: JObj(members), next: j + 1})
+  }
+  while true {
+    j = skip_ws(s, j)
+    if j >= len(s) or slice(s, j, j + 1) != "\"" { return None }
+    let kr = p_string(s, j)
+    match kr {
+      None => return None
+      Some(kv) => {
+        j = skip_ws(s, kv.next)
+        if j >= len(s) or slice(s, j, j + 1) != ":" { return None }
+        j = j + 1
+        let vr = p_value(s, j)
+        match vr {
+          None => return None
+          Some(vv) => {
+            j = vv.next
+            var found = false
+            var m = 0
+            while m < len(members) {
+              if members[m].key == kv.val {
+                members[m] = {key: kv.val, val: vv.val}
+                found = true
+                break
+              }
+              m = m + 1
+            }
+            if not found { push(members, {key: kv.val, val: vv.val}) }
+            j = skip_ws(s, j)
+            if j >= len(s) { return None }
+            let cc = slice(s, j, j + 1)
+            if cc == "," { j = j + 1 }
+            else if cc == "}" { return Some({val: JObj(sort_members(members)), next: j + 1}) }
+            else { return None }
+          }
+        }
+      }
+    }
+  }
+  return None
+}
+
+fn sort_members(ms: List[Member]) -> List[Member] {
+  return sort_by(ms, fn(m) => utf16_units(m.key))
+}
+
+fn p_array(s: Str, i: Int) -> Opt[ValRes] {
+  var j = i + 1
+  var xs: List[Json] = []
+  j = skip_ws(s, j)
+  if j < len(s) and slice(s, j, j + 1) == "]" {
+    return Some({val: JArr(xs), next: j + 1})
+  }
+  while true {
+    let vr = p_value(s, j)
+    match vr {
+      None => return None
+      Some(vv) => {
+        push(xs, vv.val)
+        j = skip_ws(s, vv.next)
+        if j >= len(s) { return None }
+        let cc = slice(s, j, j + 1)
+        if cc == "," { j = j + 1 }
+        else if cc == "]" { return Some({val: JArr(xs), next: j + 1}) }
+        else { return None }
+      }
+    }
+  }
+  return None
+}
+
+fn parse_all(s: Str) -> Opt[Json] {
+  let r = p_value(s, 0)
+  match r {
+    None => None
+    Some(x) => {
+      let j = skip_ws(s, x.next)
+      if j != len(s) { None } else { Some(x.val) }
+    }
+  }
+}
+
+// ---------- Output ----------
+
+fn enc_str(s: Str) -> Str {
+  var out: Str = "\""
+  for c in chars(s) {
+    let n = ord(c)
+    if c == "\"" { out = out + "\\\"" }
+    else if c == "\\" { out = out + "\\\\" }
+    else if c == "\n" { out = out + "\\n" }
+    else if c == "\t" { out = out + "\\t" }
+    else if c == "\r" { out = out + "\\r" }
+    else if n < 32 { out = out + "\\u" + hex4(n) }
+    else if n >= 55296 and n <= 57343 { out = out + "\\u" + hex4(n) }
+    else { out = out + c }
+  }
+  return out + "\""
+}
+
+fn hex4(n: Int) -> Str {
+  var digits: List[Int] = []
+  var v = n
+  var k = 0
+  while k < 4 {
+    push(digits, fmod(v, 16))
+    v = fdiv(v, 16)
+    k = k + 1
+  }
+  var out: Str = ""
+  var idx = 3
+  while idx >= 0 {
+    let d = digits[idx]
+    if d < 10 { out = out + chr(48 + d) }
+    else { out = out + chr(97 + d - 10) }
+    idx = idx - 1
+  }
+  return out
+}
+
+fn render(j: Json, indent: Int) -> Str {
+  let pad = repeat("  ", indent)
+  let pad2 = repeat("  ", indent + 1)
+  match j {
+    JNull => "null"
+    JBool(b) => if b { "true" } else { "false" }
+    JNum(t) => t
+    JStr(s) => enc_str(s)
+    JArr(xs) => {
+      if len(xs) == 0 { "[]" }
+      else {
+        var out = "[\n"
+        var i = 0
+        while i < len(xs) {
+          out = out + pad2 + render(xs[i], indent + 1)
+          if i + 1 < len(xs) { out = out + "," }
+          out = out + "\n"
+          i = i + 1
+        }
+        out + pad + "]"
+      }
+    }
+    JObj(ms) => {
+      if len(ms) == 0 { "{}" }
+      else {
+        var out = "{\n"
+        var i = 0
+        while i < len(ms) {
+          out = out + pad2 + enc_str(ms[i].key) + ": " + render(ms[i].val, indent + 1)
+          if i + 1 < len(ms) { out = out + "," }
+          out = out + "\n"
+          i = i + 1
+        }
+        out + pad + "}"
+      }
+    }
+  }
+}
+
+fn main() io {
+  let input = read_all()
+  let r = parse_all(input)
+  match r {
+    None => print("ERR")
+    Some(j) => print(render(j, 0))
+  }
+}

@@ -1,0 +1,2 @@
+{"ts": 1797465546.105932, "static_ok": false, "static_s": 0.016, "passed": 0, "total": 1, "src_bytes": 5698, "diag": "error[E111] at solution.vow:39:25: expected a type name but found '{'\n1 error; nothing was run\n"}
+{"ts": 1797465555.2767181, "static_ok": false, "static_s": 0.018, "passed": 0, "total": 1, "src_bytes": 5640, "diag": "error[E206] at solution.vow:84:1: function 'is_digit' is already defined (built-in)\n  fix: rename it\n1 error; nothing was run\n"}

@@ -1,0 +1,2 @@
+{"ts": 1797465602.360884, "static_ok": false, "static_s": 0.015, "passed": 0, "total": 1, "src_bytes": 7458, "diag": "error[E104] at solution.vow:77:36: unexpected character ';'\n  fix: Vow ends statements with a newline; delete the `;`\n1 error; nothing was run\n"}
+{"ts": 1797465607.707365, "static_ok": false, "static_s": 0.018, "passed": 0, "total": 1, "src_bytes": 7458, "diag": "error[E111] at solution.vow:48:28: expected a type name but found '('\n1 error; nothing was run\n"}

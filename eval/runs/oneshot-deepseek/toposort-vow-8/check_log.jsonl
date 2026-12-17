@@ -1,0 +1,2 @@
+{"ts": 1797465619.672651, "static_ok": false, "static_s": 0.018, "passed": 0, "total": 2, "src_bytes": 2740, "diag": "error[E111] at solution.vow:3:33: expected a type name but found '{'\n1 error; nothing was run\n"}
+{"ts": 1797465623.555766, "static_ok": false, "static_s": 0.045, "passed": 0, "total": 2, "src_bytes": 2493, "diag": "error[E260] at solution.vow:41:18: 'push' changes 'cur', which is declared with let\n  fix: declare it with var cur = ...\n1 error; nothing was run\n"}

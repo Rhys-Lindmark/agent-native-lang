@@ -1,0 +1,84 @@
+fn is_word_char(c: Str) -> Bool {
+  return is_digit(c) or (c >= "a" and c <= "z")
+}
+
+fn to_lower_ascii(c: Str) -> Str {
+  if c >= "A" and c <= "Z" {
+    return chr(ord(c) + 32)
+  }
+  return c
+}
+
+fn tokenize(text: Str) -> List[Str] {
+  var out: List[Str] = []
+  var cur = ""
+  for c in chars(text) {
+    let lc = to_lower_ascii(c)
+    if is_word_char(lc) {
+      cur = cur + lc
+    } else {
+      if len(cur) > 0 {
+        push(out, cur)
+        cur = ""
+      }
+    }
+  }
+  if len(cur) > 0 {
+    push(out, cur)
+  }
+  return out
+}
+
+fn count_words(ws: List[Str]) -> Map[Str, Int] {
+  var m: Map[Str, Int] = {}
+  for w in ws {
+    m[w] = get_or(m, w, 0) + 1
+  }
+  return m
+}
+
+fn top_k(m: Map[Str, Int], k: Int) -> List[Str] {
+  let ks = keys(m)
+  let by_word = sort(ks)
+  let by_count = sort_by(by_word, fn(w) => 0 - get_or(m, w, 0))
+  if k >= len(by_count) {
+    return by_count
+  }
+  return slice(by_count, 0, k)
+}
+
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 {
+    return
+  }
+  let k = unwrap_or(parse_int(trim(lines[0])), 0)
+  var text = ""
+  var first = true
+  for i in range(1, len(lines)) {
+    if not first {
+      text = text + "\n"
+    }
+    text = text + lines[i]
+    first = false
+  }
+  let ws = tokenize(text)
+  let m = count_words(ws)
+  let top = top_k(m, k)
+  for w in top {
+    print(w + " " + str(get_or(m, w, 0)))
+  }
+}
+
+example tokenize("the cat and the hat\nThe end") == ["the", "cat", "and", "the", "hat", "the", "end"]
+example tokenize("") == []
+example tokenize("a-b_c") == ["a", "b", "c"]
+example tokenize("Hello, World!") == ["hello", "world"]
+example tokenize("don't") == ["don", "t"]
+example tokenize("abc123") == ["abc123"]
+example tokenize("...") == []
+example len(tokenize("  ")) == 0
+
+law tokenize_no_empty(s: Str) => all(tokenize(s), fn(w) => len(w) > 0)
+law tokenize_lower(s: Str) => all(tokenize(s), fn(w) => all(chars(w), fn(c) => is_word_char(c)))
+law count_sum(ws: List[Str]) => sum(values(count_words(ws))) == len(ws)

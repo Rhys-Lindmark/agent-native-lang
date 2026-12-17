@@ -1,0 +1,2 @@
+{"ts": 1797465611.4742908, "static_ok": false, "static_s": 0.017, "passed": 0, "total": 2, "src_bytes": 1741, "diag": "error[E260] at solution.vow:20:7: assignment changes 'all_names', which is declared with let\n  fix: declare it with var all_names = ...\n1 error; nothing was run\n"}
+{"ts": 1797465614.563841, "static_ok": false, "static_s": 0.018, "passed": 0, "total": 2, "src_bytes": 1741, "diag": "error[E260] at solution.vow:20:7: assignment changes 'all_names', which is declared with let\n  fix: declare it with var all_names = ...\n1 error; nothing was run\n"}

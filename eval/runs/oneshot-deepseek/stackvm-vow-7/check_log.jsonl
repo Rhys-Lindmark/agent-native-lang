@@ -1,0 +1,2 @@
+{"ts": 1797465621.2463481, "static_ok": false, "static_s": 0.027, "passed": 0, "total": 1, "src_bytes": 8852, "diag": "error[E112] at solution.vow:99:56: expected end of line but found 'return'\n  fix: put each statement on its own line\n1 error; nothing was run\n"}
+{"ts": 1797465629.8613918, "static_ok": false, "static_s": 0.025, "passed": 0, "total": 1, "src_bytes": 9399, "diag": "error[E206] at solution.vow:3:1: function 'is_letter' is already defined (built-in)\n  fix: rename it\n1 error; nothing was run\n"}

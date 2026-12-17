@@ -1,0 +1,2 @@
+{"ts": 1797465617.57661, "static_ok": false, "static_s": 0.02, "passed": 0, "total": 2, "src_bytes": 2090, "diag": "error[E104] at solution.vow:13:8: unexpected character '!'\n  fix: use `and`, `or`, `not`\n1 error; nothing was run\n"}
+{"ts": 1797465619.1789188, "static_ok": true, "static_s": 0.045, "passed": 2, "total": 2, "src_bytes": 1763}

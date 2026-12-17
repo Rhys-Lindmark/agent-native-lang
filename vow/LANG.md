@@ -1,4 +1,4 @@
-# Vow language reference (v0)
+# Vow language reference (v0.1)
 
 Vow is a small, statically typed language for programs written by agents and
 checked by machines. `vow check` type-checks the program, checks effects, then
@@ -32,16 +32,17 @@ fn main() io {                               // only `io` functions may do I/O
 A program must define `fn main() io` with no parameters. A function can change
 an argument (push to a list, set a field) only if that parameter is declared
 `var` in its signature: `fn advance(var p: Parser)`. Lists, maps and records are
-shared references (like Python), so the caller sees the change. Top-level items:
-`type`, `fn`, `example`, `law`. Blocks use `{ }`; newlines end statements
-(no semicolons). Indentation is free.
+shared references (like Python), so the caller sees the change. A user function
+may reuse a built-in's name; yours wins. Top-level items:
+`type`, `fn`, `example`, `law`. Blocks use `{ }`; newlines (or `;`) end
+statements. Indentation is free.
 
 ## Types
 
 `Int` (exact, unbounded integer), `Bool`, `Str` (Unicode text), `List[T]`,
 `Map[K, V]` (K is Int or Str; iteration is in insertion order), `Opt[T]`
-(values `Some(x)` / `None`), records `{f: T, ...}` and unions declared with
-`type`. Function parameters and results need types; locals are inferred.
+(values `Some(x)` / `None`), records and unions declared with `type`, and
+inline record types like `List[{lo: Int, hi: Int}]`. Function parameters and results need types; locals are inferred.
 An empty literal needs a type from context: `let xs: List[Int] = []`,
 `let m: Map[Str, Int] = {}`. There is no null, no implicit conversion and no
 floating point.
@@ -49,8 +50,8 @@ floating point.
 ## Statements
 
 ```
-let x = 1                // immutable binding
-var n = 0                // mutable binding
+let x = 1                // binding can't be reassigned (a let list can still be pushed to)
+var n = 0                // reassignable binding
 n = n + 1                // assignment (also xs[i] = v, m[k] = v, r.f = v)
 if c { ... } else if d { ... } else { ... }
 while c { ... }
@@ -65,7 +66,7 @@ match e { Some(x) => ..., None => ... }    // must cover every case; `_` matches
 
 ## Expressions and operators
 
-Precedence, low to high: `or`, `and`, `not`, comparisons `== != < <= > >=`,
+Precedence, low to high: `or` (also `||`), `and` (`&&`), `not` (`!`), comparisons `== != < <= > >=`,
 `+ -`, `*`, unary `-`, call/index/field. `+` adds Ints, joins Strs and joins
 Lists. `==` compares structurally (lists, maps, records, unions).
 `<` etc. work on Int and Str (Str compares by Unicode code point).
@@ -76,7 +77,8 @@ Division by zero is a run-time error.
 
 Lambdas: `fn(x) => expr` or `fn(x: Int) -> Int => expr`, or with a block body
 `fn(x) => { ...; return e }`. Records: `{lo: 1, hi: 2}`, field `r.lo`.
-Unions: `Num(3)`, `End`. Index `xs[i]` (0-based; out of range is a run-time
+Unions: `Num(3)`, `End`. Integer literals may be hex: `0xFF`.
+String escapes: `\n \t \r \\ \" \0 \uXXXX \u{1F600}`. Index `xs[i]` (0-based; out of range is a run-time
 error), `m[k]` (missing key is a run-time error; use `get`).
 
 ## Built-in functions
@@ -95,7 +97,7 @@ Pure (callable anywhere):
 | `starts_with(s, p)`, `ends_with(s, p)`, `find(s, p) -> Int` (-1 if absent) | |
 | `ord(c) -> Int`, `chr(n) -> Str` | code point conversions |
 | `repeat(s, n) -> Str` | |
-| `push(xs, v)` | append to a List in place (xs must be a `var` or a field) |
+| `push(xs, v)` | append to a List in place |
 | `pop(xs) -> T` | remove and return the last element (error if empty) |
 | `insert(xs, i, v)`, `remove_at(xs, i) -> T` | in place |
 | `has(m, k)`, `get(m, k) -> Opt[V]`, `get_or(m, k, d)`, `keys(m) -> List[K]`, `values(m)`, `delete(m, k)` | Map |

@@ -1,0 +1,111 @@
+// Topological sort with lexicographically smallest ready task first.
+
+type Parsed = {name: Str, deps: List[Str]}
+type Graph = {nodes: List[Str], edges: Map[Str, List[Str]]}
+
+fn parse_line(line: Str) -> Opt[Parsed]
+{
+  let t = trim(line)
+  if len(t) == 0 { return None }
+  let colon = find(t, ":")
+  if colon < 0 { return None }
+  let name = trim(slice(t, 0, colon))
+  let rest = trim(slice(t, colon + 1, len(t)))
+  let deps = if len(rest) == 0 { [] } else { words(rest) }
+  return Some({name: name, deps: deps})
+}
+
+fn build_graph(lines: List[Str]) -> Graph
+{
+  var names: Map[Str, Bool] = {}
+  var edges: Map[Str, List[Str]] = {}
+  for line in lines {
+    match parse_line(line) {
+      None => {},
+      Some(p) => {
+        if not has(names, p.name) {
+          names[p.name] = true
+        }
+        if not has(edges, p.name) {
+          edges[p.name] = []
+        }
+        for d in p.deps {
+          if not has(names, d) {
+            names[d] = true
+          }
+          if not has(edges, d) {
+            edges[d] = []
+          }
+          let cur = get_or(edges, d, [])
+          if not contains(cur, p.name) {
+            push(cur, p.name)
+            edges[d] = cur
+          }
+        }
+      }
+    }
+  }
+  let nodes = keys(names)
+  return {nodes: nodes, edges: edges}
+}
+
+fn topo(nodes: List[Str], edges: Map[Str, List[Str]]) -> Opt[List[Str]]
+{
+  var indeg: Map[Str, Int] = {}
+  for n in nodes {
+    indeg[n] = 0
+  }
+  for n in nodes {
+    for m in get_or(edges, n, []) {
+      indeg[m] = get_or(indeg, m, 0) + 1
+    }
+  }
+  var ready: List[Str] = []
+  for n in nodes {
+    if get_or(indeg, n, 0) == 0 {
+      push(ready, n)
+    }
+  }
+  var result: List[Str] = []
+  var remaining = len(nodes)
+  while len(ready) > 0 {
+    let sorted = sort(ready)
+    let next = sorted[0]
+    var newready: List[Str] = []
+    var skipped = false
+    for r in ready {
+      if not skipped and r == next {
+        skipped = true
+      } else {
+        push(newready, r)
+      }
+    }
+    ready = newready
+    push(result, next)
+    remaining = remaining - 1
+    for m in get_or(edges, next, []) {
+      let d = get_or(indeg, m, 0) - 1
+      indeg[m] = d
+      if d == 0 {
+        push(ready, m)
+      }
+    }
+  }
+  if remaining > 0 {
+    return None
+  }
+  return Some(result)
+}
+
+fn main() io {
+  let lines = read_lines()
+  let g = build_graph(lines)
+  match topo(g.nodes, g.edges) {
+    None => { print("CYCLE") },
+    Some(order) => {
+      for n in order {
+        print(n)
+      }
+    }
+  }
+}

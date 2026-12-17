@@ -1,0 +1,2 @@
+{"ts": 1797465542.143115, "static_ok": false, "static_s": 0.016, "passed": 0, "total": 1, "src_bytes": 5226, "diag": "error[E124] at solution.vow:188:6: expected fn, type, law or example at top level but found '=='\n  fix: statements go inside fn main() io { ... }\n1 error; nothing was run\n"}
+{"ts": 1797465546.9479759, "static_ok": true, "static_s": 0.03, "passed": 1, "total": 1, "src_bytes": 5109}

@@ -1,0 +1,93 @@
+fn parse_line(line: Str) -> Opt[{name: Str, deps: List[Str]}]
+{
+  let t = trim(line)
+  if len(t) == 0 { return None }
+  let colon = find(t, ":")
+  if colon < 0 { return None }
+  let name = trim(slice(t, 0, colon))
+  if len(name) == 0 { return None }
+  let rest = trim(slice(t, colon + 1, len(t)))
+  let deps = if len(rest) == 0 { [] } else { words(rest) }
+  return Some({name: name, deps: deps})
+}
+
+fn build_graph(lines: List[Str]) -> {nodes: List[Str], deps: Map[Str, List[Str]]}
+{
+  var names: List[Str] = []
+  var seen: Map[Str, Bool] = {}
+  var deps: Map[Str, List[Str]] = {}
+  for line in lines {
+    match parse_line(line) {
+      Some(p) => {
+        if !has(seen, p.name) {
+          seen[p.name] = true
+          push(names, p.name)
+          deps[p.name] = []
+        }
+        for d in p.deps {
+          if !has(seen, d) {
+            seen[d] = true
+            push(names, d)
+            deps[d] = []
+          }
+          let cur = get_or(deps, p.name, [])
+          if !contains(cur, d) {
+            push(cur, d)
+            deps[p.name] = cur
+          }
+        }
+      }
+      None => {}
+    }
+  }
+  return {nodes: names, deps: deps}
+}
+
+fn topo_sort(nodes: List[Str], deps: Map[Str, List[Str]]) -> Opt[List[Str]]
+{
+  var indeg: Map[Str, Int] = {}
+  for n in nodes { indeg[n] = 0 }
+  for n in nodes {
+    let ds = get_or(deps, n, [])
+    indeg[n] = len(ds)
+  }
+  var rev: Map[Str, List[Str]] = {}
+  for n in nodes { rev[n] = [] }
+  for n in nodes {
+    let ds = get_or(deps, n, [])
+    for d in ds {
+      let lst = get_or(rev, d, [])
+      push(lst, n)
+      rev[d] = lst
+    }
+  }
+  var ready: List[Str] = []
+  for n in nodes {
+    if indeg[n] == 0 { push(ready, n) }
+  }
+  var result: List[Str] = []
+  while len(ready) > 0 {
+    sort(ready)
+    let cur = ready[0]
+    remove_at(ready, 0)
+    push(result, cur)
+    let outs = get_or(rev, cur, [])
+    for o in outs {
+      indeg[o] = indeg[o] - 1
+      if indeg[o] == 0 { push(ready, o) }
+    }
+  }
+  if len(result) != len(nodes) { return None }
+  return Some(result)
+}
+
+fn main() io {
+  let lines = read_lines()
+  let g = build_graph(lines)
+  match topo_sort(g.nodes, g.deps) {
+    Some(order) => {
+      for n in order { print(n) }
+    }
+    None => { print("CYCLE") }
+  }
+}

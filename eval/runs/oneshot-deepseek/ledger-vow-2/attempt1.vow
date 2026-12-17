@@ -1,0 +1,112 @@
+// Bank ledger simulation in Vow
+
+fn process_line(line: Str, var balances: Map[Str, Int]) -> Str
+{
+  let parts = words(line)
+  if len(parts) == 0 {
+    return ""
+  }
+  let cmd = parts[0]
+  if cmd == "OPEN" {
+    let name = parts[1]
+    if has(balances, name) {
+      return "ERR exists"
+    }
+    balances[name] = 0
+    return "OK"
+  }
+  if cmd == "DEPOSIT" {
+    let name = parts[1]
+    let amt = parse_int(parts[2])
+    if not has(balances, name) {
+      return "ERR unknown"
+    }
+    match amt {
+      None => return "ERR amount",
+      Some(a) => {
+        if a <= 0 {
+          return "ERR amount"
+        }
+        balances[name] = balances[name] + a
+        return "OK"
+      }
+    }
+  }
+  if cmd == "WITHDRAW" {
+    let name = parts[1]
+    let amt = parse_int(parts[2])
+    if not has(balances, name) {
+      return "ERR unknown"
+    }
+    match amt {
+      None => return "ERR amount",
+      Some(a) => {
+        if a <= 0 {
+          return "ERR amount"
+        }
+        if a > balances[name] {
+          return "ERR insufficient"
+        }
+        balances[name] = balances[name] - a
+        return "OK"
+      }
+    }
+  }
+  if cmd == "TRANSFER" {
+    let from = parts[1]
+    let to = parts[2]
+    let amt = parse_int(parts[3])
+    if not has(balances, from) {
+      return "ERR unknown"
+    }
+    if not has(balances, to) {
+      return "ERR unknown"
+    }
+    if from == to {
+      return "ERR self"
+    }
+    match amt {
+      None => return "ERR amount",
+      Some(a) => {
+        if a <= 0 {
+          return "ERR amount"
+        }
+        if a > balances[from] {
+          return "ERR insufficient"
+        }
+        balances[from] = balances[from] - a
+        balances[to] = balances[to] + a
+        return "OK"
+      }
+    }
+  }
+  if cmd == "BALANCE" {
+    let name = parts[1]
+    if not has(balances, name) {
+      return "ERR unknown"
+    }
+    return str(balances[name])
+  }
+  return ""
+}
+
+fn main() io {
+  let lines = read_lines()
+  var balances: Map[Str, Int] = {}
+  for line in lines {
+    let trimmed = trim(line)
+    if len(trimmed) == 0 {
+      continue
+    }
+    let res = process_line(trimmed, balances)
+    if len(res) > 0 {
+      print(res)
+    }
+  }
+  let ks = keys(balances)
+  var total = 0
+  for k in ks {
+    total = total + balances[k]
+  }
+  print("TOTAL " + str(total))
+}

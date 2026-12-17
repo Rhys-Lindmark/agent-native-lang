@@ -1,0 +1,2 @@
+{"ts": 1797465534.340875, "static_ok": false, "static_s": 0.016, "passed": 0, "total": 1, "src_bytes": 9081, "diag": "error[E104] at solution.vow:20:19: unexpected character '&'\n  fix: use `and`, `or`, `not`\n1 error; nothing was run\n"}
+{"ts": 1797465539.535041, "static_ok": false, "static_s": 0.017, "passed": 0, "total": 1, "src_bytes": 8761, "diag": "error[E112] at solution.vow:10:19: expected end of line but found '|'\n  fix: put each statement on its own line\n1 error; nothing was run\n"}
