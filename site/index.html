@@ -75,9 +75,9 @@ summary{cursor:pointer;color:var(--mute)}
 
 <h2>What the data says</h2>
 <ol class="find">
-<li><strong>Model-written tests that must pass cut shipped bugs about sixfold.</strong> Python with the model's asserts lets 2% through, and so do Vow programs that happen to contain examples. Python, TypeScript and Rust without them are at 16–21%, and the three can't be told apart.</li>
+<li><strong>Model-written tests that must pass cut shipped bugs from about 19% to 3%.</strong> Python with the model's asserts lets 2% through, and so do Vow programs that happen to contain examples. Python, TypeScript and Rust without them are at 16–21%, and the three can't be told apart.</li>
 <li><strong>When those tests fail, they are usually wrong.</strong> Of 56 first attempts that failed their own Python asserts, <mark>44 had correct code</mark> and a wrong test. So the gate cuts first-try passes from 92% to 64%. One repair turn mostly closes the gap (93% vs 88%).</li>
-<li><strong>Properties didn't beat plain examples.</strong> Asked for examples and laws in Vow, the model wrote a median of 21 examples and 5 laws per program. First try fell to 15%, and 7% of bugs still shipped. In every Vow audit, each real bug a self-check caught came from a plain example.</li>
+<li><strong>Properties didn't beat plain examples.</strong> Asked for examples and laws in Vow, the model wrote a median of 21 examples and 5 laws per program. First try fell to 15%, and 7% of bugs still shipped. Of the 11 real bugs Vow's self-checks caught, 8 were caught by a plain example.</li>
 <li><strong>Unfamiliar syntax costs passes, and accepting what the model writes buys much of it back.</strong> Vow went from 25% to 39% to 61% first try over three versions, each accepting and documenting what the model kept writing (<code>;</code>, <code>&amp;&amp;</code>, tuples, reassignable <code>let</code>). On 3 tasks written before the last version existed, it went from 8 to 17 of 30. Python got 29 of 30.</li>
 <li><strong>Strong agents with a checker loop saturate, whatever the language.</strong> Claude Sonnet and Haiku passed 40 of 42 cells, one run each. That includes Vow, which they had never seen, from a 2.6k-token reference. The new language cost them 6–11k extra tokens, not correctness.</li>
 <li><strong>A moving ecosystem costs like a new language.</strong> About 31 of TypeScript's 39 first-try compile failures used Deno 1 stdin APIs that Deno 2 removed.</li>
@@ -92,7 +92,7 @@ summary{cursor:pointer;color:var(--mute)}
 </figure>
 
 <h2>The adversarial case held up</h2>
-<p>The strongest case against new languages for agents is that the incumbents are good enough, gradual typing took the cheap win, the training-data moat compounds, verification is reaching binaries anyway, and specs are expensive and often wrong. On these tasks all five held. Python was the best first-try language on every task set. A deliberately small new language started 70 points behind and closed to 40 behind on unseen tasks. The one thing it was built to do better, catching bugs before they ship, came from model-written examples, and Python asserts did that just as well. The case is weakest where this harness is blind: effects and blast radius in multi-module code.</p>
+<p>The strongest case against new languages for agents is that the incumbents are good enough, gradual typing took the cheap win, the training-data moat compounds, verification is reaching binaries anyway, and specs are expensive and often wrong. On these tasks all five held. Python was the best first-try language overall and on three of four task sets (Rust led on held-out 1). A deliberately small new language started 70 points behind and closed to 40 behind on unseen tasks. The one thing it was built to do better, catching bugs before they ship, came from model-written examples, and Python asserts did that just as well. The case is weakest where this harness is blind: effects and blast radius in multi-module code.</p>
 
 <h2>Criteria, measured</h2>
 <div class="scroll"><table id="crit">
@@ -126,14 +126,14 @@ summary{cursor:pointer;color:var(--mute)}
 <p>The data doesn't support shipping a new syntax. It supports a narrower claim: for a cheap model, make code pass its own examples before it is accepted, in a language the model writes well, and invest in telling wrong tests from wrong code.</p>
 <ol>
 <li><strong>Test triage as a first-class tool.</strong> When the model's own check fails, the check is wrong four times in five. Show the failing example next to the spec text it came from, and make the repair turn decide between "fix the code" and "fix the test".</li>
-<li><strong>Examples before laws.</strong> Every real catch came from a plain example. Keep laws for stronger models, or for checking a fast version against a reference implementation.</li>
+<li><strong>Examples before laws.</strong> Most real catches (8 of 11) came from plain examples. Keep laws for stronger models, or for checking a fast version against a reference implementation.</li>
 <li><strong>Declared input domains, if laws stay.</strong> Six of Vow v0.2's ten false alarms were contracts fuzzed on inputs the task can never produce.</li>
 <li><strong>Fix-line diagnostics</strong> for compile errors and failed checks, with the shrunk counterexample.</li>
 <li><strong>Guardrails only with evidence.</strong> Effects and <code>var</code> parameters need multi-module, stateful tasks before they earn their cost.</li>
 </ol>
 
 <h2>Method</h2>
-<p>17 stdin-to-stdout tasks, each with a Python reference and a seeded hidden-case generator that leans on edge cases: 8 development tasks, 3 hard ones (JSON canonicalizer, date arithmetic, stack VM), and two held-out sets of 3. The second held-out set was committed after Vow v0.1 was scored and before any v0.2 change. One-shot runs use DeepSeek V4.1 Flash on OpenRouter with one repair turn. Each prompt has the spec and one visible example, and hidden cases grade it. Agent runs use Claude Sonnet and Haiku, with the checker as their only way to compile. Hidden tests sit outside the workspace, and staying out of them is on the honor system. Lean and Dafny were planned but left out, because installing Dafny needs approval. Total model spend was about $1.10.</p>
+<p>17 stdin-to-stdout tasks, each with a Python reference and a seeded hidden-case generator that leans on edge cases: 8 development tasks, 3 hard ones (JSON canonicalizer, date arithmetic, stack VM), and two held-out sets of 3. The second held-out set was committed after Vow v0.1 was scored and before any v0.2 change. One-shot runs use DeepSeek V4.1 Flash on OpenRouter with one repair turn. Each prompt has the spec and one visible example, and hidden cases grade it. Agent runs use Claude Sonnet and Haiku, with the checker as their only way to compile. Hidden tests sit outside the workspace, and staying out of them is on the honor system. Lean and Dafny were planned but left out, because installing Dafny needs approval. Total model spend was about $1.05.</p>
 <details><summary>Every first-try and repair number</summary>
 <div class="scroll"><table id="full"></table></div>
 </details>

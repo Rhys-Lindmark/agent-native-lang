@@ -31,7 +31,7 @@ within about 33 solutions per language, so gaps of a few points mean little.
 | Vow, programs with examples | yes | 183 | 2% |
 | Vow, asked for examples and laws | yes | 404 | 7% |
 
-Paired comparison (same Python solutions, same injected bugs, all 17 tasks):
+Paired comparison (same Python solutions, same injected bugs, 14 tasks):
 - **13 of 506 ship** when the model's asserts must pass.
 - **97 of 506 ship** when the asserts are removed.
 
@@ -39,7 +39,7 @@ These rates are measured on solutions whose asserts were already right.
 
 ## What the data says
 
-1. **Model-written tests that must pass cut shipped bugs about sixfold**:
+1. **Model-written tests that must pass cut shipped bugs from about 19% to 3%**:
    - 2% for Python + asserts, and for Vow programs that contain examples;
    - 16–21% for Python, TypeScript and Rust, which can't be told apart.
 2. **When those tests fail, they are usually wrong.** Of 56 first attempts that
@@ -49,7 +49,7 @@ These rates are measured on solutions whose asserts were already right.
 3. **Properties didn't beat plain examples.** Asked for examples and laws in Vow,
    the model wrote a median of 21 examples and 5 laws per program.
    - First try fell to 15%, and 7% of bugs still shipped.
-   - In every Vow audit, each real bug a self-check caught came from a plain
+   - Of the 11 real bugs Vow's self-checks caught, 8 were caught by a plain
      example.
 4. **Unfamiliar syntax costs passes, and accepting what the model writes buys
    much of it back.**
@@ -84,8 +84,8 @@ The strongest case against new languages for agents has five parts:
 - verification is reaching binaries;
 - specs are expensive and often wrong.
 
-On these tasks all five held. Python was the best first-try language on every
-task set. Vow started 70 points behind and closed to 40 behind on unseen tasks.
+On these tasks all five held. Python was the best first-try language overall and on three of
+four task sets (Rust led on held-out 1). Vow started 70 points behind and closed to 40 behind on unseen tasks.
 The one thing it was built to do better came from model-written examples, and
 Python asserts did that just as well. This harness can't see effects or blast
 radius in multi-module code.
@@ -137,4 +137,4 @@ removing them would have turned only 6 into passes.
   publishing. Their corrections, including a gate-audit bug that undercounted
   wrong tests, are listed in the memo:
   https://github.com/Rhys-Lindmark/agent-native-lang/blob/main/MEMO.md
-- **Spend:** about $1.10 in total.
+- **Spend:** about $1.05 in total.

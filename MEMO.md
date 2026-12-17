@@ -21,7 +21,7 @@ costs first-try passes. A new syntax mostly cost passes too, and properties
 
 What the data says, strongest first:
 
-1. **Model-written tests that must pass cut shipped bugs about sixfold.** Take
+1. **Model-written tests that must pass cut shipped bugs from about 19% to 3%.** Take
    the same Python solutions and the same injected bugs. With the model's own
    asserts as a gate, 13 of 506 bugs ship (3%). With the asserts removed, 97
    of 506 ship (19%). Across languages the pattern holds:
@@ -40,8 +40,10 @@ What the data says, strongest first:
    in Vow, the model wrote a median of 21 examples and 5 laws per program:
    - First try fell to 15%, and to 0 of 30 on the newest held-out tasks.
    - 7% of injected bugs still shipped, against 2% for Python asserts.
-   - Across every Vow audit, every real bug a self-check caught came from a
-     plain `example`. No law or generated-input contract check caught a real bug.
+   - Of the 11 real bugs that Vow self-checks caught (v0.2 and the laws run), 8
+     were caught by a plain `example`. The other 3 were law or contract failures
+     on programs that also failed hidden tests, and none of the 3 was shown to
+     point at the actual bug.
 4. **Unfamiliar syntax costs first-try passes, and accepting what the model
    writes buys much of it back.** Vow went from 25% to 39% to 61% first try over
    three versions. Each version accepted what the model kept writing (`;`,
@@ -120,7 +122,7 @@ The survey's steelman (section 11) has five parts:
 - specs are expensive and often wrong.
 
 **Our data supports all five on these tasks.**
-- Python was the best first-try language for a cheap model on every task set.
+- Python was the best first-try language for a cheap model overall and on three of four task sets (Rust led on held-out 1).
 - A deliberately small new language started 70 points behind Python and closed
   to 40 behind on unseen tasks (after one repair: 50 → 27 points behind).
 - The one thing it was built to do better, catching bugs before they ship, came
@@ -184,7 +186,9 @@ multi-module code.
   examples, laws and runtime contracts). If it then passes everything, the
   check was a false alarm.
 
-Total OpenRouter spend: about $1.10 of the $2 budget.
+Total OpenRouter spend: about $1.05 of the $2 budget (the spend column in
+summary.md), plus a few cents on discarded runs. Claude agent runs ran on the
+subscription.
 
 ## 4. Results
 
@@ -228,7 +232,8 @@ alone caught 5% of injected bugs at compile time, less than TypeScript's 16%.
 Its catches come from model-written examples.
 
 The paired version is the cleanest comparison: same solutions, same mutants,
-with and without the model's asserts, on all 17 tasks.
+with and without the model's asserts, on the 14 tasks the Python + asserts
+mutation run covers (held-out 2 was added later).
 
 | gate | bugs | ship |
 |---|---|---|
@@ -311,7 +316,8 @@ test.
 **What v0.2 still rejects** (55 first-try failed checks):
 - **Guardrails, 17:** 11 mutate a parameter not marked `var`, 5 use `%`, and 1
   prints from a pure function. Removing the guardrails turns 6 of these into
-  first-try passes.
+  first-try passes (from the Phase 2 reviewer's rebuild of the compiler with
+  guardrails off, a one-off script that is not in report.py).
 - **Self-checks, 11:** 10 of them false alarms (above).
 - **Forms Vow doesn't support yet:** nested patterns such as `Some(Op(o))`,
   tuple patterns in `match`, and `var` as a field name.
@@ -362,8 +368,8 @@ wrong tests from wrong code.**
    - Make the repair turn decide explicitly between "fix the code" and "fix the
      test".
    - Measure false alarms as hard as catches.
-2. **Examples before laws.** Every real catch in the Vow audits came from a
-   plain example. Asking for laws doubled the output and cut the first-try pass rate
+2. **Examples before laws.** Most real catches in the Vow audits (8 of 11) came
+   from plain examples. Asking for laws doubled the output and cut the first-try pass rate
    from 61% to 15% for a cheap model.
    - Keep them for stronger models, or for `refines` against a reference
      implementation, which the PyTorch devlog points toward.
