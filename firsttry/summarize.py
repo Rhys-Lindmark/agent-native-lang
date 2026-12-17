@@ -3,7 +3,7 @@
     python3 firsttry/summarize.py
 
 Per model × language and per language (all models pooled), for all 25 tasks and
-for the 22 portable ones (no numbers beyond 64 bits):
+for the 21 portable ones (no numbers beyond 64 bits):
   n               programs (task × sample)
   builds          first attempt compiles (interpreted languages: passes a syntax check)
   first_try       first attempt passes every hidden test
@@ -11,6 +11,8 @@ for the 22 portable ones (no numbers beyond 64 bits):
                   round runs only when the first attempt failed to build or failed a
                   visible example, so a program that passed the examples but failed
                   hidden tests keeps its first-try result
+  first_try_last_block  sensitivity: first try with the code taken from the last full
+                  code block of the reply instead of the longest (see reextract.py)
   after_stripped  (probe model only) the same, but the feedback only named the kind
                   of failure ("failed to build", "wrong output on an example")
 Each rate has a 95% Wilson interval. Intervals treat programs as independent,
@@ -66,12 +68,13 @@ def main() -> None:
              "builds": a1["compiled"], "first_try": full(a1),
              "after_feedback": full(a1) or (retried and full(atts.get("attempt2"))),
              "after_stripped": (full(a1) or (retried and full(atts.get("attempt2s")))) if model == PROBE else None,
+             "first_try_last_block": full(atts.get("attempt1L", a1)),
              "retried": retried, "feedback_kind": a1.get("feedback_kind")}
         progs.append(p)
 
     def summarize(ps: list[dict]) -> dict:
         out = {"n": len(ps)}
-        for m in ["builds", "first_try", "after_feedback"]:
+        for m in ["builds", "first_try", "after_feedback", "first_try_last_block"]:
             out[m] = rate(sum(p[m] for p in ps), len(ps))
         st = [p for p in ps if p["after_stripped"] is not None]
         if st:
