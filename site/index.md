@@ -151,11 +151,39 @@ design was pre-registered and the numbers red-teamed.
 
 Data: https://github.com/Rhys-Lindmark/agent-native-lang/blob/main/firsttry/results.json
 
+## Built: test triage
+
+A failing self-check was wrong four times in five. So the same cheap model now
+reads the spec, the program and the failure, and decides whether the check or
+the code is wrong, before anything gets repaired. Results on Phase 1's 110
+failed self-checks (pre-registered and red-teamed):
+
+| Policy | Correct programs | Shipped bugs |
+|---|---|---|
+| Trust the check, repair the code (before) | 69 | 3 |
+| Ignore the check | 88 | 22 |
+| **Triage** (one judgement) | **95** | **6** |
+| Triage, accept only if 3 of 3 agree | 95 | 4 |
+| Perfect judge | 100 | 3 |
+
+- **Gap closed:** 84% (95% interval 67–95%), at about $0.0004 per failure.
+- **Held-out:** on fresh Python runs of unseen tasks, all 10 failures were
+  judged correctly.
+- **By check type:** strongest on Python asserts (1 of 12 real bugs let
+  through), weaker on laws and contracts (5 of 10).
+- **What it can't catch:** in every let-through the check really was wrong, but
+  the code had another bug.
+- **When it pays:** only when checks are usually wrong. At 80% false alarms it
+  adds 24 correct programs per 100 failures for 2.7 extra shipped bugs; at 30%
+  it's a loss.
+
+Skill: https://github.com/Rhys-Lindmark/agent-native-lang/blob/main/skills/test-triage/SKILL.md
+Write-up: https://github.com/Rhys-Lindmark/agent-native-lang/blob/main/eval/TRIAGE.md
+
 ## What to build next
 
-1. **Test triage as a first-class tool.** Show the failing example next to the
-   spec text it came from, and make the repair turn choose between "fix the
-   code" and "fix the test".
+1. **Test triage as a first-class tool.** Now built and measured (above). Next,
+   test it on more real bugs, and add a whole-program review.
 2. **Examples before laws.**
 3. **Declared input domains, if laws stay.** Six of Vow v0.2's ten false alarms
    were contracts fuzzed on impossible inputs.

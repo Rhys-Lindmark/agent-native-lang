@@ -174,13 +174,41 @@ def run(budget: float) -> None:
     print(f"done, spent ${spent:.4f}")
 
 
+def strict_verdict(text: str) -> str:
+    """The verdict on the reply's last non-empty line (the prompt asks for exactly that); else NONE."""
+    lines = [x for x in text.strip().splitlines() if x.strip()]
+    m = re.search(r"VERDICT:\s*\**\s*(TEST|CODE)", lines[-1], re.I) if lines else None
+    return m.group(1).upper() if m else "NONE"
+
+
+def repair_outcomes() -> dict:
+    """What Phase 1's one repair round produced: correct (passes hidden tests), shipped_bug (passes its own
+    checks but fails hidden tests, so it would ship), or flagged (still fails its own checks)."""
+    out = {}
+    for name, (_, run, _, _, _) in SETS.items():
+        for line in (ROOT / "eval" / "runs" / run / "results.jsonl").read_text().splitlines():
+            d = json.loads(line)
+            a2 = d.get("attempt2")
+            if not a2:
+                continue
+            if str(a2["hidden_passed"]) == str(a2["hidden_total"]):
+                o = "correct"
+            elif str(a2.get("static_ok")) == "True":
+                o = "shipped_bug"
+            else:
+                o = "flagged"
+            out[(name, d["task"], d["sample"])] = o
+    return out
+
+
 def score() -> None:
     rows = [json.loads(x) for x in OUT.read_text().splitlines()]
+    rep = repair_outcomes()
     by = {}
     for r in rows:
-        by.setdefault((r["set"], r["task"], r["sample"]), {"kind": r["kind"], "repaired": r["repaired"],
-                                                           "split": r["split"]}).setdefault(r["arm"], []).append(
-            r["verdict"])
+        k = (r["set"], r["task"], r["sample"])
+        v = by.setdefault(k, {"set": r["set"], "kind": r["kind"], "repair": rep.get(k, "flagged")})
+        v.setdefault(r["arm"], []).append(strict_verdict(r["reply"]))
 
     def accept(arm: str, v: dict) -> bool:
         vs = v.get(arm, [])
@@ -192,31 +220,66 @@ def score() -> None:
                 "oracle": lambda v: v["kind"] == "false_alarm"}
     for arm in ["J1", "J3", "JR"]:
         policies[f"triage {arm}"] = (lambda a: lambda v: accept(a, v))(arm)
-    summary = {"model": MODEL, "spend": round(sum(r["cost"] for r in rows), 4), "splits": {}}
-    for split in ["main", "heldout"]:
-        items = [v for v in by.values() if v["split"] == split]
-        fa = sum(v["kind"] == "false_alarm" for v in items)
+
+    def evaluate(items: list[dict]) -> dict:
         res = {}
         for name, pol in policies.items():
-            correct = bugs = rescued = let_through = right = 0
+            c = {"correct": 0, "shipped_bugs": 0, "flagged_failures": 0, "false_alarms_accepted": 0,
+                 "real_catches_accepted": 0}
             for v in items:
-                acc = pol(v)
-                fa_ = v["kind"] == "false_alarm"
-                right += acc == fa_
-                if acc:
-                    correct += fa_
-                    bugs += not fa_
-                    rescued += fa_
-                    let_through += not fa_
+                fa = v["kind"] == "false_alarm"
+                if pol(v):
+                    c["correct" if fa else "shipped_bugs"] += 1
+                    c["false_alarms_accepted" if fa else "real_catches_accepted"] += 1
                 else:
-                    correct += bool(v["repaired"])
-            res[name] = {"correct": correct, "shipped_bugs": bugs, "false_alarms_accepted": rescued,
-                         "real_bugs_accepted": let_through, "accuracy": round(right / len(items), 3)}
+                    c[{"correct": "correct", "shipped_bug": "shipped_bugs", "flagged": "flagged_failures"}[
+                        v["repair"]]] += 1
+            arm = name.split()[-1]
+            if name.startswith("triage"):
+                c["no_verdict_replies"] = sum(x == "NONE" for v in items for x in v.get(arm, []))
+            res[name] = c
         t, o = res["trust the check"]["correct"], res["oracle"]["correct"]
-        for v in res.values():
-            v["gap_closed"] = round((v["correct"] - t) / (o - t), 3) if o != t else None
-        summary["splits"][split] = {"n": len(items), "false_alarms": fa, "real_catches": len(items) - fa,
-                                    "policies": res}
+        for c in res.values():
+            c["gap_closed"] = round((c["correct"] - t) / (o - t), 3) if o != t else None
+        return {"n": len(items), "false_alarms": sum(v["kind"] == "false_alarm" for v in items),
+                "real_catches": sum(v["kind"] == "real_catch" for v in items), "policies": res}
+
+    vals = list(by.values())
+    groups = {"main (pyt + vowt, 110)": [v for v in vals if v["set"] in ("pyt", "vowt")],
+              "main: pyt only": [v for v in vals if v["set"] == "pyt"],
+              "main: vowt only": [v for v in vals if v["set"] == "vowt"],
+              "held-out, pre-registered (vow02)": [v for v in vals if v["set"] == "vow02"],
+              "held-out, added after first results (pyt on 8 unseen tasks)": [v for v in vals
+                                                                               if v["set"] == "pyt-heldout"]}
+    summary = {"model": MODEL, "spend_triage_calls": round(sum(r["cost"] for r in rows), 4),
+               "verdict_parse": "last non-empty line must read VERDICT: TEST or VERDICT: CODE; anything else "
+                                "counts as CODE (send to repair)",
+               "groups": {g: evaluate(items) for g, items in groups.items()}}
+
+    # How the trade-off depends on the false-alarm base rate (per-class rates from the main set, J1).
+    main = groups["main (pyt + vowt, 110)"]
+    fa_items = [v for v in main if v["kind"] == "false_alarm"]
+    rc_items = [v for v in main if v["kind"] == "real_catch"]
+    acc_fa = [v for v in fa_items if accept("J1", v)]
+    acc_rc = [v for v in rc_items if accept("J1", v)]
+    a_fa, a_rc = len(acc_fa) / len(fa_items), len(acc_rc) / len(rc_items)
+    # Conditional on being accepted: what trust-and-repair would have produced for those same programs
+    # (the programs triage accepts are not a random sample, so unconditional repair rates would mislead).
+    r_fa = sum(v["repair"] == "correct" for v in acc_fa) / len(acc_fa)
+    r_rc = sum(v["repair"] == "correct" for v in acc_rc) / len(acc_rc)
+    s_rc = sum(v["repair"] == "shipped_bug" for v in acc_rc) / len(acc_rc)
+    table = []
+    for base in [0.3, 0.5, 0.7, 0.8, 0.9]:
+        gain = base * a_fa * (1 - r_fa) - (1 - base) * a_rc * r_rc  # extra correct per failure vs trust
+        extra_bugs = (1 - base) * a_rc * (1 - s_rc)  # extra shipped bugs per failure vs trust
+        table.append({"false_alarm_rate": base, "extra_correct_per_100": round(100 * gain, 1),
+                      "extra_shipped_bugs_per_100": round(100 * extra_bugs, 1)})
+    summary["base_rate_tradeoff_J1_vs_trust"] = {
+        "rates": {"accept_false_alarm": round(a_fa, 3), "accept_real_catch": round(a_rc, 3),
+                  "repair_fixes_accepted_false_alarm": round(r_fa, 3),
+                  "repair_fixes_accepted_real_catch": round(r_rc, 3),
+                  "repair_ships_accepted_real_catch": round(s_rc, 3)},
+        "table": table}
     (RES / "triage-summary.json").write_text(json.dumps(summary, indent=1) + "\n")
     print(json.dumps(summary, indent=1))
 

@@ -1,116 +1,333 @@
 {
  "model": "deepseek/deepseek-v4.1-flash-1017",
- "spend": 0.2717,
- "splits": {
-  "main": {
+ "spend_triage_calls": 0.2717,
+ "verdict_parse": "last non-empty line must read VERDICT: TEST or VERDICT: CODE; anything else counts as CODE (send to repair)",
+ "groups": {
+  "main (pyt + vowt, 110)": {
    "n": 110,
    "false_alarms": 88,
    "real_catches": 22,
    "policies": {
     "trust the check": {
      "correct": 69,
-     "shipped_bugs": 0,
+     "shipped_bugs": 3,
+     "flagged_failures": 38,
      "false_alarms_accepted": 0,
-     "real_bugs_accepted": 0,
-     "accuracy": 0.2,
+     "real_catches_accepted": 0,
      "gap_closed": 0.0
     },
     "ignore the check": {
      "correct": 88,
      "shipped_bugs": 22,
+     "flagged_failures": 0,
      "false_alarms_accepted": 88,
-     "real_bugs_accepted": 22,
-     "accuracy": 0.8,
+     "real_catches_accepted": 22,
      "gap_closed": 0.613
     },
     "oracle": {
      "correct": 100,
-     "shipped_bugs": 0,
+     "shipped_bugs": 3,
+     "flagged_failures": 7,
      "false_alarms_accepted": 88,
-     "real_bugs_accepted": 0,
-     "accuracy": 1.0,
+     "real_catches_accepted": 0,
      "gap_closed": 1.0
     },
     "triage J1": {
      "correct": 95,
      "shipped_bugs": 6,
+     "flagged_failures": 9,
      "false_alarms_accepted": 80,
-     "real_bugs_accepted": 6,
-     "accuracy": 0.873,
+     "real_catches_accepted": 6,
+     "no_verdict_replies": 3,
      "gap_closed": 0.839
     },
     "triage J3": {
-     "correct": 97,
-     "shipped_bugs": 5,
-     "false_alarms_accepted": 82,
-     "real_bugs_accepted": 5,
-     "accuracy": 0.9,
-     "gap_closed": 0.903
+     "correct": 95,
+     "shipped_bugs": 4,
+     "flagged_failures": 11,
+     "false_alarms_accepted": 80,
+     "real_catches_accepted": 4,
+     "no_verdict_replies": 7,
+     "gap_closed": 0.839
     },
     "triage JR": {
      "correct": 94,
      "shipped_bugs": 6,
+     "flagged_failures": 10,
      "false_alarms_accepted": 77,
-     "real_bugs_accepted": 6,
-     "accuracy": 0.845,
+     "real_catches_accepted": 6,
+     "no_verdict_replies": 9,
      "gap_closed": 0.806
     }
    }
   },
-  "heldout": {
-   "n": 21,
-   "false_alarms": 19,
-   "real_catches": 2,
+  "main: pyt only": {
+   "n": 56,
+   "false_alarms": 44,
+   "real_catches": 12,
    "policies": {
     "trust the check": {
-     "correct": 12,
+     "correct": 38,
      "shipped_bugs": 0,
+     "flagged_failures": 18,
      "false_alarms_accepted": 0,
-     "real_bugs_accepted": 0,
-     "accuracy": 0.095,
+     "real_catches_accepted": 0,
      "gap_closed": 0.0
     },
     "ignore the check": {
-     "correct": 19,
-     "shipped_bugs": 2,
-     "false_alarms_accepted": 19,
-     "real_bugs_accepted": 2,
-     "accuracy": 0.905,
-     "gap_closed": 0.875
+     "correct": 44,
+     "shipped_bugs": 12,
+     "flagged_failures": 0,
+     "false_alarms_accepted": 44,
+     "real_catches_accepted": 12,
+     "gap_closed": 0.462
     },
     "oracle": {
-     "correct": 20,
+     "correct": 51,
      "shipped_bugs": 0,
-     "false_alarms_accepted": 19,
-     "real_bugs_accepted": 0,
-     "accuracy": 1.0,
+     "flagged_failures": 5,
+     "false_alarms_accepted": 44,
+     "real_catches_accepted": 0,
      "gap_closed": 1.0
     },
     "triage J1": {
-     "correct": 20,
+     "correct": 49,
      "shipped_bugs": 1,
-     "false_alarms_accepted": 19,
-     "real_bugs_accepted": 1,
-     "accuracy": 0.952,
+     "flagged_failures": 6,
+     "false_alarms_accepted": 40,
+     "real_catches_accepted": 1,
+     "no_verdict_replies": 2,
+     "gap_closed": 0.846
+    },
+    "triage J3": {
+     "correct": 49,
+     "shipped_bugs": 0,
+     "flagged_failures": 7,
+     "false_alarms_accepted": 40,
+     "real_catches_accepted": 0,
+     "no_verdict_replies": 5,
+     "gap_closed": 0.846
+    },
+    "triage JR": {
+     "correct": 49,
+     "shipped_bugs": 2,
+     "flagged_failures": 5,
+     "false_alarms_accepted": 41,
+     "real_catches_accepted": 2,
+     "no_verdict_replies": 1,
+     "gap_closed": 0.846
+    }
+   }
+  },
+  "main: vowt only": {
+   "n": 54,
+   "false_alarms": 44,
+   "real_catches": 10,
+   "policies": {
+    "trust the check": {
+     "correct": 31,
+     "shipped_bugs": 3,
+     "flagged_failures": 20,
+     "false_alarms_accepted": 0,
+     "real_catches_accepted": 0,
+     "gap_closed": 0.0
+    },
+    "ignore the check": {
+     "correct": 44,
+     "shipped_bugs": 10,
+     "flagged_failures": 0,
+     "false_alarms_accepted": 44,
+     "real_catches_accepted": 10,
+     "gap_closed": 0.722
+    },
+    "oracle": {
+     "correct": 49,
+     "shipped_bugs": 3,
+     "flagged_failures": 2,
+     "false_alarms_accepted": 44,
+     "real_catches_accepted": 0,
+     "gap_closed": 1.0
+    },
+    "triage J1": {
+     "correct": 46,
+     "shipped_bugs": 5,
+     "flagged_failures": 3,
+     "false_alarms_accepted": 40,
+     "real_catches_accepted": 5,
+     "no_verdict_replies": 1,
+     "gap_closed": 0.833
+    },
+    "triage J3": {
+     "correct": 46,
+     "shipped_bugs": 4,
+     "flagged_failures": 4,
+     "false_alarms_accepted": 40,
+     "real_catches_accepted": 4,
+     "no_verdict_replies": 2,
+     "gap_closed": 0.833
+    },
+    "triage JR": {
+     "correct": 45,
+     "shipped_bugs": 4,
+     "flagged_failures": 5,
+     "false_alarms_accepted": 36,
+     "real_catches_accepted": 4,
+     "no_verdict_replies": 8,
+     "gap_closed": 0.778
+    }
+   }
+  },
+  "held-out, pre-registered (vow02)": {
+   "n": 11,
+   "false_alarms": 10,
+   "real_catches": 1,
+   "policies": {
+    "trust the check": {
+     "correct": 8,
+     "shipped_bugs": 0,
+     "flagged_failures": 3,
+     "false_alarms_accepted": 0,
+     "real_catches_accepted": 0,
+     "gap_closed": 0.0
+    },
+    "ignore the check": {
+     "correct": 10,
+     "shipped_bugs": 1,
+     "flagged_failures": 0,
+     "false_alarms_accepted": 10,
+     "real_catches_accepted": 1,
+     "gap_closed": 1.0
+    },
+    "oracle": {
+     "correct": 10,
+     "shipped_bugs": 0,
+     "flagged_failures": 1,
+     "false_alarms_accepted": 10,
+     "real_catches_accepted": 0,
+     "gap_closed": 1.0
+    },
+    "triage J1": {
+     "correct": 10,
+     "shipped_bugs": 1,
+     "flagged_failures": 0,
+     "false_alarms_accepted": 10,
+     "real_catches_accepted": 1,
+     "no_verdict_replies": 0,
      "gap_closed": 1.0
     },
     "triage J3": {
-     "correct": 20,
+     "correct": 10,
      "shipped_bugs": 1,
-     "false_alarms_accepted": 19,
-     "real_bugs_accepted": 1,
-     "accuracy": 0.952,
+     "flagged_failures": 0,
+     "false_alarms_accepted": 10,
+     "real_catches_accepted": 1,
+     "no_verdict_replies": 0,
      "gap_closed": 1.0
     },
     "triage JR": {
-     "correct": 20,
+     "correct": 10,
      "shipped_bugs": 1,
-     "false_alarms_accepted": 18,
-     "real_bugs_accepted": 1,
-     "accuracy": 0.905,
+     "flagged_failures": 0,
+     "false_alarms_accepted": 9,
+     "real_catches_accepted": 1,
+     "no_verdict_replies": 1,
+     "gap_closed": 1.0
+    }
+   }
+  },
+  "held-out, added after first results (pyt on 8 unseen tasks)": {
+   "n": 10,
+   "false_alarms": 9,
+   "real_catches": 1,
+   "policies": {
+    "trust the check": {
+     "correct": 4,
+     "shipped_bugs": 0,
+     "flagged_failures": 6,
+     "false_alarms_accepted": 0,
+     "real_catches_accepted": 0,
+     "gap_closed": 0.0
+    },
+    "ignore the check": {
+     "correct": 9,
+     "shipped_bugs": 1,
+     "flagged_failures": 0,
+     "false_alarms_accepted": 9,
+     "real_catches_accepted": 1,
+     "gap_closed": 0.833
+    },
+    "oracle": {
+     "correct": 10,
+     "shipped_bugs": 0,
+     "flagged_failures": 0,
+     "false_alarms_accepted": 9,
+     "real_catches_accepted": 0,
+     "gap_closed": 1.0
+    },
+    "triage J1": {
+     "correct": 10,
+     "shipped_bugs": 0,
+     "flagged_failures": 0,
+     "false_alarms_accepted": 9,
+     "real_catches_accepted": 0,
+     "no_verdict_replies": 0,
+     "gap_closed": 1.0
+    },
+    "triage J3": {
+     "correct": 10,
+     "shipped_bugs": 0,
+     "flagged_failures": 0,
+     "false_alarms_accepted": 9,
+     "real_catches_accepted": 0,
+     "no_verdict_replies": 0,
+     "gap_closed": 1.0
+    },
+    "triage JR": {
+     "correct": 10,
+     "shipped_bugs": 0,
+     "flagged_failures": 0,
+     "false_alarms_accepted": 9,
+     "real_catches_accepted": 0,
+     "no_verdict_replies": 0,
      "gap_closed": 1.0
     }
    }
   }
+ },
+ "base_rate_tradeoff_J1_vs_trust": {
+  "rates": {
+   "accept_false_alarm": 0.909,
+   "accept_real_catch": 0.273,
+   "repair_fixes_accepted_false_alarm": 0.662,
+   "repair_fixes_accepted_real_catch": 0.167,
+   "repair_ships_accepted_real_catch": 0.5
+  },
+  "table": [
+   {
+    "false_alarm_rate": 0.3,
+    "extra_correct_per_100": 6.0,
+    "extra_shipped_bugs_per_100": 9.5
+   },
+   {
+    "false_alarm_rate": 0.5,
+    "extra_correct_per_100": 13.1,
+    "extra_shipped_bugs_per_100": 6.8
+   },
+   {
+    "false_alarm_rate": 0.7,
+    "extra_correct_per_100": 20.1,
+    "extra_shipped_bugs_per_100": 4.1
+   },
+   {
+    "false_alarm_rate": 0.8,
+    "extra_correct_per_100": 23.6,
+    "extra_shipped_bugs_per_100": 2.7
+   },
+   {
+    "false_alarm_rate": 0.9,
+    "extra_correct_per_100": 27.2,
+    "extra_shipped_bugs_per_100": 1.4
+   }
+  ]
  }
 }

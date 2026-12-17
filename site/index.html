@@ -137,10 +137,23 @@ summary{cursor:pointer;color:var(--mute)}
 </tbody></table></div>
 <p>Python beats Rust by 13 points on the first try (95% interval 4 to 22, paired on the same tasks). After one round of feedback, the six languages other than C are within 4 points of each other. Compiled languages gain the most because build errors get fixed more often (44%) than wrong output (32%). In Go, 20 of 29 build failures were unused variables or imports, and in C, 17 of 29 were missing headers. The borrow checker caused only about 15% of Rust's build failures. On the strongest model the languages are nearly tied: Rust 39 of 42, Python and C++ 38 each. So the models' stated love of Rust may say more about strong models than about the language. PHP, which models dread, did fine on DeepSeek (86%). Perl did not (57%). Data: <a href="https://github.com/Rhys-Lindmark/agent-native-lang/blob/main/firsttry/results.json">results.json</a>, <a href="https://github.com/Rhys-Lindmark/agent-native-lang/tree/main/firsttry">write-up</a>.</p>
 
+<h2>Built: test triage</h2>
+<p>Since a failing self-check was wrong four times in five, the next step was a triage turn. The same cheap model (DeepSeek V4.1 Flash) reads the spec, the program and the failure, and decides whether the check or the code is wrong. It accepts the code, or sends it to repair. On Phase 1's 110 failed self-checks (<a href="https://github.com/Rhys-Lindmark/agent-native-lang/blob/main/eval/TRIAGE-PREREG.md">pre-registered</a>, red-teamed):</p>
+<div class="scroll"><table>
+<thead><tr><th>Policy</th><th class="n">Correct programs</th><th class="n">Shipped bugs</th></tr></thead>
+<tbody>
+<tr><td>Trust the check, repair the code (before)</td><td class="n">69</td><td class="n">3</td></tr>
+<tr><td>Ignore the check</td><td class="n">88</td><td class="n">22</td></tr>
+<tr><td><strong>Triage</strong> (one judgement)</td><td class="n"><strong>95</strong></td><td class="n"><strong>6</strong></td></tr>
+<tr><td>Triage, accept only if 3 of 3 agree</td><td class="n">95</td><td class="n">4</td></tr>
+<tr><td>Perfect judge</td><td class="n">100</td><td class="n">3</td></tr>
+</tbody></table></div>
+<p>Triage closes 84% of the gap between trusting the check and a perfect judge (95% interval 67–95%), for about $0.0004 per failure. On fresh Python runs of 8 tasks Phase 1 never used, it judged all 10 failures correctly. It works best on Python asserts (1 of 12 real bugs let through) and is weaker on laws and contracts (5 of 10). In every let-through, the failing check really was wrong but the code had another bug, which no judgement about the check can catch. Triage only pays off when checks are usually wrong: at the measured 80% false-alarm rate it adds 24 correct programs per 100 failures for 2.7 extra shipped bugs, but at 30% it ships more bugs than it saves. It is packaged as a <a href="https://github.com/Rhys-Lindmark/agent-native-lang/blob/main/skills/test-triage/SKILL.md">skill</a>. Details: <a href="https://github.com/Rhys-Lindmark/agent-native-lang/blob/main/eval/TRIAGE.md">write-up</a>.</p>
+
 <h2>What to build next</h2>
 <p>The data doesn't support shipping a new syntax. It supports a narrower claim: for a cheap model, make code pass its own examples before it is accepted, in a language the model writes well, and invest in telling wrong tests from wrong code.</p>
 <ol>
-<li><strong>Test triage as a first-class tool.</strong> When the model's own check fails, the check is wrong four times in five. Show the failing example next to the spec text it came from, and make the repair turn decide between "fix the code" and "fix the test".</li>
+<li><strong>Test triage as a first-class tool.</strong> Now built and measured (above): it closes 84% of the false-alarm gap. Next, test it on more real bugs, and add a whole-program review for "wrong check, buggy program".</li>
 <li><strong>Examples before laws.</strong> Most real catches (8 of 11) came from plain examples. Keep laws for stronger models, or for checking a fast version against a reference implementation.</li>
 <li><strong>Declared input domains, if laws stay.</strong> Six of Vow v0.2's ten false alarms were contracts fuzzed on inputs the task can never produce.</li>
 <li><strong>Fix-line diagnostics</strong> for compile errors and failed checks, with the shrunk counterexample.</li>
