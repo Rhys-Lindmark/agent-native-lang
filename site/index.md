@@ -116,6 +116,41 @@ rewritten reference and new samples.
 Vow's guardrails were the first error in 17 of v0.2's 55 failed checks, but
 removing them would have turned only 6 into passes.
 
+## Tested: first try by language
+
+A second run asked four cheap open models (DeepSeek V4.1 Flash, Qwen 3.8 Flash,
+Gemma 4 31B, Mistral Small) for each of 25 tasks in seven languages, twice
+each. Programs were compiled and tested against hidden cases in GitHub
+Actions, and each failure got one round of feedback. The table covers the 21
+tasks with no numbers past 64 bits (n = 168 per language, 95% intervals). The
+design was pre-registered and the numbers red-teamed.
+
+| Language | First try | 95% interval | After one round of feedback |
+|---|---|---|---|
+| Python | 74% | 67–80 | 76% |
+| JavaScript | 72% | 65–78 | 76% |
+| TypeScript | 71% | 64–77 | 76% |
+| C++ | 65% | 58–72 | 73% |
+| Rust | 61% | 54–68 | 73% |
+| Go | 59% | 51–66 | 74% |
+| C | 48% | 40–55 | 61% |
+
+- **Python vs Rust:** Python beats Rust by 13 points on the first try (95%
+  interval 4 to 22, paired on the same tasks).
+- **After feedback:** the six languages other than C end up within 4 points of
+  each other. Compiled languages gain the most because build errors get fixed
+  more often (44%) than wrong output (32%).
+- **Where the build failures come from:**
+  - Go: 20 of 29 were unused variables or imports.
+  - C: 17 of 29 were missing headers.
+  - Rust: the borrow checker caused only about 15%.
+- **The strongest model:** the languages are nearly tied (Rust 39 of 42,
+  Python and C++ 38 each). So the models' stated love of Rust may say more about
+  strong models than about the language.
+- **Dreaded languages:** PHP did fine on DeepSeek (86%); Perl did not (57%).
+
+Data: https://github.com/Rhys-Lindmark/agent-native-lang/blob/main/firsttry/results.json
+
 ## What to build next
 
 1. **Test triage as a first-class tool.** Show the failing example next to the

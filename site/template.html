@@ -122,6 +122,21 @@ summary{cursor:pointer;color:var(--mute)}
 </tbody></table></div>
 <p>About half of v0.2's gain is the compiler accepting more: the old v0.1 programs re-checked under v0.2 pass 87 of 170, against 104 for fresh v0.2 runs. The rest is the rewritten reference and new samples. Vow's guardrails (<code>var</code> parameters, no <code>%</code>, pure functions can't print) were the first error in 17 of v0.2's 55 failed checks, but removing them would have turned only 6 into passes. Their benefit needs multi-module tasks to measure.</p>
 
+<h2>Tested: first try by language</h2>
+<p>A second run asked four cheap open models (DeepSeek V4.1 Flash, Qwen 3.8 Flash, Gemma 4 31B, Mistral Small) for each of 25 tasks in seven languages, twice each. Every program was compiled and tested against hidden cases in GitHub Actions, and each failure got one round of feedback. The rates below cover the 21 tasks that need no numbers past 64 bits, n = 168 per language, with 95% intervals. The design was <a href="https://github.com/Rhys-Lindmark/agent-native-lang/blob/main/firsttry/PREREGISTRATION.md">pre-registered</a>, and a fresh red-team checked the numbers against the raw rows.</p>
+<div class="scroll"><table>
+<thead><tr><th>Language</th><th class="n">First try</th><th class="n">95% interval</th><th class="n">After one round of feedback</th></tr></thead>
+<tbody>
+<tr><td>Python</td><td class="n">74%</td><td class="n">67–80</td><td class="n">76%</td></tr>
+<tr><td>JavaScript</td><td class="n">72%</td><td class="n">65–78</td><td class="n">76%</td></tr>
+<tr><td>TypeScript</td><td class="n">71%</td><td class="n">64–77</td><td class="n">76%</td></tr>
+<tr><td>C++</td><td class="n">65%</td><td class="n">58–72</td><td class="n">73%</td></tr>
+<tr><td>Rust</td><td class="n">61%</td><td class="n">54–68</td><td class="n">73%</td></tr>
+<tr><td>Go</td><td class="n">59%</td><td class="n">51–66</td><td class="n">74%</td></tr>
+<tr><td>C</td><td class="n">48%</td><td class="n">40–55</td><td class="n">61%</td></tr>
+</tbody></table></div>
+<p>Python beats Rust by 13 points on the first try (95% interval 4 to 22, paired on the same tasks). After one round of feedback, the six languages other than C are within 4 points of each other. Compiled languages gain the most because build errors get fixed more often (44%) than wrong output (32%). In Go, 20 of 29 build failures were unused variables or imports, and in C, 17 of 29 were missing headers. The borrow checker caused only about 15% of Rust's build failures. On the strongest model the languages are nearly tied: Rust 39 of 42, Python and C++ 38 each. So the models' stated love of Rust may say more about strong models than about the language. PHP, which models dread, did fine on DeepSeek (86%). Perl did not (57%). Data: <a href="https://github.com/Rhys-Lindmark/agent-native-lang/blob/main/firsttry/results.json">results.json</a>, <a href="https://github.com/Rhys-Lindmark/agent-native-lang/tree/main/firsttry">write-up</a>.</p>
+
 <h2>What to build next</h2>
 <p>The data doesn't support shipping a new syntax. It supports a narrower claim: for a cheap model, make code pass its own examples before it is accepted, in a language the model writes well, and invest in telling wrong tests from wrong code.</p>
 <ol>
