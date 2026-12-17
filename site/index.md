@@ -148,6 +148,10 @@ design was pre-registered and the numbers red-teamed.
   Python and C++ 38 each). So the models' stated love of Rust may say more about
   strong models than about the language.
 - **Dreaded languages:** PHP did fine on DeepSeek (86%); Perl did not (57%).
+- **Against the survey:** models' self-reports get the top right (Python) and
+  the rest wrong. They rank Go second for working first try and call
+  JavaScript failure-prone, but tested, JavaScript beats Go by 13 points (95%
+  interval 5 to 21).
 
 Data: https://github.com/Rhys-Lindmark/agent-native-lang/blob/main/firsttry/results.json
 
