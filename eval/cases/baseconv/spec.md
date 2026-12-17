@@ -10,5 +10,6 @@ Convert non-negative integers between bases. Each non-empty input line is
 - Otherwise print the value in base T using `0`-`9` and lowercase letters, with
   no leading zeros (zero prints `0`).
 
-Check F and T before D. A line that does not have exactly three tokens prints
-`ERR`.
+Check F and T before D. If any digit of D is invalid, print `ERR` even if the
+value would be 2^64 or more. A line that does not have exactly three tokens
+prints `ERR`.

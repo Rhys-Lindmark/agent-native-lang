@@ -13,6 +13,7 @@ from __future__ import annotations
 
 LANGS: dict[str, dict] = {
     "python": {
+        "interpreted": True,
         "ext": "py", "fence": "python",
         "name": "Python 3.12 (standard library only), run with `python3 solution.py`",
         "build": ["python3", "-m", "py_compile", "{src}"],
@@ -26,13 +27,15 @@ LANGS: dict[str, dict] = {
     },
     "typescript": {
         "ext": "ts", "fence": "typescript",
-        "name": "TypeScript 5.9 compiled with `tsc --strict --target es2022 --module nodenext` (Node 22 type "
-                "definitions from @types/node are available; no other npm packages), then run with Node 22",
+        "name": "TypeScript 5.9 compiled with `tsc --strict --target es2022 --module nodenext` as a CommonJS "
+                "module (there is no package.json, so no top-level await; Node 22 type definitions from @types/node "
+                "are available; no other npm packages), then run with Node 22",
         "build": ["{tsc}", "--strict", "--target", "es2022", "--module", "nodenext", "--types", "node",
                   "--typeRoots", "{types}", "--skipLibCheck", "--outDir", "{dir}/out", "{src}"],
         "run": ["node", "{dir}/out/solution.js"],
     },
     "javascript": {
+        "interpreted": True,
         "ext": "js", "fence": "javascript",
         "name": "JavaScript run with Node 22 as a CommonJS script (`node solution.js`; no npm packages)",
         "build": ["node", "--check", "{src}"],
@@ -47,8 +50,9 @@ LANGS: dict[str, dict] = {
     },
     "c": {
         "ext": "c", "fence": "c",
-        "name": "C17 compiled with `gcc -std=c17 -O2 solution.c -lm` (standard library only)",
-        "build": ["gcc", "-std=c17", "-O2", "-o", "{bin}", "{src}", "-lm"],
+        "name": "C17 with GNU extensions, compiled with `gcc -std=gnu17 -O2 -Werror=implicit-function-declaration -Werror=int-conversion solution.c -lm` (standard library and POSIX only)",
+        "build": ["gcc", "-std=gnu17", "-O2", "-Werror=implicit-function-declaration", "-Werror=int-conversion",
+                  "-o", "{bin}", "{src}", "-lm"],
         "run": ["{bin}"],
     },
     "cpp": {
@@ -59,12 +63,14 @@ LANGS: dict[str, dict] = {
     },
     # "Most dreaded" languages in the model survey: run on one model only, as a probe.
     "php": {
+        "interpreted": True,
         "ext": "php", "fence": "php",
         "name": "PHP 8.3 CLI script run with `php solution.php` (no Composer packages)",
         "build": ["php", "-l", "{src}"],
         "run": ["php", "{src}"],
     },
     "perl": {
+        "interpreted": True,
         "ext": "pl", "fence": "perl",
         "name": "Perl 5 script run with `perl solution.pl` (core modules only)",
         "build": ["perl", "-c", "{src}"],
@@ -75,10 +81,16 @@ LANGS: dict[str, dict] = {
 CORE = ["python", "go", "typescript", "javascript", "rust", "c", "cpp"]
 DREADED = ["php", "perl"]
 
-# Tasks whose numbers exceed 64 bits, where C, C++ and Rust have no big integers in
-# their standard library (Go has math/big, JS has BigInt, Python has int). Results
-# are reported for all 25 tasks and for the 22 portable ones.
-NEEDS_BIGINT = {"bigsum", "calc", "stackvm"}
+# Tasks whose numbers can exceed 64 bits, where C, C++ and Rust have no big integers
+# in their standard library (Go has math/big, JS has BigInt, Python has int): bigsum
+# and stackvm need them in the hidden cases; calc's spec demands any size (its hidden
+# values stay under 2^32); semver allows 30-digit numbers (comparable as strings, but
+# natural integer parsing fails). Results are reported for all 25 tasks and for the
+# 21 portable ones.
+# Tasks where a deep recursive solution hits a recursion limit in Python/Node only
+# (unionfind's 100k chain, paths' 3,000-node chain): kept, reported per task.
+RECURSION_TRAP = {"unionfind", "paths"}
+NEEDS_BIGINT = {"bigsum", "calc", "stackvm", "semver"}
 
 TASKS = ["intervals", "ledger", "lru", "toposort", "calc", "rle", "bigsum", "wordfreq", "jsonfmt", "dates",
          "stackvm", "inventory", "roman", "csvsum", "semver", "wrap", "paths",

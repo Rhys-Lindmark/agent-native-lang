@@ -45,7 +45,8 @@ def rate(k: int, n: int) -> dict:
 
 
 def full(r: dict | None) -> bool:
-    return bool(r) and r["compiled"] and r["hidden_passed"] == r["hidden_total"]
+    """Passes the visible examples and every hidden test."""
+    return bool(r) and r["visible_pass"] and r["hidden_passed"] == r["hidden_total"]
 
 
 def main() -> None:
@@ -63,8 +64,8 @@ def main() -> None:
         retried = not a1["visible_pass"]
         p = {"model": model, "task": task, "lang": lang, "sample": sample, "portable": task not in NEEDS_BIGINT,
              "builds": a1["compiled"], "first_try": full(a1),
-             "after_feedback": full(atts.get("attempt2")) if retried else full(a1),
-             "after_stripped": (full(atts.get("attempt2s")) if retried else full(a1)) if model == PROBE else None,
+             "after_feedback": full(a1) or (retried and full(atts.get("attempt2"))),
+             "after_stripped": (full(a1) or (retried and full(atts.get("attempt2s")))) if model == PROBE else None,
              "retried": retried, "feedback_kind": a1.get("feedback_kind")}
         progs.append(p)
 
@@ -96,6 +97,51 @@ def main() -> None:
                 mps = [p for p in ps if p["model"] == model]
                 if mps:
                     result["by_model_language"][subset].setdefault(model, {})[lang] = summarize(mps)
+    # Pre-registered paired comparisons (firsttry/PREREGISTRATION.md): differences in rate between
+    # two arms on the same (model, task, sample) programs, 95% interval from a bootstrap over tasks.
+    def paired(ps: list[dict], fa, fb, seed: str) -> dict:
+        import random
+        per_task = collections.defaultdict(list)
+        for x in ps:
+            d = fa(x)
+            e = fb(x)
+            if d is not None and e is not None:
+                per_task[x["task"]].append(d - e)
+        tasks = sorted(per_task)
+        if not tasks:
+            return {}
+        flat = [v for t in tasks for v in per_task[t]]
+        r = random.Random(seed)
+        boots = []
+        for _ in range(4000):
+            sample = [per_task[t] for t in (r.choice(tasks) for _ in tasks)]
+            vals = [v for vs in sample for v in vs]
+            boots.append(sum(vals) / len(vals))
+        boots.sort()
+        return {"diff": round(sum(flat) / len(flat), 4), "ci95": [round(boots[99], 4), round(boots[3899], 4)],
+                "pairs": len(flat), "tasks": len(tasks)}
+
+    port = [p for p in progs if p["portable"]]
+    idx = {(p["model"], p["task"], p["sample"], p["lang"]): p for p in port}
+
+    def lang_vs(a: str, b: str, metric: str = "first_try") -> dict:
+        base = [p for p in port if p["lang"] == a]
+        return paired(base, lambda x: int(x[metric]),
+                      lambda x: int(idx[(x["model"], x["task"], x["sample"], b)][metric])
+                      if (x["model"], x["task"], x["sample"], b) in idx else None, f"{a}-{b}-{metric}")
+
+    comps = {f"{a} minus {b}, first try": lang_vs(a, b)
+             for a, b in [("python", "rust"), ("typescript", "javascript"), ("cpp", "c"), ("go", "rust"),
+                          ("python", "typescript")]}
+    for lang in CORE:
+        ps = [p for p in port if p["lang"] == lang]
+        comps[f"{lang}: feedback gain (after feedback minus first try)"] = paired(
+            ps, lambda x: int(x["after_feedback"]), lambda x: int(x["first_try"]), f"gain-{lang}")
+        ps = [p for p in ps if p["after_stripped"] is not None]
+        comps[f"{lang}: full minus stripped feedback (probe model)"] = paired(
+            ps, lambda x: int(x["after_feedback"]), lambda x: int(x["after_stripped"]), f"strip-{lang}")
+    result["paired_comparisons_portable"] = comps
+
     # per-task first-try table for the core languages, pooled over models
     per_task = {}
     for task in TASKS:

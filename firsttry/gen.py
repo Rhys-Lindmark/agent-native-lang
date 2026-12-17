@@ -116,6 +116,7 @@ def prompt(task: str, lang: str) -> str:
     L = LANGS[lang]
     return (f"Write a complete program in {L['name']} that reads stdin and writes stdout.\n\n"
             f"## Task\n{spec}\n{exs}\n\nHidden tests cover every rule in the task, not only the examples. "
+            f"Always exit with status 0, including after printing an error line such as `ERR`. "
             f"Reply with the whole program in one ```{L['fence']} code block.")
 
 

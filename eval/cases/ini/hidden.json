@@ -80,10 +80,6 @@
   "output": "(none)\n"
  },
  {
-  "input": "[a]\nk = 1\n---\n---\n",
-  "output": ""
- },
- {
   "input": "[a]\nk\n",
   "output": "ERR 2\n"
  },

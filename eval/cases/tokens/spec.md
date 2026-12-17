@@ -2,9 +2,10 @@ Tokenize lines of a tiny language. Each input line is tokenized on its own;
 skip lines that are empty or contain only spaces and tabs.
 
 Tokens, scanned left to right (spaces and tabs between tokens are skipped):
-- ID: a letter or `_`, then any letters, digits and `_`.
-- INT: one or more digits. If the digits are immediately followed by a letter or
-  `_`, that is an error at the first digit's column.
+- ID: an ASCII letter (A-Z, a-z) or `_`, then any ASCII letters, digits (0-9)
+  and `_`.
+- INT: one or more digits 0-9. If the digits are immediately followed by an
+  ASCII letter or `_`, that is an error at the first digit's column.
 - STR: `"`, then characters up to the closing `"`. Inside, a backslash must be
   followed by one of `"`, `\`, `n` or `t` (an escape); any other character after
   a backslash is an error at the backslash's column. A missing closing quote is

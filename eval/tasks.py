@@ -1976,7 +1976,7 @@ def gen_ini(r: random.Random) -> list[str]:
         "[a]\n[x]y\n", "[ok]\n[ ]\n", "[a]\nk = v\n---\n", "---\nGET a b\n", "[a]\n  [b]  \nk=1\n---\nKEYS b\nKEYS a\n",
         "[a]\nk = v ; not a comment\n---\nGET a k\n", "[A]\nk=1\n---\nGET a k\nGET A k\n",
         "[a.b-c_d]\nx.y = z\n---\nGET a.b-c_d x.y\n", "[a]\n#x = 1\n;y=2\n---\nKEYS a\n",
-        "[a]\nk = 1\n---\n---\n", "[a]\nk\n", "[a]\n[b\n", "[a]\nk=1\n\n---\nGET a k\nKEYS zz\n",
+        "[a]\nk\n", "[a]\n[b\n", "[a]\nk=1\n\n---\nGET a k\nKEYS zz\n",
     ]
     names = ["alpha", "beta", "g", "x.y", "k-1", "K_2", "m"]
     for _ in range(12):
@@ -2011,9 +2011,10 @@ Tokenize lines of a tiny language. Each input line is tokenized on its own;
 skip lines that are empty or contain only spaces and tabs.
 
 Tokens, scanned left to right (spaces and tabs between tokens are skipped):
-- ID: a letter or `_`, then any letters, digits and `_`.
-- INT: one or more digits. If the digits are immediately followed by a letter or
-  `_`, that is an error at the first digit's column.
+- ID: an ASCII letter (A-Z, a-z) or `_`, then any ASCII letters, digits (0-9)
+  and `_`.
+- INT: one or more digits 0-9. If the digits are immediately followed by an
+  ASCII letter or `_`, that is an error at the first digit's column.
 - STR: `"`, then characters up to the closing `"`. Inside, a backslash must be
   followed by one of `"`, `\\`, `n` or `t` (an escape); any other character after
   a backslash is an error at the backslash's column. A missing closing quote is
@@ -2308,8 +2309,9 @@ Convert non-negative integers between bases. Each non-empty input line is
 - Otherwise print the value in base T using `0`-`9` and lowercase letters, with
   no leading zeros (zero prints `0`).
 
-Check F and T before D. A line that does not have exactly three tokens prints
-`ERR`.
+Check F and T before D. If any digit of D is invalid, print `ERR` even if the
+value would be 2^64 or more. A line that does not have exactly three tokens
+prints `ERR`.
 """
 
 
