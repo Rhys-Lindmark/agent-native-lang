@@ -1,0 +1,435 @@
+// JSON canonicalizer in Vow
+
+type JVal = JNull | JBool(Bool) | JNum(Str) | JStr(Str) | JArr(List[JVal]) | JObj(List[{k: Str, v: JVal}])
+
+// Parser state: we track position in the string and whether it failed.
+// Since Vow has no mutable record fields easily... we can use a record with var? 
+// Records are shared refs; but fields need `var` param to mutate. Let's use a
+// mutable record passed as `var`.
+
+type PState = {s: Str, n: Int, pos: Int, ok: Bool}
+
+fn is_ws(c: Str) -> Bool {
+  return c == " " or c == "\t" or c == "\r" or c == "\n"
+}
+
+fn is_digit(c: Str) -> Bool {
+  return c >= "0" and c <= "9"
+}
+
+fn is_hex(c: Str) -> Bool {
+  return (c >= "0" and c <= "9") or (c >= "a" and c <= "f") or (c >= "A" and c <= "F")
+}
+
+fn hex_val(c: Str) -> Int {
+  if c >= "0" and c <= "9" { return ord(c) - ord("0") }
+  if c >= "a" and c <= "f" { return ord(c) - ord("a") + 10 }
+  return ord(c) - ord("A") + 10
+}
+
+fn skip_ws(var st: PState) {
+  while st.pos < st.n and is_ws(st.s[st.pos]) {
+    st.pos = st.pos + 1
+  }
+}
+
+fn peek(st: PState) -> Str {
+  if st.pos < st.n { return st.s[st.pos] }
+  return ""
+}
+
+fn fail(var st: PState) {
+  st.ok = false
+}
+
+// Parse a JSON value. Returns JVal (garbage if !ok).
+fn parse_value(var st: PState) -> JVal {
+  if not st.ok { return JNull }
+  skip_ws(st)
+  if st.pos >= st.n { fail(st); return JNull }
+  let c = st.s[st.pos]
+  if c == "{" { return parse_object(st) }
+  if c == "[" { return parse_array(st) }
+  if c == "\"" { return parse_string_val(st) }
+  if c == "t" { return parse_lit(st, "true", JBool(true)) }
+  if c == "f" { return parse_lit(st, "false", JBool(false)) }
+  if c == "n" { return parse_lit(st, "null", JNull) }
+  if c == "-" or is_digit(c) { return parse_number(st) }
+  fail(st)
+  return JNull
+}
+
+fn parse_lit(var st: PState, lit: Str, v: JVal) -> JVal {
+  let m = len(lit)
+  if st.pos + m > st.n { fail(st); return JNull }
+  let i = 0
+  while i < m {
+    if st.s[st.pos + i] != lit[i] { fail(st); return JNull }
+    i = i + 1
+  }
+  st.pos = st.pos + m
+  return v
+}
+
+fn parse_number(var st: PState) -> JVal {
+  let start = st.pos
+  // optional minus
+  if st.pos < st.n and st.s[st.pos] == "-" { st.pos = st.pos + 1 }
+  // int part
+  if st.pos >= st.n { fail(st); return JNull }
+  if st.s[st.pos] == "0" {
+    st.pos = st.pos + 1
+    if st.pos < st.n and is_digit(st.s[st.pos]) { fail(st); return JNull }
+  } else if is_digit(st.s[st.pos]) {
+    while st.pos < st.n and is_digit(st.s[st.pos]) { st.pos = st.pos + 1 }
+  } else {
+    fail(st); return JNull
+  }
+  // fraction
+  if st.pos < st.n and st.s[st.pos] == "." {
+    st.pos = st.pos + 1
+    if st.pos >= st.n or not is_digit(st.s[st.pos]) { fail(st); return JNull }
+    while st.pos < st.n and is_digit(st.s[st.pos]) { st.pos = st.pos + 1 }
+  }
+  // exponent
+  if st.pos < st.n and (st.s[st.pos] == "e" or st.s[st.pos] == "E") {
+    st.pos = st.pos + 1
+    if st.pos < st.n and (st.s[st.pos] == "+" or st.s[st.pos] == "-") { st.pos = st.pos + 1 }
+    if st.pos >= st.n or not is_digit(st.s[st.pos]) { fail(st); return JNull }
+    while st.pos < st.n and is_digit(st.s[st.pos]) { st.pos = st.pos + 1 }
+  }
+  return JNum(slice(st.s, start, st.pos))
+}
+
+// Parse a JSON string, return decoded Str (not wrapped). Assumes peek == '"'.
+fn parse_string_raw(var st: PState) -> Str {
+  // consume opening quote
+  st.pos = st.pos + 1
+  var out = ""
+  while true {
+    if st.pos >= st.n { fail(st); return "" }
+    let c = st.s[st.pos]
+    if c == "\"" {
+      st.pos = st.pos + 1
+      return out
+    }
+    if c == "\\" {
+      st.pos = st.pos + 1
+      if st.pos >= st.n { fail(st); return "" }
+      let e = st.s[st.pos]
+      if e == "\"" { out = out + "\""; st.pos = st.pos + 1 }
+      else if e == "\\" { out = out + "\\"; st.pos = st.pos + 1 }
+      else if e == "/" { out = out + "/"; st.pos = st.pos + 1 }
+      else if e == "b" { out = out + chr(8); st.pos = st.pos + 1 }
+      else if e == "f" { out = out + chr(12); st.pos = st.pos + 1 }
+      else if e == "n" { out = out + "\n"; st.pos = st.pos + 1 }
+      else if e == "r" { out = out + "\r"; st.pos = st.pos + 1 }
+      else if e == "t" { out = out + "\t"; st.pos = st.pos + 1 }
+      else if e == "u" {
+        st.pos = st.pos + 1
+        if st.pos + 4 > st.n { fail(st); return "" }
+        let h0 = st.s[st.pos]
+        let h1 = st.s[st.pos + 1]
+        let h2 = st.s[st.pos + 2]
+        let h3 = st.s[st.pos + 3]
+        if not (is_hex(h0) and is_hex(h1) and is_hex(h2) and is_hex(h3)) { fail(st); return "" }
+        let cp = hex_val(h0) * 4096 + hex_val(h1) * 256 + hex_val(h2) * 16 + hex_val(h3)
+        st.pos = st.pos + 4
+        // Check for surrogate pair
+        if cp >= 0xD800 and cp <= 0xDBFF {
+          // expect \uXXXX low surrogate
+          if st.pos + 6 <= st.n and st.s[st.pos] == "\\" and st.s[st.pos + 1] == "u" {
+            let l0 = st.s[st.pos + 2]
+            let l1 = st.s[st.pos + 3]
+            let l2 = st.s[st.pos + 4]
+            let l3 = st.s[st.pos + 5]
+            if is_hex(l0) and is_hex(l1) and is_hex(l2) and is_hex(l3) {
+              let lo = hex_val(l0) * 4096 + hex_val(l1) * 256 + hex_val(l2) * 16 + hex_val(l3)
+              if lo >= 0xDC00 and lo <= 0xDFFF {
+                let full = 0x10000 + (cp - 0xD800) * 0x400 + (lo - 0xDC00)
+                out = out + chr(full)
+                st.pos = st.pos + 6
+              } else {
+                // unpaired high surrogate: keep as-is (we'll encode as \uXXXX later)
+                // We need to represent it. Vow strings are Unicode text; chr of surrogate?
+                // chr may not accept surrogate. Let's encode as a special marker.
+                // Actually we need to preserve it for output. We'll use chr(cp) if possible.
+                // Vow likely uses code points; surrogate is a valid code point value.
+                out = out + chr(cp)
+              }
+            } else {
+              out = out + chr(cp)
+            }
+          } else {
+            out = out + chr(cp)
+          }
+        } else if cp >= 0xDC00 and cp <= 0xDFFF {
+          // unpaired low surrogate
+          out = out + chr(cp)
+        } else {
+          out = out + chr(cp)
+        }
+      } else {
+        fail(st); return ""
+      }
+    } else {
+      // raw control char check
+      let o = ord(c)
+      if o < 0x20 { fail(st); return "" }
+      out = out + c
+      st.pos = st.pos + 1
+    }
+  }
+  return out
+}
+
+fn parse_string_val(var st: PState) -> JVal {
+  let s = parse_string_raw(st)
+  if not st.ok { return JNull }
+  return JStr(s)
+}
+
+fn parse_array(var st: PState) -> JVal {
+  st.pos = st.pos + 1  // consume [
+  var items: List[JVal] = []
+  skip_ws(st)
+  if peek(st) == "]" {
+    st.pos = st.pos + 1
+    return JArr(items)
+  }
+  while true {
+    if not st.ok { return JNull }
+    let v = parse_value(st)
+    if not st.ok { return JNull }
+    push(items, v)
+    skip_ws(st)
+    let c = peek(st)
+    if c == "," {
+      st.pos = st.pos + 1
+      skip_ws(st)
+      // trailing comma check: next must be a value start
+      let n2 = peek(st)
+      if n2 == "]" { fail(st); return JNull }
+    } else if c == "]" {
+      st.pos = st.pos + 1
+      return JArr(items)
+    } else {
+      fail(st); return JNull
+    }
+  }
+  return JNull
+}
+
+fn parse_object(var st: PState) -> JVal {
+  st.pos = st.pos + 1  // consume {
+  var members: List[{k: Str, v: JVal}] = []
+  skip_ws(st)
+  if peek(st) == "}" {
+    st.pos = st.pos + 1
+    return JObj(members)
+  }
+  while true {
+    if not st.ok { return JNull }
+    skip_ws(st)
+    if peek(st) != "\"" { fail(st); return JNull }
+    let key = parse_string_raw(st)
+    if not st.ok { return JNull }
+    skip_ws(st)
+    if peek(st) != ":" { fail(st); return JNull }
+    st.pos = st.pos + 1
+    let v = parse_value(st)
+    if not st.ok { return JNull }
+    push(members, {k: key, v: v})
+    skip_ws(st)
+    let c = peek(st)
+    if c == "," {
+      st.pos = st.pos + 1
+      skip_ws(st)
+      if peek(st) == "}" { fail(st); return JNull }
+    } else if c == "}" {
+      st.pos = st.pos + 1
+      return JObj(members)
+    } else {
+      fail(st); return JNull
+    }
+  }
+  return JNull
+}
+
+// Compare two strings by UTF-16 code units.
+fn utf16_cmp(a: Str, b: Str) -> Int {
+  let ca = chars(a)
+  let cb = chars(b)
+  let la = len(ca)
+  let lb = len(cb)
+  var i = 0
+  while i < la and i < lb {
+    let oa = ord(ca[i])
+    let ob = ord(cb[i])
+    // Convert to UTF-16 code unit comparison
+    // If both BMP: compare directly
+    // If one is supplementary (>=0x10000): it becomes surrogate pair starting 0xD800..
+    //   high surrogate 0xD800..0xDBFF which is less than most BMP chars >= 0xE000
+    // Actually comparing UTF-16 code units: supplementary chars start with high surrogate
+    // which is in range 0xD800-0xDBFF. BMP chars in 0xE000-0xFFFF are greater.
+    // BMP chars in 0xD800-0xDFFF (surrogates) shouldn't appear in valid decoded strings
+    // except unpaired ones we kept. Let's compute first code unit.
+    let ua = utf16_first_unit(oa)
+    let ub = utf16_first_unit(ob)
+    if ua != ub { return ua - ub }
+    // If first units equal and both supplementary, compare second unit
+    if oa >= 0x10000 and ob >= 0x10000 {
+      let sa = 0xDC00 + ((oa - 0x10000) % 0x400)
+      let sb = 0xDC00 + ((ob - 0x10000) % 0x400)
+      if sa != sb { return sa - sb }
+    }
+    i = i + 1
+  }
+  return la - lb
+}
+
+fn utf16_first_unit(o: Int) -> Int {
+  if o >= 0x10000 {
+    return 0xD800 + ((o - 0x10000) / 0x400)
+  }
+  return o
+}
+
+// Sort members by key, last-wins dedup.
+fn canonical_members(members: List[{k: Str, v: JVal}]) -> List[{k: Str, v: JVal}] {
+  // last wins: build a map from key to index of last occurrence
+  var last: Map[Str, Int] = {}
+  var i = 0
+  while i < len(members) {
+    last[members[i].k] = i
+    i = i + 1
+  }
+  // collect unique members (last occurrence)
+  var uniq: List[{k: Str, v: JVal}] = []
+  i = 0
+  while i < len(members) {
+    if last[members[i].k] == i {
+      push(uniq, members[i])
+    }
+    i = i + 1
+  }
+  // sort by utf16_cmp on key
+  let sorted = sort_by(uniq, fn(m) => m.k)
+  // sort_by uses default string compare which may not be UTF-16. We need custom.
+  // Do manual sort via insertion sort.
+  var result: List[{k: Str, v: JVal}] = []
+  var j = 0
+  while j < len(uniq) {
+    let m = uniq[j]
+    var pos = len(result)
+    var k = 0
+    while k < len(result) {
+      if utf16_cmp(m.k, result[k].k) < 0 {
+        pos = k
+        break
+      }
+      k = k + 1
+    }
+    insert(result, pos, m)
+    j = j + 1
+  }
+  return result
+}
+
+// Encode a string for output.
+fn encode_string(s: Str) -> Str {
+  var out = "\""
+  for c in chars(s) {
+    let o = ord(c)
+    if c == "\"" { out = out + "\\\"" }
+    else if c == "\\" { out = out + "\\\\" }
+    else if o == 10 { out = out + "\\n" }
+    else if o == 9 { out = out + "\\t" }
+    else if o == 13 { out = out + "\\r" }
+    else if o < 0x20 {
+      out = out + "\\u" + pad4(o)
+    }
+    else if o >= 0xD800 and o <= 0xDFFF {
+      // unpaired surrogate
+      out = out + "\\u" + pad4(o)
+    }
+    else {
+      out = out + c
+    }
+  }
+  return out + "\""
+}
+
+fn pad4(n: Int) -> Str {
+  let h = "0123456789abcdef"
+  let d0 = quot(n, 4096) % 16
+  let d1 = quot(n, 256) % 16
+  let d2 = quot(n, 16) % 16
+  let d3 = n % 16
+  return h[d0] + h[d1] + h[d2] + h[d3]
+}
+
+// Render value at given indent level.
+fn render(v: JVal, level: Int) -> Str {
+  match v {
+    JNull => { return "null" }
+    JBool(b) => { return if b { "true" } else { "false" } }
+    JNum(s) => { return s }
+    JStr(s) => { return encode_string(s) }
+    JArr(items) => {
+      if len(items) == 0 { return "[]" }
+      let ind = indent(level + 1)
+      let close_ind = indent(level)
+      var out = "[\n"
+      var i = 0
+      while i < len(items) {
+        out = out + ind + render(items[i], level + 1)
+        if i < len(items) - 1 { out = out + "," }
+        out = out + "\n"
+        i = i + 1
+      }
+      return out + close_ind + "]"
+    }
+    JObj(members) => {
+      let sorted = canonical_members(members)
+      if len(sorted) == 0 { return "{}" }
+      let ind = indent(level + 1)
+      let close_ind = indent(level)
+      var out = "{\n"
+      var i = 0
+      while i < len(sorted) {
+        out = out + ind + encode_string(sorted[i].k) + ": " + render(sorted[i].v, level + 1)
+        if i < len(sorted) - 1 { out = out + "," }
+        out = out + "\n"
+        i = i + 1
+      }
+      return out + close_ind + "}"
+    }
+  }
+  return "null"
+}
+
+fn indent(level: Int) -> Str {
+  return repeat("  ", level)
+}
+
+fn main() io {
+  let input = read_all()
+  var st: PState = {s: input, n: len(input), pos: 0, ok: true}
+  skip_ws(st)
+  if st.pos >= st.n {
+    print("ERR")
+    return
+  }
+  let v = parse_value(st)
+  if not st.ok {
+    print("ERR")
+    return
+  }
+  skip_ws(st)
+  if st.pos != st.n {
+    print("ERR")
+    return
+  }
+  print(render(v, 0))
+}

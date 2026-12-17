@@ -1,0 +1,150 @@
+// Calendar arithmetic on the proleptic Gregorian calendar.
+// Dates are handled as ordinals: 0 = 0001-01-01, valid range 0 .. 3652058 (9999-12-31).
+
+fn is_leap(y: Int) -> Bool {
+  return rem(y, 4) == 0 and (rem(y, 100) != 0 or rem(y, 400) == 0)
+}
+
+fn days_in_month(y: Int, m: Int) -> Int {
+  if m == 2 {
+    if is_leap(y) { return 29 }
+    return 28
+  }
+  if m == 4 or m == 6 or m == 9 or m == 11 { return 30 }
+  return 31
+}
+
+fn max_ord() -> Int {
+  return 3652058
+}
+
+// Days from 0001-01-01 (which is 0) to y-m-d.
+fn ordinal(y: Int, m: Int, d: Int) -> Int {
+  let y1 = y - 1
+  var n = 365 * y1 + quot(y1, 4) - quot(y1, 100) + quot(y1, 400)
+  var mm = 1
+  while mm < m {
+    n = n + days_in_month(y, mm)
+    mm = mm + 1
+  }
+  return n + d - 1
+}
+
+fn num(cs: List[Str], a: Int, b: Int) -> Int {
+  var v = 0
+  for i in range(a, b) {
+    v = v * 10 + ord(cs[i]) - 48
+  }
+  return v
+}
+
+// Strict YYYY-MM-DD, must be a real date in years 0001..9999.
+fn parse_date(s: Str) -> Opt[Int] {
+  let cs = chars(s)
+  if len(cs) != 10 { return None }
+  for i in range(0, 10) {
+    let c = cs[i]
+    if i == 4 or i == 7 {
+      if c != "-" { return None }
+    } else {
+      let o = ord(c)
+      if o < 48 or o > 57 { return None }
+    }
+  }
+  let y = num(cs, 0, 4)
+  let m = num(cs, 5, 7)
+  let d = num(cs, 8, 10)
+  if y < 1 { return None }
+  if m < 1 or m > 12 { return None }
+  if d < 1 or d > days_in_month(y, m) { return None }
+  return Some(ordinal(y, m, d))
+}
+
+fn pad(v: Int, w: Int) -> Str {
+  var s = str(v)
+  while len(s) < w {
+    s = "0" + s
+  }
+  return s
+}
+
+fn year_start(y: Int) -> Int {
+  return ordinal(y, 1, 1)
+}
+
+// Inverse of ordinal, for 0 <= n <= max_ord().
+fn fmt_date(n: Int) -> Str {
+  var y = fdiv(n * 400, 146097) + 1
+  while year_start(y + 1) <= n {
+    y = y + 1
+  }
+  while year_start(y) > n {
+    y = y - 1
+  }
+  var doy = n - year_start(y)
+  var m = 1
+  while doy >= days_in_month(y, m) {
+    doy = doy - days_in_month(y, m)
+    m = m + 1
+  }
+  let d = doy + 1
+  return pad(y, 4) + "-" + pad(m, 2) + "-" + pad(d, 2)
+}
+
+fn weekday_name(n: Int) -> Str {
+  let names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+  return names[rem(n, 7)]
+}
+
+fn check_out(r: Int) -> Str {
+  if r < 0 or r > max_ord() { return "ERR" }
+  return fmt_date(r)
+}
+
+fn answer(line: Str) -> Str {
+  let toks = split(line, " ")
+  if len(toks) == 2 {
+    if toks[0] == "weekday" {
+      let o = parse_date(toks[1])
+      if not is_some(o) { return "ERR" }
+      return weekday_name(unwrap_or(o, 0))
+    }
+    return "ERR"
+  }
+  if len(toks) != 3 { return "ERR" }
+  let a = parse_date(toks[0])
+  if not is_some(a) { return "ERR" }
+  let an = unwrap_or(a, 0)
+  if toks[1] == "+" {
+    let k = parse_int(toks[2])
+    if not is_some(k) { return "ERR" }
+    return check_out(an + unwrap_or(k, 0))
+  }
+  if toks[1] == "-" {
+    let b = parse_date(toks[2])
+    if not is_some(b) { return "ERR" }
+    return str(an - unwrap_or(b, 0))
+  }
+  return "ERR"
+}
+
+example fmt_date(ordinal(2024, 2, 28) + 2) == "2024-03-01"
+example fmt_date(0) == "0001-01-01"
+example fmt_date(max_ord()) == "9999-12-31"
+example weekday_name(0) == "Monday"
+example answer("2024-02-28 + 2") == "2024-03-01"
+example answer("2024-03-01 - 2023-03-01") == "366"
+example answer("weekday 2024-01-01") == "Monday"
+example answer("2023-02-29 + 1") == "ERR"
+example answer("0001-01-01 - 0001-01-02") == "-1"
+
+law date_roundtrip(n: Int) requires n >= 0 and n <= 3652058
+  => parse_date(fmt_date(n)) == Some(n)
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    if trim(line) == "" { continue }
+    print(answer(line))
+  }
+}

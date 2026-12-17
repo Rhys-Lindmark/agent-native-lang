@@ -1,0 +1,2 @@
+{"ts": 1797466052.6653912, "static_ok": false, "static_s": 0.028, "passed": 0, "total": 1, "src_bytes": 3836, "diag": "error[E500] at solution.vow:146: example is false: process(\"toroman 007\") == \"ERR\"\n  fix: fix the code, or the example if it is wrong\n1 error(s)\n"}
+{"ts": 1797466056.5069308, "static_ok": true, "static_s": 0.03, "passed": 1, "total": 1, "src_bytes": 3977}

@@ -1,0 +1,328 @@
+// JSON canonicalizer in Vow
+
+type JVal = JNull | JBool(Bool) | JNum(Str) | JStr(Str) | JArr(List[JVal]) | JObj(Map[Str, JVal])
+
+type PState = {s: Str, i: Int}
+
+fn peek(var p: PState) -> Str {
+  if p.i >= len(p.s) { return "" }
+  return slice(p.s, p.i, p.i + 1)
+}
+
+fn advance(var p: PState) {
+  p.i = p.i + 1
+}
+
+fn skip_ws(var p: PState) {
+  while p.i < len(p.s) {
+    let c = slice(p.s, p.i, p.i + 1)
+    if c == " " or c == "\t" or c == "\r" or c == "\n" {
+      p.i = p.i + 1
+    } else {
+      break
+    }
+  }
+}
+
+fn is_digit(c: Str) -> Bool {
+  if len(c) != 1 { return false }
+  let n = ord(c)
+  return n >= 48 and n <= 57
+}
+
+fn is_hex(c: Str) -> Bool {
+  if len(c) != 1 { return false }
+  let n = ord(c)
+  return (n >= 48 and n <= 57) or (n >= 97 and n <= 102) or (n >= 65 and n <= 70)
+}
+
+fn hex_val(c: Str) -> Int {
+  let n = ord(c)
+  if n >= 48 and n <= 57 { return n - 48 }
+  if n >= 97 and n <= 102 { return n - 87 }
+  return n - 55
+}
+
+fn hex4(s: Str) -> Int {
+  return hex_val(slice(s, 0, 1)) * 4096 + hex_val(slice(s, 1, 2)) * 256 + hex_val(slice(s, 2, 3)) * 16 + hex_val(slice(s, 3, 4))
+}
+
+fn parse_value(var p: PState) -> Opt[JVal] {
+  skip_ws(p)
+  let c = peek(p)
+  if c == "" { return None }
+  if c == "n" {
+    if slice(p.s, p.i, p.i + 4) == "null" { p.i = p.i + 4; return Some(JNull) }
+    return None
+  }
+  if c == "t" {
+    if slice(p.s, p.i, p.i + 4) == "true" { p.i = p.i + 4; return Some(JBool(true)) }
+    return None
+  }
+  if c == "f" {
+    if slice(p.s, p.i, p.i + 5) == "false" { p.i = p.i + 5; return Some(JBool(false)) }
+    return None
+  }
+  if c == "\"" {
+    let r = parse_string(p)
+    if is_some(r) { return Some(JStr(unwrap_or(r, ""))) }
+    return None
+  }
+  if c == "[" {
+    return parse_array(p)
+  }
+  if c == "{" {
+    return parse_object(p)
+  }
+  if c == "-" or is_digit(c) {
+    return parse_number(p)
+  }
+  return None
+}
+
+fn parse_number(var p: PState) -> Opt[JVal] {
+  let start = p.i
+  if peek(p) == "-" { p.i = p.i + 1 }
+  let c = peek(p)
+  if c == "" { return None }
+  if c == "0" {
+    p.i = p.i + 1
+    let d = peek(p)
+    if d != "" and is_digit(d) { return None }
+  } else if is_digit(c) {
+    while p.i < len(p.s) and is_digit(slice(p.s, p.i, p.i + 1)) { p.i = p.i + 1 }
+  } else {
+    return None
+  }
+  if peek(p) == "." {
+    p.i = p.i + 1
+    let d = peek(p)
+    if d == "" or not is_digit(d) { return None }
+    while p.i < len(p.s) and is_digit(slice(p.s, p.i, p.i + 1)) { p.i = p.i + 1 }
+  }
+  let e = peek(p)
+  if e == "e" or e == "E" {
+    p.i = p.i + 1
+    let s = peek(p)
+    if s == "+" or s == "-" { p.i = p.i + 1 }
+    let d = peek(p)
+    if d == "" or not is_digit(d) { return None }
+    while p.i < len(p.s) and is_digit(slice(p.s, p.i, p.i + 1)) { p.i = p.i + 1 }
+  }
+  return Some(JNum(slice(p.s, start, p.i)))
+}
+
+fn parse_string(var p: PState) -> Opt[Str] {
+  // assumes peek is quote
+  p.i = p.i + 1
+  var out = ""
+  while true {
+    if p.i >= len(p.s) { return None }
+    let c = slice(p.s, p.i, p.i + 1)
+    let n = ord(c)
+    if c == "\"" {
+      p.i = p.i + 1
+      return Some(out)
+    }
+    if c == "\\" {
+      p.i = p.i + 1
+      if p.i >= len(p.s) { return None }
+      let e = slice(p.s, p.i, p.i + 1)
+      if e == "\"" { out = out + "\""; p.i = p.i + 1 }
+      else if e == "\\" { out = out + "\\"; p.i = p.i + 1 }
+      else if e == "/" { out = out + "/"; p.i = p.i + 1 }
+      else if e == "b" { out = out + chr(8); p.i = p.i + 1 }
+      else if e == "f" { out = out + chr(12); p.i = p.i + 1 }
+      else if e == "n" { out = out + "\n"; p.i = p.i + 1 }
+      else if e == "r" { out = out + "\r"; p.i = p.i + 1 }
+      else if e == "t" { out = out + "\t"; p.i = p.i + 1 }
+      else if e == "u" {
+        if p.i + 4 >= len(p.s) { return None }
+        let h = slice(p.s, p.i + 1, p.i + 5)
+        if not (is_hex(slice(h, 0, 1)) and is_hex(slice(h, 1, 2)) and is_hex(slice(h, 2, 3)) and is_hex(slice(h, 3, 4))) { return None }
+        let cp = hex4(h)
+        p.i = p.i + 5
+        if cp >= 55296 and cp <= 56319 {
+          // high surrogate; need low
+          if p.i + 1 < len(p.s) and slice(p.s, p.i, p.i + 1) == "\\" and slice(p.s, p.i + 1, p.i + 2) == "u" {
+            if p.i + 5 < len(p.s) {
+              let h2 = slice(p.s, p.i + 2, p.i + 6)
+              if is_hex(slice(h2, 0, 1)) and is_hex(slice(h2, 1, 2)) and is_hex(slice(h2, 2, 3)) and is_hex(slice(h2, 3, 4)) {
+                let cp2 = hex4(h2)
+                if cp2 >= 56320 and cp2 <= 57343 {
+                  let full = 65536 + (cp - 55296) * 1024 + (cp2 - 56320)
+                  out = out + chr(full)
+                  p.i = p.i + 6
+                } else {
+                  // unpaired high surrogate; keep as replacement via raw surrogate
+                  out = out + chr(cp)
+                }
+              } else {
+                out = out + chr(cp)
+              }
+            } else {
+              out = out + chr(cp)
+            }
+          } else {
+            out = out + chr(cp)
+          }
+        } else if cp >= 56320 and cp <= 57343 {
+          out = out + chr(cp)
+        } else {
+          out = out + chr(cp)
+        }
+      } else {
+        return None
+      }
+    } else {
+      if n < 32 { return None }
+      out = out + c
+      p.i = p.i + 1
+    }
+  }
+  return None
+}
+
+fn parse_array(var p: PState) -> Opt[JVal] {
+  p.i = p.i + 1
+  var items: List[JVal] = []
+  skip_ws(p)
+  if peek(p) == "]" {
+    p.i = p.i + 1
+    return Some(JArr(items))
+  }
+  while true {
+    let v = parse_value(p)
+    if not is_some(v) { return None }
+    push(items, unwrap_or(v, JNull))
+    skip_ws(p)
+    let c = peek(p)
+    if c == "," {
+      p.i = p.i + 1
+    } else if c == "]" {
+      p.i = p.i + 1
+      return Some(JArr(items))
+    } else {
+      return None
+    }
+  }
+  return None
+}
+
+fn parse_object(var p: PState) -> Opt[JVal] {
+  p.i = p.i + 1
+  var m: Map[Str, JVal] = {}
+  skip_ws(p)
+  if peek(p) == "}" {
+    p.i = p.i + 1
+    return Some(JObj(m))
+  }
+  while true {
+    skip_ws(p)
+    if peek(p) != "\"" { return None }
+    let k = parse_string(p)
+    if not is_some(k) { return None }
+    skip_ws(p)
+    if peek(p) != ":" { return None }
+    p.i = p.i + 1
+    let v = parse_value(p)
+    if not is_some(v) { return None }
+    m[unwrap_or(k, "")] = unwrap_or(v, JNull)
+    skip_ws(p)
+    let c = peek(p)
+    if c == "," {
+      p.i = p.i + 1
+    } else if c == "}" {
+      p.i = p.i + 1
+      return Some(JObj(m))
+    } else {
+      return None
+    }
+  }
+  return None
+}
+
+fn encode_str(s: Str) -> Str {
+  var out = "\""
+  for c in s {
+    let n = ord(c)
+    if c == "\"" { out = out + "\\\"" }
+    else if c == "\\" { out = out + "\\\\" }
+    else if c == "\n" { out = out + "\\n" }
+    else if c == "\t" { out = out + "\\t" }
+    else if c == "\r" { out = out + "\\r" }
+    else if n < 32 or (n >= 55296 and n <= 57343) {
+      let h = ""
+      let h1 = hex_val("0")
+      // build 4 hex digits
+      let d1 = quot(n, 4096) - quot(n, 65536) * 16
+      // simpler: compute digits
+      let q1 = quot(n, 4096)
+      let r1 = n - q1 * 4096
+      let q2 = quot(r1, 256)
+      let r2 = r1 - q2 * 256
+      let q3 = quot(r2, 16)
+      let r3 = r2 - q3 * 16
+      let digits = "0123456789abcdef"
+      out = out + "\\u" + slice(digits, q1, q1 + 1) + slice(digits, q2, q2 + 1) + slice(digits, q3, q3 + 1) + slice(digits, r3, r3 + 1)
+    } else {
+      out = out + c
+    }
+  }
+  return out + "\""
+}
+
+fn encode(val: JVal, indent: Int) -> Str {
+  match val {
+    JNull => { return "null" }
+    JBool(b) => { if b { return "true" } else { return "false" } }
+    JNum(s) => { return s }
+    JStr(s) => { return encode_str(s) }
+    JArr(items) => {
+      if len(items) == 0 { return "[]" }
+      let pad = repeat("  ", indent + 1)
+      let close = repeat("  ", indent)
+      var out = "[\n"
+      var first = true
+      for it in items {
+        if not first { out = out + ",\n" }
+        first = false
+        out = out + pad + encode(it, indent + 1)
+      }
+      out = out + "\n" + close + "]"
+      return out
+    }
+    JObj(m) => {
+      let ks = keys(m)
+      if len(ks) == 0 { return "{}" }
+      let sorted = sort(ks)
+      let pad = repeat("  ", indent + 1)
+      let close = repeat("  ", indent)
+      var out = "{\n"
+      var first = true
+      for k in sorted {
+        if not first { out = out + ",\n" }
+        first = false
+        out = out + pad + encode_str(k) + ": " + encode(m[k], indent + 1)
+      }
+      out = out + "\n" + close + "}"
+      return out
+    }
+  }
+}
+
+fn main() io {
+  let input = read_all()
+  var p: PState = {s: input, i: 0}
+  let v = parse_value(p)
+  if not is_some(v) {
+    print("ERR")
+    return
+  }
+  skip_ws(p)
+  if p.i != len(input) {
+    print("ERR")
+    return
+  }
+  print(encode(unwrap_or(v, JNull), 0))
+}

@@ -1,0 +1,2 @@
+{"ts": 1797466174.26576, "static_ok": false, "static_s": 0.083, "passed": 0, "total": 1, "src_bytes": 2215, "diag": "Traceback (most recent call last):\n  File \"<string>\", line 6, in <module>\n  File \"/Users/rhyslindmark/Documents/Code/agent-native-lang/eval/runs/oneshot-deepseek-pyt/bigsum-pyt-0/solution.py\", line 84, in selftest\n    assert compute([1, -2, 3]) == (2, 3)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError\n"}
+{"ts": 1797466177.21608, "static_ok": true, "static_s": 0.084, "passed": 1, "total": 1, "src_bytes": 2215}

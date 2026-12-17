@@ -1,0 +1,209 @@
+type Row = {fields: List[Str]}
+
+fn parse_csv(text: Str) -> Opt[List[List[Str]]] {
+  let rows: List[List[Str]] = []
+  var fields: List[Str] = []
+  var cur = ""
+  var in_quotes = false
+  var field_started = false
+  var i = 0
+  let n = len(text)
+  var ok = true
+  var done = false
+  while i < n and ok and not done {
+    let c = text[i]
+    if in_quotes {
+      if c == "\"" {
+        if i + 1 < n and text[i + 1] == "\"" {
+          cur = cur + "\""
+          i = i + 2
+        } else {
+          in_quotes = false
+          i = i + 1
+        }
+      } else {
+        cur = cur + c
+        i = i + 1
+      }
+    } else {
+      if c == "\"" {
+        if field_started {
+          ok = false
+        } else {
+          in_quotes = true
+          field_started = true
+          i = i + 1
+        }
+      } else if c == "," {
+        push(fields, cur)
+        cur = ""
+        field_started = false
+        i = i + 1
+      } else if c == "\n" {
+        push(fields, cur)
+        cur = ""
+        field_started = false
+        push(rows, fields)
+        fields = []
+        i = i + 1
+      } else {
+        cur = cur + c
+        field_started = true
+        i = i + 1
+      }
+    }
+  }
+  if not ok {
+    return None
+  }
+  if in_quotes {
+    return None
+  }
+  if field_started or len(cur) > 0 or len(fields) > 0 {
+    push(fields, cur)
+    push(rows, fields)
+  }
+  return Some(rows)
+}
+
+fn split_header(line: Str) -> Opt[List[Str]] {
+  let parts = split(line, " ")
+  if len(parts) != 2 {
+    return None
+  }
+  if len(parts[0]) == 0 or len(parts[1]) == 0 {
+    return None
+  }
+  return Some(parts)
+}
+
+fn is_valid_int(s: Str) -> Bool {
+  if len(s) == 0 {
+    return false
+  }
+  var i = 0
+  if s[0] == "-" {
+    if len(s) == 1 {
+      return false
+    }
+    i = 1
+  }
+  var ok = true
+  while i < len(s) and ok {
+    if not is_digit(s[i]) {
+      ok = false
+    }
+    i = i + 1
+  }
+  return ok
+}
+
+fn main() io {
+  let text = read_all()
+  let nl = find(text, "\n")
+  var header_line = ""
+  var rest = ""
+  if nl == -1 {
+    header_line = text
+    rest = ""
+  } else {
+    header_line = slice(text, 0, nl)
+    rest = slice(text, nl + 1, len(text))
+  }
+  let hdr_opt = split_header(header_line)
+  match hdr_opt {
+    None => { print("ERR") }
+    Some(hdr) => {
+      let gname = hdr[0]
+      let vname = hdr[1]
+      if gname == vname {
+        print("ERR")
+      } else {
+        let parsed = parse_csv(rest)
+        match parsed {
+          None => { print("ERR") }
+          Some(rows) => {
+            var data_rows: List[List[Str]] = []
+            var j = 0
+            while j < len(rows) {
+              let r = rows[j]
+              if not (len(r) == 1 and len(r[0]) == 0) {
+                push(data_rows, r)
+              }
+              j = j + 1
+            }
+            if len(data_rows) == 0 {
+              // nothing
+            } else {
+              let header = data_rows[0]
+              var distinct = true
+              var a = 0
+              while a < len(header) {
+                var b = a + 1
+                while b < len(header) {
+                  if header[a] == header[b] {
+                    distinct = false
+                  }
+                  b = b + 1
+                }
+                a = a + 1
+              }
+              var gi = -1
+              var vi = -1
+              var k = 0
+              while k < len(header) {
+                if header[k] == gname {
+                  gi = k
+                }
+                if header[k] == vname {
+                  vi = k
+                }
+                k = k + 1
+              }
+              if not distinct or gi == -1 or vi == -1 {
+                print("ERR")
+              } else {
+                var sums: Map[Str, Int] = {}
+                var order: List[Str] = []
+                var valid = true
+                var r = 1
+                while r < len(data_rows) and valid {
+                  let row = data_rows[r]
+                  if len(row) != len(header) {
+                    valid = false
+                  } else {
+                    let v = row[vi]
+                    if not is_valid_int(v) {
+                      valid = false
+                    } else {
+                      let g = row[gi]
+                      let num = unwrap_or(parse_int(v), 0)
+                      if has(sums, g) {
+                        sums[g] = sums[g] + num
+                      } else {
+                        sums[g] = num
+                        push(order, g)
+                      }
+                    }
+                  }
+                  r = r + 1
+                }
+                if not valid {
+                  print("ERR")
+                } else {
+                  let sorted_groups = sort(order)
+                  var p = 0
+                  while p < len(sorted_groups) {
+                    let g = sorted_groups[p]
+                    print(g + "\t" + str(sums[g]))
+                    p = p + 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

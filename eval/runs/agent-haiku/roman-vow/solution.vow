@@ -1,0 +1,114 @@
+// Roman numeral converter (1..3999).
+// Invalid inputs are signalled by returning 0 from the parsers, since every
+// valid numeral has value 1 or more.
+
+fn digit_value(c: Str) -> Int {
+  if c == "I" { return 1 }
+  if c == "V" { return 5 }
+  if c == "X" { return 10 }
+  if c == "L" { return 50 }
+  if c == "C" { return 100 }
+  if c == "D" { return 500 }
+  if c == "M" { return 1000 }
+  return 0
+}
+
+fn to_roman(n: Int) -> Str
+  requires n >= 1 and n <= 3999
+{
+  let vals = [1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1]
+  let syms = ["M", "CM", "D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I"]
+  var m = n
+  var out = ""
+  for i in range(0, len(vals)) {
+    while m >= vals[i] {
+      out = out + syms[i]
+      m = m - vals[i]
+    }
+  }
+  return out
+}
+
+// Parses a canonical numeral; returns 0 if s is not exactly the canonical
+// spelling of a value in 1..3999.
+fn from_roman(s: Str) -> Int {
+  if len(s) == 0 { return 0 }
+  var total = 0
+  var prev = 0
+  for c in reverse(chars(s)) {
+    let v = digit_value(c)
+    if v == 0 { return 0 }
+    if v < prev {
+      total = total - v
+    } else {
+      total = total + v
+    }
+    prev = v
+  }
+  if total < 1 or total > 3999 { return 0 }
+  if to_roman(total) == s { return total }
+  return 0
+}
+
+// Parses a plain decimal integer (no sign, no leading zero); 0 if invalid.
+fn parse_dec(s: Str) -> Int {
+  if len(s) == 0 { return 0 }
+  if len(s) > 1 and starts_with(s, "0") { return 0 }
+  var n = 0
+  for c in chars(s) {
+    let d = ord(c) - 48
+    if d < 0 or d > 9 { return 0 }
+    n = n * 10 + d
+    if n > 3999 { return 0 }
+  }
+  if n < 1 { return 0 }
+  return n
+}
+
+fn answer(line: Str) -> Str {
+  let toks = split(line, " ")
+  if len(toks) == 2 and toks[0] == "toroman" {
+    let n = parse_dec(toks[1])
+    if n == 0 { return "ERR" }
+    return to_roman(n)
+  }
+  if len(toks) == 2 and toks[0] == "fromroman" {
+    let v = from_roman(toks[1])
+    if v == 0 { return "ERR" }
+    return str(v)
+  }
+  if len(toks) == 3 and toks[0] == "add" {
+    let a = from_roman(toks[1])
+    let b = from_roman(toks[2])
+    if a == 0 or b == 0 { return "ERR" }
+    let total = a + b
+    if total > 3999 { return "ERR" }
+    return to_roman(total)
+  }
+  return "ERR"
+}
+
+example to_roman(1994) == "MCMXCIV"
+example to_roman(4) == "IV"
+example to_roman(3999) == "MMMCMXCIX"
+example from_roman("XIV") == 14
+example from_roman("IIII") == 0
+example from_roman("IC") == 0
+example from_roman("xiv") == 0
+example answer("toroman 1994") == "MCMXCIV"
+example answer("add X V") == "XV"
+example answer("add MMM M") == "ERR"
+example answer("toroman 0") == "ERR"
+example answer("toroman 01") == "ERR"
+example answer("toroman -5") == "ERR"
+
+law roman_roundtrip(n: Int) requires n >= 1 and n <= 3999
+  => from_roman(to_roman(n)) == n
+
+fn main() io {
+  for line in read_lines() {
+    if trim(line) == "" { continue }
+    let q = if ends_with(line, "\r") { slice(line, 0, len(line) - 1) } else { line }
+    print(answer(q))
+  }
+}

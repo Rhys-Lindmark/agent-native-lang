@@ -1,0 +1,269 @@
+// CSV column sum grouped by another column.
+
+type Field = {text: Str, quoted: Bool}
+
+type ParseResult = OkRec(List[Field], Int) | ErrRec
+
+fn parse_field(s: Str, i: Int) -> ParseResult
+  requires i >= 0
+{
+  let n = len(s)
+  if i >= n {
+    return OkRec([{text: "", quoted: false}], i)
+  }
+  let c = s[i]
+  if c == "\"" {
+    var j = i + 1
+    var buf = ""
+    while j < n {
+      let d = s[j]
+      if d == "\"" {
+        if j + 1 < n and s[j+1] == "\"" {
+          buf = buf + "\""
+          j = j + 2
+        } else {
+          j = j + 1
+          if j >= n {
+            return OkRec([{text: buf, quoted: true}], j)
+          }
+          let e = s[j]
+          if e == "," or e == "\n" {
+            return OkRec([{text: buf, quoted: true}], j)
+          }
+          return ErrRec
+        }
+      } else {
+        buf = buf + d
+        j = j + 1
+      }
+    }
+    return ErrRec
+  } else {
+    var j = i
+    var buf = ""
+    while j < n {
+      let d = s[j]
+      if d == "," or d == "\n" {
+        return OkRec([{text: buf, quoted: false}], j)
+      }
+      if d == "\"" {
+        return ErrRec
+      }
+      buf = buf + d
+      j = j + 1
+    }
+    return OkRec([{text: buf, quoted: false}], j)
+  }
+}
+
+type RecResult = OkRow(List[Field], Int) | ErrRow
+
+fn parse_record(s: Str, i: Int) -> RecResult
+{
+  let n = len(s)
+  var fields: List[Field] = []
+  var pos = i
+  while true {
+    let r = parse_field(s, pos)
+    match r {
+      ErrRec => { return ErrRow }
+      OkRec(fs, np) => {
+        push(fields, fs[0])
+        pos = np
+        if pos >= n {
+          return OkRow(fields, pos)
+        }
+        let c = s[pos]
+        if c == "," {
+          pos = pos + 1
+          continue
+        }
+        if c == "\n" {
+          pos = pos + 1
+          return OkRow(fields, pos)
+        }
+        return ErrRow
+      }
+    }
+  }
+  return ErrRow
+}
+
+type AllResult = OkAll(List[List[Field]]) | ErrAll
+
+fn parse_all(s: Str) -> AllResult
+{
+  let n = len(s)
+  var rows: List[List[Field]] = []
+  var pos = 0
+  while pos < n {
+    if s[pos] == "\n" {
+      pos = pos + 1
+      continue
+    }
+    let r = parse_record(s, pos)
+    match r {
+      ErrRow => { return ErrAll }
+      OkRow(fs, np) => {
+        if len(fs) == 1 and not fs[0].quoted and fs[0].text == "" {
+          pos = np
+          continue
+        }
+        push(rows, fs)
+        pos = np
+      }
+    }
+  }
+  return OkAll(rows)
+}
+
+fn is_digit_char(c: Str) -> Bool
+{
+  return c == "0" or c == "1" or c == "2" or c == "3" or c == "4"
+      or c == "5" or c == "6" or c == "7" or c == "8" or c == "9"
+}
+
+fn parse_value(s: Str) -> Opt[Int]
+{
+  let n = len(s)
+  if n == 0 {
+    return None
+  }
+  var i = 0
+  var neg = false
+  if s[0] == "-" {
+    neg = true
+    i = 1
+    if n == 1 {
+      return None
+    }
+  }
+  var acc = 0
+  while i < n {
+    let c = s[i]
+    if not is_digit_char(c) {
+      return None
+    }
+    let d = ord(c) - ord("0")
+    acc = acc * 10 + d
+    i = i + 1
+  }
+  if neg {
+    return Some(0 - acc)
+  }
+  return Some(acc)
+}
+
+fn index_of_str(xs: List[Str], v: Str) -> Int
+{
+  var i = 0
+  while i < len(xs) {
+    if xs[i] == v {
+      return i
+    }
+    i = i + 1
+  }
+  return -1
+}
+
+fn main() io
+{
+  let all = read_all()
+  let nl = find(all, "\n")
+  var header_line = ""
+  var rest_start = 0
+  if nl == -1 {
+    header_line = all
+    rest_start = len(all)
+  } else {
+    header_line = slice(all, 0, nl)
+    rest_start = nl + 1
+  }
+  let parts = split(header_line, " ")
+  if len(parts) != 2 {
+    print("ERR")
+    return
+  }
+  let gname = parts[0]
+  let vname = parts[1]
+  if gname == "" or vname == "" or gname == vname {
+    print("ERR")
+    return
+  }
+  let rest = slice(all, rest_start, len(all))
+  let pr = parse_all(rest)
+  match pr {
+    ErrAll => {
+      print("ERR")
+      return
+    }
+    OkAll(rows) => {
+      if len(rows) == 0 {
+        print("ERR")
+        return
+      }
+      let header = rows[0]
+      var names: List[Str] = []
+      var i = 0
+      while i < len(header) {
+        push(names, header[i].text)
+        i = i + 1
+      }
+      var j = 0
+      while j < len(names) {
+        var k = j + 1
+        while k < len(names) {
+          if names[j] == names[k] {
+            print("ERR")
+            return
+          }
+          k = k + 1
+        }
+        j = j + 1
+      }
+      let gi = index_of_str(names, gname)
+      let vi = index_of_str(names, vname)
+      if gi == -1 or vi == -1 {
+        print("ERR")
+        return
+      }
+      let ncols = len(names)
+      var groups: Map[Str, Int] = {}
+      var order: List[Str] = []
+      var r = 1
+      while r < len(rows) {
+        let row = rows[r]
+        if len(row) != ncols {
+          print("ERR")
+          return
+        }
+        let vtext = row[vi].text
+        let pv = parse_value(vtext)
+        match pv {
+          None => {
+            print("ERR")
+            return
+          }
+          Some(v) => {
+            let g = row[gi].text
+            if has(groups, g) {
+              groups[g] = get_or(groups, g, 0) + v
+            } else {
+              groups[g] = v
+              push(order, g)
+            }
+          }
+        }
+        r = r + 1
+      }
+      let sorted = sort(order)
+      var oi = 0
+      while oi < len(sorted) {
+        let g = sorted[oi]
+        let total = get_or(groups, g, 0)
+        print(g + "\t" + str(total))
+        oi = oi + 1
+      }
+    }
+  }
+}

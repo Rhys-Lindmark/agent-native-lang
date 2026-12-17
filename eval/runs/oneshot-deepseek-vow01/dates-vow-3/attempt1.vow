@@ -1,0 +1,209 @@
+// Calendar arithmetic on the proleptic Gregorian calendar.
+
+type Date = {y: Int, m: Int, d: Int}
+
+fn is_leap(y: Int) -> Bool {
+  return (rem(y, 4) == 0 and rem(y, 100) != 0) or rem(y, 400) == 0
+}
+
+fn days_in_month(y: Int, m: Int) -> Int {
+  if m == 2 {
+    if is_leap(y) { return 29 } else { return 28 }
+  }
+  if m == 4 or m == 6 or m == 9 or m == 11 { return 30 }
+  return 31
+}
+
+// Days since 0001-01-01 (day 0). Precompute via formula.
+fn days_before_year(y: Int) -> Int {
+  // number of days in years [1, y-1]
+  let yy = y - 1
+  return 365 * yy + fdiv(yy, 4) - fdiv(yy, 100) + fdiv(yy, 400)
+}
+
+fn days_before_month(y: Int, m: Int) -> Int {
+  // cumulative days before month m in year y
+  var total = 0
+  var i = 1
+  while i < m {
+    total = total + days_in_month(y, i)
+    i = i + 1
+  }
+  return total
+}
+
+fn to_day(d: Date) -> Int {
+  return days_before_year(d.y) + days_before_month(d.y, d.m) + (d.d - 1)
+}
+
+fn from_day(n: Int) -> Date {
+  // n is days since 0001-01-01
+  // find year via binary search
+  var lo = 1
+  var hi = 10000
+  while lo < hi {
+    let mid = fdiv(lo + hi + 1, 2)
+    if days_before_year(mid) <= n {
+      lo = mid
+    } else {
+      hi = mid - 1
+    }
+  }
+  let y = lo
+  var rem_days = n - days_before_year(y)
+  var m = 1
+  while m <= 12 {
+    let dim = days_in_month(y, m)
+    if rem_days < dim { break }
+    rem_days = rem_days - dim
+    m = m + 1
+  }
+  return {y: y, m: m, d: rem_days + 1}
+}
+
+fn pad2(n: Int) -> Str {
+  if n < 10 { return "0" + str(n) }
+  return str(n)
+}
+
+fn pad4(n: Int) -> Str {
+  let s = str(n)
+  var r = s
+  while len(r) < 4 {
+    r = "0" + r
+  }
+  return r
+}
+
+fn format_date(d: Date) -> Str {
+  return pad4(d.y) + "-" + pad2(d.m) + "-" + pad2(d.d)
+}
+
+fn digit_val(c: Str) -> Int {
+  return ord(c) - ord("0")
+}
+
+fn is_digit_str(c: Str) -> Bool {
+  if len(c) != 1 { return false }
+  let o = ord(c)
+  return o >= ord("0") and o <= ord("9")
+}
+
+// parse YYYY-MM-DD into Date, or None
+fn parse_date(s: Str) -> Opt[Date] {
+  if len(s) != 10 { return None }
+  let cs = chars(s)
+  if cs[4] != "-" or cs[7] != "-" { return None }
+  var i = 0
+  while i < 10 {
+    if i != 4 and i != 7 {
+      if not is_digit_str(cs[i]) { return None }
+    }
+    i = i + 1
+  }
+  let y = digit_val(cs[0]) * 1000 + digit_val(cs[1]) * 100 + digit_val(cs[2]) * 10 + digit_val(cs[3])
+  let m = digit_val(cs[5]) * 10 + digit_val(cs[6])
+  let d = digit_val(cs[8]) * 10 + digit_val(cs[9])
+  if y < 1 or y > 9999 { return None }
+  if m < 1 or m > 12 { return None }
+  if d < 1 or d > days_in_month(y, m) { return None }
+  return Some({y: y, m: m, d: d})
+}
+
+// parse integer (optional leading -, at least one digit, no leading zeros except "0")
+fn parse_int_strict(s: Str) -> Opt[Int] {
+  if len(s) == 0 { return None }
+  let cs = chars(s)
+  var start = 0
+  var neg = false
+  if cs[0] == "-" {
+    neg = true
+    start = 1
+    if len(s) == 1 { return None }
+  }
+  if len(s) - start > 1 and cs[start] == "0" { return None }
+  var i = start
+  var val = 0
+  while i < len(s) {
+    if not is_digit_str(cs[i]) { return None }
+    val = val * 10 + digit_val(cs[i])
+    i = i + 1
+  }
+  if neg { return Some(-val) }
+  return Some(val)
+}
+
+fn in_range(d: Date) -> Bool {
+  return d.y >= 1 and d.y <= 9999
+}
+
+fn weekday_name(d: Date) -> Str {
+  // 0001-01-01 is a Monday
+  let n = to_day(d)
+  // 0 = Monday
+  let w = fmod(n, 7)
+  let names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+  return names[w]
+}
+
+fn process_line(line: Str) -> Str {
+  let toks = words(line)
+  if len(toks) == 0 { return "ERR" }
+  // weekday D
+  if toks[0] == "weekday" {
+    if len(toks) != 2 { return "ERR" }
+    match parse_date(toks[1]) {
+      None => { return "ERR" }
+      Some(d) => { return weekday_name(d) }
+    }
+  }
+  // D +/- ...
+  if len(toks) != 3 { return "ERR" }
+  let op = toks[1]
+  match parse_date(toks[0]) {
+    None => { return "ERR" }
+    Some(d1) => {
+      if op == "+" {
+        match parse_int_strict(toks[2]) {
+          None => { return "ERR" }
+          Some(n) => {
+            let nd = to_day(d1) + n
+            // range check: day of 0001-01-01 is 0, day of 9999-12-31:
+            let max_day = to_day({y: 9999, m: 12, d: 31})
+            if nd < 0 or nd > max_day { return "ERR" }
+            return format_date(from_day(nd))
+          }
+        }
+      } else if op == "-" {
+        // could be D1 - N or D1 - D2
+        match parse_date(toks[2]) {
+          Some(d2) => {
+            return str(to_day(d1) - to_day(d2))
+          }
+          None => {
+            match parse_int_strict(toks[2]) {
+              None => { return "ERR" }
+              Some(n) => {
+                let nd = to_day(d1) - n
+                let max_day = to_day({y: 9999, m: 12, d: 31})
+                if nd < 0 or nd > max_day { return "ERR" }
+                return format_date(from_day(nd))
+              }
+            }
+          }
+        }
+      } else {
+        return "ERR"
+      }
+    }
+  }
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 { continue }
+    print(process_line(t))
+  }
+}

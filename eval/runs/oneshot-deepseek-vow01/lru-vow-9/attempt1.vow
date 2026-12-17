@@ -1,0 +1,58 @@
+type Entry = {key: Str, val: Str}
+
+fn find_key(es: List[Entry], k: Str) -> Int {
+  var i = 0
+  while i < len(es) {
+    if es[i].key == k { return i }
+    i = i + 1
+  }
+  return -1
+}
+
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 { return }
+  let cap = unwrap_or(parse_int(trim(lines[0])), 0)
+  var order: List[Entry] = []
+  var i = 1
+  while i < len(lines) {
+    let line = trim(lines[i])
+    i = i + 1
+    if len(line) == 0 { continue }
+    let parts = words(line)
+    if len(parts) == 0 { continue }
+    let cmd = parts[0]
+    if cmd == "GET" and len(parts) >= 2 {
+      let k = parts[1]
+      let idx = find_key(order, k)
+      if idx < 0 {
+        print("-1")
+      } else {
+        let e = order[idx]
+        print(e.val)
+        remove_at(order, idx)
+        push(order, e)
+      }
+    } else if cmd == "PUT" and len(parts) >= 3 {
+      if cap == 0 { continue }
+      let k = parts[1]
+      let v = parts[2]
+      let idx = find_key(order, k)
+      if idx >= 0 {
+        remove_at(order, idx)
+      }
+      push(order, {key: k, val: v})
+      while len(order) > cap {
+        remove_at(order, 0)
+      }
+    }
+  }
+}
+
+example find_key([], "a") == -1
+example find_key([{key: "a", val: "1"}], "a") == 0
+example find_key([{key: "a", val: "1"}], "b") == -1
+
+law find_key_present(es: List[Entry], k: Str)
+  requires len(es) > 0 and find_key(es, k) >= 0
+  => es[find_key(es, k)].key == k

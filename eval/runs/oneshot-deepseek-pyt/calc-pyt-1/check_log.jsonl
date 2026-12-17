@@ -1,0 +1,2 @@
+{"ts": 1797466179.500117, "static_ok": false, "static_s": 0.04, "passed": 0, "total": 1, "src_bytes": 6526, "diag": "Traceback (most recent call last):\n  File \"<string>\", line 6, in <module>\n  File \"/Users/rhyslindmark/Documents/Code/agent-native-lang/eval/runs/oneshot-deepseek-pyt/calc-pyt-1/solution.py\", line 163, in selftest\n    assert process_line(\"10%6%4\") == \"2\"\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError\n"}
+{"ts": 1797466183.906073, "static_ok": true, "static_s": 0.041, "passed": 1, "total": 1, "src_bytes": 6565}

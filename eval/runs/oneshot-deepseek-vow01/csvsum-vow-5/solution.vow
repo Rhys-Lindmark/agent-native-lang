@@ -1,0 +1,280 @@
+// Sum a numeric CSV column grouped by another column.
+
+type Field = {text: Str, quoted: Bool}
+type Parse = Ok(List[List[Field]]) | Bad
+
+fn is_digit_char(c: Str) -> Bool {
+  return is_digit(c)
+}
+
+fn parse_int_field(s: Str) -> Opt[Int] {
+  if len(s) == 0 { return None }
+  var i = 0
+  var neg = false
+  if s[0] == "-" {
+    neg = true
+    i = 1
+    if len(s) == 1 { return None }
+  }
+  var acc = 0
+  while i < len(s) {
+    let c = s[i]
+    if not is_digit(c) { return None }
+    acc = acc * 10 + (ord(c) - ord("0"))
+    i = i + 1
+  }
+  if neg { return Some(0 - acc) }
+  return Some(acc)
+}
+
+// Parse CSV text into records. Returns Bad on any syntax error.
+fn parse_csv(text: Str) -> Parse {
+  let n = len(text)
+  var records: List[List[Field]] = []
+  var i = 0
+  var cur: List[Field] = []
+  var field_start = 0
+  var in_field = true
+  var any_field = false
+
+  // We'll parse field by field.
+  // State machine over characters.
+  // Use helper: parse one field starting at position i.
+  // Returns Some({text, next, quoted}) or None on error.
+  // We'll inline via a loop.
+
+  var ok = true
+  var pos = 0
+
+  // parse_field returns (field, newpos) via a record; use union-ish approach:
+  // We'll write it as a separate function.
+
+  while ok and pos < n {
+    // parse one field
+    let r = parse_field(text, pos)
+    match r {
+      None => { ok = false }
+      Some(pf) => {
+        push(cur, {text: pf.text, quoted: pf.quoted})
+        pos = pf.next
+        // after field: either comma, newline, or end
+        if pos >= n {
+          push(records, cur)
+          cur = []
+        } else {
+          let c = text[pos]
+          if c == "," {
+            pos = pos + 1
+            // continue parsing next field in same record
+          } else if c == "\n" {
+            push(records, cur)
+            cur = []
+            pos = pos + 1
+          } else {
+            ok = false
+          }
+        }
+      }
+    }
+  }
+
+  // If we ended without pushing (trailing comma case handled: after comma, loop continues,
+  // but if pos >= n after comma we need an empty last field).
+  // Handle: if pos == n and cur non-empty and last char was comma -> need empty field.
+  // Actually the loop above: after comma pos increments, then loop condition pos<n fails,
+  // leaving cur with fields but not pushed. That's a trailing comma with empty last field.
+  if ok and len(cur) > 0 {
+    // trailing comma means empty last field
+    push(cur, {text: "", quoted: false})
+    push(records, cur)
+    cur = []
+  }
+
+  if not ok { return Bad }
+  return Ok(records)
+}
+
+type ParsedField = {text: Str, quoted: Bool, next: Int}
+
+fn parse_field(text: Str, start: Int) -> Opt[ParsedField] {
+  let n = len(text)
+  if start >= n {
+    return Some({text: "", quoted: false, next: start})
+  }
+  let c = text[start]
+  if c == "\"" {
+    // quoted field
+    var i = start + 1
+    var buf = ""
+    while i < n {
+      let ch = text[i]
+      if ch == "\"" {
+        if i + 1 < n and text[i + 1] == "\"" {
+          buf = buf + "\""
+          i = i + 2
+        } else {
+          // closing quote
+          let after = i + 1
+          if after >= n {
+            return Some({text: buf, quoted: true, next: after})
+          }
+          let ac = text[after]
+          if ac == "," or ac == "\n" {
+            return Some({text: buf, quoted: true, next: after})
+          }
+          return None
+        }
+      } else {
+        buf = buf + ch
+        i = i + 1
+      }
+    }
+    // unterminated
+    return None
+  } else {
+    // unquoted field: read until , or \n or end
+    var i = start
+    var buf = ""
+    while i < n {
+      let ch = text[i]
+      if ch == "," or ch == "\n" {
+        return Some({text: buf, quoted: false, next: i})
+      }
+      if ch == "\"" {
+        return None
+      }
+      buf = buf + ch
+      i = i + 1
+    }
+    return Some({text: buf, quoted: false, next: i})
+  }
+}
+
+fn find_col(header: List[Str], name: Str) -> Int {
+  var i = 0
+  while i < len(header) {
+    if header[i] == name { return i }
+    i = i + 1
+  }
+  return -1
+}
+
+fn has_dup(header: List[Str]) -> Bool {
+  var i = 0
+  while i < len(header) {
+    var j = i + 1
+    while j < len(header) {
+      if header[i] == header[j] { return true }
+      j = j + 1
+    }
+    i = i + 1
+  }
+  return false
+}
+
+fn is_empty_record(rec: List[Field]) -> Bool {
+  if len(rec) == 1 and not rec[0].quoted and rec[0].text == "" {
+    return true
+  }
+  return false
+}
+
+fn main() io {
+  let all = read_all()
+  // first line: G V
+  // find first newline
+  var nl = find(all, "\n")
+  var first_line = ""
+  var rest = ""
+  if nl < 0 {
+    first_line = all
+    rest = ""
+  } else {
+    first_line = slice(all, 0, nl)
+    rest = slice(all, nl + 1, len(all))
+  }
+
+  // split first_line on single space
+  let parts = split(first_line, " ")
+  if len(parts) != 2 {
+    print("ERR")
+    return
+  }
+  let gname = parts[0]
+  let vname = parts[1]
+  if gname == "" or vname == "" or gname == vname {
+    print("ERR")
+    return
+  }
+
+  let pr = parse_csv(rest)
+  match pr {
+    Bad => { print("ERR") }
+    Ok(records) => {
+      // filter out empty records
+      var recs: List[List[Field]] = []
+      for r in records {
+        if not is_empty_record(r) {
+          push(recs, r)
+        }
+      }
+      if len(recs) == 0 {
+        // no header -> nothing to print? Actually header required.
+        // If no records at all, there's no header. Task: first record is header.
+        // If no records, then no header -> invalid? Ambiguous. Treat as nothing.
+        return
+      }
+      let header_rec = recs[0]
+      var header: List[Str] = []
+      for f in header_rec {
+        push(header, f.text)
+      }
+      if has_dup(header) {
+        print("ERR")
+        return
+      }
+      let gi = find_col(header, gname)
+      let vi = find_col(header, vname)
+      if gi < 0 or vi < 0 {
+        print("ERR")
+        return
+      }
+      let ncols = len(header)
+      // process data records
+      var sums: Map[Str, Int] = {}
+      var order: List[Str] = []
+      var bad = false
+      var idx = 1
+      while idx < len(recs) and not bad {
+        let rec = recs[idx]
+        if len(rec) != ncols {
+          bad = true
+        } else {
+          let vtext = rec[vi].text
+          let vopt = parse_int_field(vtext)
+          match vopt {
+            None => { bad = true }
+            Some(v) => {
+              let g = rec[gi].text
+              if has(sums, g) {
+                sums[g] = sums[g] + v
+              } else {
+                sums[g] = v
+                push(order, g)
+              }
+            }
+          }
+        }
+        idx = idx + 1
+      }
+      if bad {
+        print("ERR")
+        return
+      }
+      let sorted = sort(order)
+      for g in sorted {
+        print(g + "\t" + str(sums[g]))
+      }
+    }
+  }
+}

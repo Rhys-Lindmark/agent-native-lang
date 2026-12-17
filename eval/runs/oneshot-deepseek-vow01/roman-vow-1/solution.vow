@@ -1,0 +1,136 @@
+// Roman numeral conversion program
+
+fn to_roman(n: Int) -> Str
+  requires n >= 1 and n <= 3999
+  ensures len(result) > 0
+{
+  let vals = [1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1]
+  let syms = ["M", "CM", "D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I"]
+  var out = ""
+  var rem = n
+  for i in range(0, len(vals)) {
+    while rem >= vals[i] {
+      out = out + syms[i]
+      rem = rem - vals[i]
+    }
+  }
+  return out
+}
+
+fn from_roman(s: Str) -> Opt[Int] {
+  let vals = [1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1]
+  let syms = ["M", "CM", "D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I"]
+  var i = 0
+  var total = 0
+  while i < len(s) {
+    var matched = false
+    for j in range(0, len(syms)) {
+      let sym = syms[j]
+      let ls = len(sym)
+      if i + ls <= len(s) and slice(s, i, i + ls) == sym {
+        total = total + vals[j]
+        i = i + ls
+        matched = true
+        break
+      }
+    }
+    if not matched {
+      return None
+    }
+  }
+  if total < 1 or total > 3999 {
+    return None
+  }
+  // verify canonical
+  if to_roman(total) != s {
+    return None
+  }
+  return Some(total)
+}
+
+fn parse_unsigned(s: Str) -> Opt[Int] {
+  if len(s) == 0 { return None }
+  if not all(chars(s), fn(c) => is_digit(c)) { return None }
+  if len(s) > 1 and slice(s, 0, 1) == "0" { return None }
+  let p = parse_int(s)
+  return p
+}
+
+fn handle(line: Str) -> Str {
+  let toks = split(line, " ")
+  if len(toks) == 0 { return "ERR" }
+  let cmd = toks[0]
+  if cmd == "toroman" {
+    if len(toks) != 2 { return "ERR" }
+    let p = parse_unsigned(toks[1])
+    match p {
+      None => { return "ERR" }
+      Some(n) => {
+        if n < 1 or n > 3999 { return "ERR" }
+        return to_roman(n)
+      }
+    }
+  } else if cmd == "fromroman" {
+    if len(toks) != 2 { return "ERR" }
+    let r = from_roman(toks[1])
+    match r {
+      None => { return "ERR" }
+      Some(v) => { return str(v) }
+    }
+  } else if cmd == "add" {
+    if len(toks) != 3 { return "ERR" }
+    let a = from_roman(toks[1])
+    let b = from_roman(toks[2])
+    match a {
+      None => { return "ERR" }
+      Some(va) => {
+        match b {
+          None => { return "ERR" }
+          Some(vb) => {
+            let sum = va + vb
+            if sum < 1 or sum > 3999 { return "ERR" }
+            return to_roman(sum)
+          }
+        }
+      }
+    }
+  } else {
+    return "ERR"
+  }
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    if trim(line) == "" { continue }
+    print(handle(line))
+  }
+}
+
+example to_roman(1994) == "MCMXCIV"
+example to_roman(4) == "IV"
+example to_roman(9) == "IX"
+example to_roman(40) == "XL"
+example to_roman(90) == "XC"
+example to_roman(400) == "CD"
+example to_roman(900) == "CM"
+example to_roman(1) == "I"
+example to_roman(3999) == "MMMCMXCIX"
+example from_roman("XIV") == Some(14)
+example from_roman("IIII") == None
+example from_roman("IC") == None
+example from_roman("VX") == None
+example from_roman("MMMM") == None
+example from_roman("xiv") == None
+example from_roman("MCMXCIV") == Some(1994)
+example handle("toroman 1994") == "MCMXCIV"
+example handle("fromroman XIV") == "14"
+example handle("fromroman IIII") == "ERR"
+example handle("add X V") == "XV"
+example handle("toroman 0") == "ERR"
+example handle("toroman 4000") == "ERR"
+example handle("add MMMCMXCIX I") == "ERR"
+example handle("bogus 1") == "ERR"
+example handle("toroman") == "ERR"
+
+law roundtrip(n: Int) requires n >= 1 and n <= 3999 => from_roman(to_roman(n)) == Some(n)

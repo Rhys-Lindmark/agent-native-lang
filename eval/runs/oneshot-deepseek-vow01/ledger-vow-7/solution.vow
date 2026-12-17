@@ -1,0 +1,119 @@
+type Account = {name: Str, balance: Int}
+
+fn find_account(accounts: List[Account], name: Str) -> Opt[Int] {
+  var i = 0
+  while i < len(accounts) {
+    if accounts[i].name == name { return Some(i) }
+    i = i + 1
+  }
+  return None
+}
+
+fn parse_amount(s: Str) -> Opt[Int] {
+  let p = parse_int(s)
+  match p {
+    Some(n) => {
+      if n > 0 { return Some(n) } else { return None }
+    }
+    None => { return None }
+  }
+}
+
+fn main() io {
+  let lines = read_lines()
+  var accounts: List[Account] = []
+  var order: List[Str] = []
+  for line in lines {
+    let parts = words(line)
+    if len(parts) == 0 { continue }
+    let cmd = parts[0]
+    if cmd == "OPEN" {
+      let name = parts[1]
+      match find_account(accounts, name) {
+        Some(_) => { print("ERR exists") }
+        None => {
+          push(accounts, {name: name, balance: 0})
+          push(order, name)
+          print("OK")
+        }
+      }
+    } else if cmd == "DEPOSIT" {
+      let name = parts[1]
+      let amt_s = parts[2]
+      match find_account(accounts, name) {
+        None => { print("ERR unknown") }
+        Some(idx) => {
+          match parse_amount(amt_s) {
+            None => { print("ERR amount") }
+            Some(amt) => {
+              accounts[idx].balance = accounts[idx].balance + amt
+              print("OK")
+            }
+          }
+        }
+      }
+    } else if cmd == "WITHDRAW" {
+      let name = parts[1]
+      let amt_s = parts[2]
+      match find_account(accounts, name) {
+        None => { print("ERR unknown") }
+        Some(idx) => {
+          match parse_amount(amt_s) {
+            None => { print("ERR amount") }
+            Some(amt) => {
+              if amt > accounts[idx].balance {
+                print("ERR insufficient")
+              } else {
+                accounts[idx].balance = accounts[idx].balance - amt
+                print("OK")
+              }
+            }
+          }
+        }
+      }
+    } else if cmd == "TRANSFER" {
+      let from = parts[1]
+      let to = parts[2]
+      let amt_s = parts[3]
+      let fi = find_account(accounts, from)
+      let ti = find_account(accounts, to)
+      match fi {
+        None => { print("ERR unknown") }
+        Some(fidx) => {
+          match ti {
+            None => { print("ERR unknown") }
+            Some(tidx) => {
+              if from == to {
+                print("ERR self")
+              } else {
+                match parse_amount(amt_s) {
+                  None => { print("ERR amount") }
+                  Some(amt) => {
+                    if amt > accounts[fidx].balance {
+                      print("ERR insufficient")
+                    } else {
+                      accounts[fidx].balance = accounts[fidx].balance - amt
+                      accounts[tidx].balance = accounts[tidx].balance + amt
+                      print("OK")
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    } else if cmd == "BALANCE" {
+      let name = parts[1]
+      match find_account(accounts, name) {
+        None => { print("ERR unknown") }
+        Some(idx) => { print(str(accounts[idx].balance)) }
+      }
+    }
+  }
+  var total = 0
+  for a in accounts {
+    total = total + a.balance
+  }
+  print("TOTAL " + str(total))
+}

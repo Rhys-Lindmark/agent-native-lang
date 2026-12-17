@@ -1,0 +1,2 @@
+{"ts": 1797466078.014124, "static_ok": false, "static_s": 0.016, "passed": 0, "total": 2, "src_bytes": 2711, "diag": "error[E122] at solution.vow:94:3: map literals with entries are not supported\n  fix: start from {} and assign m[k] = v\n1 error; nothing was run\n"}
+{"ts": 1797466080.958505, "static_ok": false, "static_s": 0.017, "passed": 0, "total": 2, "src_bytes": 2624, "diag": "error[E122] at solution.vow:93:3: map literals with entries are not supported\n  fix: start from {} and assign m[k] = v\n1 error; nothing was run\n"}

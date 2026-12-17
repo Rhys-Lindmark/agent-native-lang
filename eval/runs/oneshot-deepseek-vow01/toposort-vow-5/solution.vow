@@ -1,0 +1,62 @@
+fn main() io {
+  let lines = read_lines()
+  let deps: Map[Str, List[Str]] = {}
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 { continue }
+    let colon = find(t, ":")
+    if colon < 0 { continue }
+    let name = trim(slice(t, 0, colon))
+    let rest = trim(slice(t, colon + 1, len(t)))
+    let ds = words(rest)
+    if !has(deps, name) { deps[name] = [] }
+    let cur = deps[name]
+    for d in ds {
+      if !contains(cur, d) { push(cur, d) }
+      if !has(deps, d) { deps[d] = [] }
+    }
+  }
+  let names = keys(deps)
+  let sorted_names = sort(names)
+  let n = len(sorted_names)
+  let index: Map[Str, Int] = {}
+  for i in range(0, n) { index[sorted_names[i]] = i }
+  let indeg: List[Int] = []
+  for i in range(0, n) { push(indeg, 0) }
+  let adj: List[List[Int]] = []
+  for i in range(0, n) { push(adj, []) }
+  for name in sorted_names {
+    let i = index[name]
+    for d in deps[name] {
+      let j = index[d]
+      push(adj[j], i)
+      indeg[i] = indeg[i] + 1
+    }
+  }
+  let order: List[Str] = []
+  var remaining = n
+  while remaining > 0 {
+    var found = -1
+    for i in range(0, n) {
+      if indeg[i] == 0 {
+        if found < 0 || sorted_names[i] < sorted_names[found] {
+          found = i
+        }
+      }
+    }
+    if found < 0 { break }
+    push(order, sorted_names[found])
+    indeg[found] = -1
+    remaining = remaining - 1
+    for k in adj[found] {
+      indeg[k] = indeg[k] - 1
+    }
+  }
+  if remaining > 0 {
+    print("CYCLE")
+  } else {
+    for name in order {
+      print(name)
+    }
+  }
+}

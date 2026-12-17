@@ -1,0 +1,49 @@
+fn main() io {
+  let lines = read_lines()
+  var total = 0
+  var best = 0
+  var run = 0
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 { continue }
+    let o = parse_int(t)
+    match o {
+      Some(x) => {
+        total = total + x
+        run = run + x
+        if run > best { best = run }
+      }
+      None => { fail("bad integer: " + t) }
+    }
+  }
+  print(total)
+  print(best)
+}
+
+example prefix_max([3, -10, 4]) == 3
+example prefix_max([]) == 0
+example prefix_max([-1, -2]) == 0
+
+fn prefix_max(xs: List[Int]) -> Int {
+  var best = 0
+  var run = 0
+  for x in xs {
+    run = run + x
+    if run > best { best = run }
+  }
+  return best
+}
+
+fn total(xs: List[Int]) -> Int {
+  var s = 0
+  for x in xs { s = s + x }
+  return s
+}
+
+law prefix_nonneg(xs: List[Int]) => prefix_max(xs) >= 0
+law prefix_empty(xs: List[Int]) => prefix_max([]) == 0
+law total_empty() => total([]) == 0
+law prefix_append(xs: List[Int], y: Int)
+  => prefix_max(xs + [y]) == max(prefix_max(xs), total(xs) + y)
+law total_append(xs: List[Int], y: Int)
+  => total(xs + [y]) == total(xs) + y

@@ -1,0 +1,108 @@
+fn parse_line(line: Str) -> List[Str] {
+  let colon = find(line, ":")
+  if colon < 0 {
+    return []
+  }
+  let name = trim(slice(line, 0, colon))
+  let rest = trim(slice(line, colon + 1, len(line)))
+  let deps = words(rest)
+  let out = [name]
+  for d in deps {
+    push(out, d)
+  }
+  return out
+}
+
+fn main() io {
+  let lines = read_lines()
+  let names: List[Str] = []
+  let dep_lists: List[List[Str]] = []
+  let name_index: Map[Str, Int] = {}
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 {
+      continue
+    }
+    let parts = parse_line(t)
+    if len(parts) == 0 {
+      continue
+    }
+    let name = parts[0]
+    let deps: List[Str] = []
+    for i in range(1, len(parts)) {
+      push(deps, parts[i])
+    }
+    if has(name_index, name) {
+      let idx = get_or(name_index, name, 0)
+      for d in deps {
+        push(dep_lists[idx], d)
+      }
+    } else {
+      name_index[name] = len(names)
+      push(names, name)
+      push(dep_lists, deps)
+    }
+    for d in deps {
+      if not has(name_index, d) {
+        name_index[d] = len(names)
+        push(names, d)
+        let empty: List[Str] = []
+        push(dep_lists, empty)
+      }
+    }
+  }
+  let n = len(names)
+  let indeg: List[Int] = []
+  for i in range(0, n) {
+    push(indeg, 0)
+  }
+  let adj: List[List[Int]] = []
+  for i in range(0, n) {
+    let e: List[Int] = []
+    push(adj, e)
+  }
+  for i in range(0, n) {
+    let seen: Map[Str, Bool] = {}
+    for d in dep_lists[i] {
+      if has(seen, d) {
+        continue
+      }
+      seen[d] = true
+      let di = get_or(name_index, d, 0)
+      push(adj[di], i)
+      indeg[i] = indeg[i] + 1
+    }
+  }
+  let ready: List[Str] = []
+  for i in range(0, n) {
+    if indeg[i] == 0 {
+      push(ready, names[i])
+    }
+  }
+  let result: List[Str] = []
+  while len(ready) > 0 {
+    let best = 0
+    for i in range(1, len(ready)) {
+      if ready[i] < ready[best] {
+        best = i
+      }
+    }
+    let cur = ready[best]
+    remove_at(ready, best)
+    push(result, cur)
+    let ci = get_or(name_index, cur, 0)
+    for j in adj[ci] {
+      indeg[j] = indeg[j] - 1
+      if indeg[j] == 0 {
+        push(ready, names[j])
+      }
+    }
+  }
+  if len(result) < n {
+    print("CYCLE")
+  } else {
+    for r in result {
+      print(r)
+    }
+  }
+}

@@ -1,0 +1,99 @@
+type Account = {balance: Int}
+
+fn parse_amt(s: Str) -> Opt[Int] {
+  let o = parse_int(s)
+  match o {
+    Some(n) => {
+      if n > 0 { return Some(n) } else { return None }
+    }
+    None => return None
+  }
+}
+
+fn process(cmds: List[Str]) -> List[Str] {
+  let accounts: Map[Str, Int] = {}
+  let out: List[Str] = []
+  for line in cmds {
+    let parts = words(line)
+    if len(parts) == 0 { continue }
+    let cmd = parts[0]
+    if cmd == "OPEN" {
+      let name = parts[1]
+      if has(accounts, name) {
+        push(out, "ERR exists")
+      } else {
+        accounts[name] = 0
+        push(out, "OK")
+      }
+    } else if cmd == "DEPOSIT" {
+      let name = parts[1]
+      let amt_o = parse_amt(parts[2])
+      if not has(accounts, name) {
+        push(out, "ERR unknown")
+      } else if not is_some(amt_o) {
+        push(out, "ERR amount")
+      } else {
+        let amt = unwrap_or(amt_o, 0)
+        accounts[name] = accounts[name] + amt
+        push(out, "OK")
+      }
+    } else if cmd == "WITHDRAW" {
+      let name = parts[1]
+      let amt_o = parse_amt(parts[2])
+      if not has(accounts, name) {
+        push(out, "ERR unknown")
+      } else if not is_some(amt_o) {
+        push(out, "ERR amount")
+      } else {
+        let amt = unwrap_or(amt_o, 0)
+        if amt > accounts[name] {
+          push(out, "ERR insufficient")
+        } else {
+          accounts[name] = accounts[name] - amt
+          push(out, "OK")
+        }
+      }
+    } else if cmd == "TRANSFER" {
+      let from = parts[1]
+      let to = parts[2]
+      let amt_o = parse_amt(parts[3])
+      if not has(accounts, from) or not has(accounts, to) {
+        push(out, "ERR unknown")
+      } else if from == to {
+        push(out, "ERR self")
+      } else if not is_some(amt_o) {
+        push(out, "ERR amount")
+      } else {
+        let amt = unwrap_or(amt_o, 0)
+        if amt > accounts[from] {
+          push(out, "ERR insufficient")
+        } else {
+          accounts[from] = accounts[from] - amt
+          accounts[to] = accounts[to] + amt
+          push(out, "OK")
+        }
+      }
+    } else if cmd == "BALANCE" {
+      let name = parts[1]
+      if not has(accounts, name) {
+        push(out, "ERR unknown")
+      } else {
+        push(out, str(accounts[name]))
+      }
+    }
+  }
+  var total = 0
+  for k in keys(accounts) {
+    total = total + accounts[k]
+  }
+  push(out, "TOTAL " + str(total))
+  return out
+}
+
+fn main() io {
+  let lines = read_lines()
+  let results = process(lines)
+  for r in results {
+    print(r)
+  }
+}

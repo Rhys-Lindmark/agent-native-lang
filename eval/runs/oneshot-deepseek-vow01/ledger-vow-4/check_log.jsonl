@@ -1,0 +1,2 @@
+{"ts": 1797466026.374161, "static_ok": false, "static_s": 0.026, "passed": 0, "total": 1, "src_bytes": 2510, "diag": "error[E260] at solution.vow:87:5: cannot assign to 'total', declared with let\n  fix: declare it with var total = ...\n1 error; nothing was run\n"}
+{"ts": 1797466029.2351449, "static_ok": true, "static_s": 0.024, "passed": 1, "total": 1, "src_bytes": 2510}

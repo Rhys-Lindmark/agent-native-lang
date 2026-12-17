@@ -1,0 +1,280 @@
+type Tok = Num(Int) | Op(Str) | LParen | RParen
+
+fn tokenize(s: Str) -> Opt[List[Tok]] {
+  let toks: List[Tok] = []
+  let cs = chars(s)
+  var i = 0
+  let n = len(cs)
+  while i < n {
+    let c = cs[i]
+    if c == " " {
+      i = i + 1
+    } else if is_digit(c) {
+      var v = 0
+      while i < n and is_digit(cs[i]) {
+        v = v * 10 + (ord(cs[i]) - ord("0"))
+        i = i + 1
+      }
+      push(toks, Num(v))
+    } else if c == "+" or c == "-" or c == "*" or c == "/" or c == "%" {
+      push(toks, Op(c))
+      i = i + 1
+    } else if c == "(" {
+      push(toks, LParen)
+      i = i + 1
+    } else if c == ")" {
+      push(toks, RParen)
+      i = i + 1
+    } else {
+      return None
+    }
+  }
+  return Some(toks)
+}
+
+// Parser state: we use a mutable list [toks, pos]
+// parse returns Opt[Int] where None means parse error.
+
+fn parse_expr(st: List[List[Tok]]) -> Opt[Int] {
+  let toks = st[0]
+  var pos = st[1]
+  let t = parse_term(st)
+  if not is_some(t) { return None }
+  var acc = unwrap_or(t, 0)
+  var p = st[1]
+  while p < len(toks) {
+    match toks[p] {
+      Op(o) => {
+        if o == "+" or o == "-" {
+          st[1] = p + 1
+          let r = parse_term(st)
+          if not is_some(r) { return None }
+          let rv = unwrap_or(r, 0)
+          if o == "+" { acc = acc + rv } else { acc = acc - rv }
+          p = st[1]
+        } else {
+          return Some(acc)
+        }
+      }
+      _ => { return Some(acc) }
+    }
+  }
+  return Some(acc)
+}
+
+fn parse_term(st: List[List[Tok]]) -> Opt[Int] {
+  let toks = st[0]
+  let u = parse_unary(st)
+  if not is_some(u) { return None }
+  var acc = unwrap_or(u, 0)
+  var p = st[1]
+  while p < len(toks) {
+    match toks[p] {
+      Op(o) => {
+        if o == "*" or o == "/" or o == "%" {
+          st[1] = p + 1
+          let r = parse_unary(st)
+          if not is_some(r) { return None }
+          let rv = unwrap_or(r, 0)
+          if o == "*" {
+            acc = acc * rv
+          } else if o == "/" {
+            if rv == 0 { return None }
+            acc = quot(acc, rv)
+          } else {
+            if rv == 0 { return None }
+            acc = rem(acc, rv)
+          }
+          p = st[1]
+        } else {
+          return Some(acc)
+        }
+      }
+      _ => { return Some(acc) }
+    }
+  }
+  return Some(acc)
+}
+
+fn parse_unary(st: List[List[Tok]]) -> Opt[Int] {
+  let toks = st[0]
+  let p = st[1]
+  if p >= len(toks) { return None }
+  match toks[p] {
+    Op(o) => {
+      if o == "-" {
+        st[1] = p + 1
+        let r = parse_unary(st)
+        if not is_some(r) { return None }
+        return Some(-unwrap_or(r, 0))
+      }
+      return None
+    }
+    _ => { return parse_atom(st) }
+  }
+}
+
+fn parse_atom(st: List[List[Tok]]) -> Opt[Int] {
+  let toks = st[0]
+  let p = st[1]
+  if p >= len(toks) { return None }
+  match toks[p] {
+    Num(v) => {
+      st[1] = p + 1
+      return Some(v)
+    }
+    LParen => {
+      st[1] = p + 1
+      let e = parse_expr(st)
+      if not is_some(e) { return None }
+      let p2 = st[1]
+      if p2 >= len(toks) { return None }
+      match toks[p2] {
+        RParen => {
+          st[1] = p2 + 1
+          return e
+        }
+        _ => { return None }
+      }
+    }
+    _ => { return None }
+  }
+}
+
+// Full-line parse: returns Some(value) on success, None on parse error.
+// Division by zero is handled separately via a sentinel approach.
+// We use a wrapper: parse returns Opt[Int], but we need to distinguish
+// parse error from div0. So we do two passes: syntax check first, then eval.
+
+fn syntax_ok(toks: List[Tok]) -> Bool {
+  let st: List[List[Tok]] = [toks, 0]
+  let r = parse_expr(st)
+  if not is_some(r) { return false }
+  return st[1] == len(toks)
+}
+
+// Eval with explicit div0 detection: returns Opt[Int] where None means div0.
+// Assumes syntax is already validated.
+fn eval_expr(st: List[List[Tok]]) -> Opt[Int] {
+  let toks = st[0]
+  let t = eval_term(st)
+  if not is_some(t) { return None }
+  var acc = unwrap_or(t, 0)
+  var p = st[1]
+  while p < len(toks) {
+    match toks[p] {
+      Op(o) => {
+        if o == "+" or o == "-" {
+          st[1] = p + 1
+          let r = eval_term(st)
+          if not is_some(r) { return None }
+          let rv = unwrap_or(r, 0)
+          if o == "+" { acc = acc + rv } else { acc = acc - rv }
+          p = st[1]
+        } else {
+          return Some(acc)
+        }
+      }
+      _ => { return Some(acc) }
+    }
+  }
+  return Some(acc)
+}
+
+fn eval_term(st: List[List[Tok]]) -> Opt[Int] {
+  let toks = st[0]
+  let u = eval_unary(st)
+  if not is_some(u) { return None }
+  var acc = unwrap_or(u, 0)
+  var p = st[1]
+  while p < len(toks) {
+    match toks[p] {
+      Op(o) => {
+        if o == "*" or o == "/" or o == "%" {
+          st[1] = p + 1
+          let r = eval_unary(st)
+          if not is_some(r) { return None }
+          let rv = unwrap_or(r, 0)
+          if o == "*" {
+            acc = acc * rv
+          } else if o == "/" {
+            if rv == 0 { return None }
+            acc = quot(acc, rv)
+          } else {
+            if rv == 0 { return None }
+            acc = rem(acc, rv)
+          }
+          p = st[1]
+        } else {
+          return Some(acc)
+        }
+      }
+      _ => { return Some(acc) }
+    }
+  }
+  return Some(acc)
+}
+
+fn eval_unary(st: List[List[Tok]]) -> Opt[Int] {
+  let toks = st[0]
+  let p = st[1]
+  if p >= len(toks) { return None }
+  match toks[p] {
+    Op(o) => {
+      if o == "-" {
+        st[1] = p + 1
+        let r = eval_unary(st)
+        if not is_some(r) { return None }
+        return Some(-unwrap_or(r, 0))
+      }
+      return None
+    }
+    _ => { return eval_atom(st) }
+  }
+}
+
+fn eval_atom(st: List[List[Tok]]) -> Opt[Int] {
+  let toks = st[0]
+  let p = st[1]
+  if p >= len(toks) { return None }
+  match toks[p] {
+    Num(v) => {
+      st[1] = p + 1
+      return Some(v)
+    }
+    LParen => {
+      st[1] = p + 1
+      let e = eval_expr(st)
+      if not is_some(e) { return None }
+      let p2 = st[1]
+      if p2 >= len(toks) { return None }
+      match toks[p2] {
+        RParen => {
+          st[1] = p2 + 1
+          return e
+        }
+        _ => { return None }
+      }
+    }
+    _ => { return None }
+  }
+}
+
+fn process_line(line: Str) -> Str {
+  let t = tokenize(line)
+  if not is_some(t) { return "ERR parse" }
+  let toks = unwrap_or(t, [])
+  if not syntax_ok(toks) { return "ERR parse" }
+  let st: List[List[Tok]] = [toks, 0]
+  let r = eval_expr(st)
+  if not is_some(r) { return "ERR div0" }
+  return str(unwrap_or(r, 0))
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    if trim(line) == "" { continue }
+    print(process_line(line))
+  }
+}

@@ -1,0 +1,289 @@
+// CSV column sum grouped by another column.
+
+type Field = {text: Str, quoted: Bool}
+type Record = {fields: List[Field]}
+
+fn is_quote(c: Str) -> Bool { return c == "\"" }
+
+// Parse CSV text into records. Returns None on invalid input.
+fn parse_csv(s: Str) -> Opt[List[Record]] {
+  let chars_ = chars(s)
+  let n = len(chars_)
+  var i = 0
+  var records: List[Record] = []
+  var cur: List[Field] = []
+  var done = false
+  var ok = true
+
+  while !done and ok {
+    // parse one field starting at i
+    var ftext = ""
+    var fquoted = false
+    if i < n and is_quote(chars_[i]) {
+      // quoted field
+      fquoted = true
+      i = i + 1
+      var closed = false
+      while !closed and ok {
+        if i >= n {
+          ok = false
+        } else {
+          let c = chars_[i]
+          if c == "\"" {
+            if i + 1 < n and chars_[i + 1] == "\"" {
+              ftext = ftext + "\""
+              i = i + 2
+            } else {
+              closed = true
+              i = i + 1
+            }
+          } else {
+            ftext = ftext + c
+            i = i + 1
+          }
+        }
+      }
+      if ok {
+        // after closing quote must be , \n or end
+        if i < n {
+          let c = chars_[i]
+          if c == "," {
+            // fine
+          } else if c == "\n" {
+            // fine
+          } else {
+            ok = false
+          }
+        }
+      }
+    } else {
+      // unquoted field: read until , or \n or end
+      var stop = false
+      while !stop and i < n {
+        let c = chars_[i]
+        if c == "," {
+          stop = true
+        } else if c == "\n" {
+          stop = true
+        } else if c == "\"" {
+          ok = false
+          stop = true
+        } else {
+          ftext = ftext + c
+          i = i + 1
+        }
+      }
+    }
+
+    if ok {
+      push(cur, {text: ftext, quoted: fquoted})
+      if i >= n {
+        // end of input: finish this record
+        push(records, {fields: cur})
+        done = true
+      } else {
+        let c = chars_[i]
+        if c == "," {
+          i = i + 1
+          // if comma at very end, there's an empty trailing field; loop continues
+          if i >= n {
+            push(cur, {text: "", quoted: false})
+            push(records, {fields: cur})
+            done = true
+          }
+        } else {
+          // c == "\n"
+          i = i + 1
+          push(records, {fields: cur})
+          cur = []
+          if i >= n {
+            done = true
+          }
+        }
+      }
+    }
+  }
+
+  if !ok {
+    return None
+  }
+  return Some(records)
+}
+
+fn parse_int_strict(s: Str) -> Opt[Int] {
+  if len(s) == 0 { return None }
+  let cs = chars(s)
+  var idx = 0
+  var neg = false
+  if cs[0] == "-" {
+    neg = true
+    idx = 1
+  }
+  if idx >= len(cs) { return None }
+  var val = 0
+  var good = true
+  var j = idx
+  while j < len(cs) and good {
+    let c = cs[j]
+    if is_digit(c) {
+      val = val * 10 + (ord(c) - ord("0"))
+      j = j + 1
+    } else {
+      good = false
+    }
+  }
+  if !good { return None }
+  if neg { return Some(-val) }
+  return Some(val)
+}
+
+fn main() io {
+  let all = read_all()
+  let lines = split(all, "\n")
+
+  // first line is "G V"
+  if len(lines) == 0 {
+    print("ERR")
+    return
+  }
+  let first = lines[0]
+  let parts = split(first, " ")
+  if len(parts) != 2 {
+    print("ERR")
+    return
+  }
+  let gname = parts[0]
+  let vname = parts[1]
+
+  // rest of stdin is CSV text: join remaining lines with "\n"
+  var csv_text = ""
+  var k = 1
+  while k < len(lines) {
+    if k > 1 {
+      csv_text = csv_text + "\n"
+    }
+    csv_text = csv_text + lines[k]
+    k = k + 1
+  }
+  // Note: read_all's trailing content: if input ended with newline, split gives
+  // trailing "" which we've included — that produces an empty final record that
+  // our parser must handle. Actually we need to be careful: parse_csv treats
+  // "\n" as record separator. A trailing "" after final newline would create an
+  // extra empty record. Let's handle: the CSV text should be exactly the bytes
+  // after the first newline. Reconstruct precisely.
+
+  // Rebuild csv_text properly from `all`:
+  var pos = find(all, "\n")
+  var body = ""
+  if pos < 0 {
+    body = ""
+  } else {
+    body = slice(all, pos + 1, len(all))
+  }
+
+  let parsed = parse_csv(body)
+  if !is_some(parsed) {
+    print("ERR")
+    return
+  }
+  let recs = unwrap_or(parsed, [])
+
+  // filter out records that are a single empty unquoted field
+  var data: List[Record] = []
+  for r in recs {
+    var skip = false
+    if len(r.fields) == 1 {
+      let f = r.fields[0]
+      if !f.quoted and f.text == "" {
+        skip = true
+      }
+    }
+    if !skip {
+      push(data, r)
+    }
+  }
+
+  if len(data) == 0 {
+    // no header -> invalid? Task says first record is header. If no records at all,
+    // print nothing (no data records).
+    return
+  }
+
+  let header = data[0]
+  // extract header names
+  var hnames: List[Str] = []
+  for f in header.fields {
+    push(hnames, f.text)
+  }
+  // distinct check
+  var distinct = true
+  var a = 0
+  while a < len(hnames) {
+    var b = a + 1
+    while b < len(hnames) {
+      if hnames[a] == hnames[b] {
+        distinct = false
+      }
+      b = b + 1
+    }
+    a = a + 1
+  }
+  if !distinct {
+    print("ERR")
+    return
+  }
+
+  // find indices of G and V
+  var gi = -1
+  var vi = -1
+  var idx = 0
+  for name in hnames {
+    if name == gname { gi = idx }
+    if name == vname { vi = idx }
+    idx = idx + 1
+  }
+  if gi < 0 or vi < 0 {
+    print("ERR")
+    return
+  }
+
+  let ncols = len(hnames)
+
+  // process data records
+  var sums: Map[Str, Int] = {}
+  var order: List[Str] = []
+  var bad = false
+  var di = 1
+  while di < len(data) and !bad {
+    let r = data[di]
+    if len(r.fields) != ncols {
+      bad = true
+    } else {
+      let vfield = r.fields[vi]
+      let pv = parse_int_strict(vfield.text)
+      if !is_some(pv) {
+        bad = true
+      } else {
+        let gval = r.fields[gi].text
+        let v = unwrap_or(pv, 0)
+        if has(sums, gval) {
+          sums[gval] = get_or(sums, gval, 0) + v
+        } else {
+          sums[gval] = v
+          push(order, gval)
+        }
+      }
+    }
+    di = di + 1
+  }
+
+  if bad {
+    print("ERR")
+    return
+  }
+
+  let sorted_keys = sort(order)
+  for key in sorted_keys {
+    print(key + "\t" + str(get_or(sums, key, 0)))
+  }
+}

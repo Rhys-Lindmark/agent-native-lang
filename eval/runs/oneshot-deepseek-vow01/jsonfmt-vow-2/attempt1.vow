@@ -1,0 +1,649 @@
+// JSON canonicalizer in Vow
+
+type JVal = JNull | JBool(Bool) | JNum(Str) | JStr(Str) | JArr(List[JVal]) | JObj(List[{k: Str, v: JVal}])
+
+type PState = {src: Str, pos: Int, n: Int}
+
+fn is_ws(c: Str) -> Bool {
+  return c == " " or c == "\t" or c == "\r" or c == "\n"
+}
+
+fn peek(p: PState) -> Str {
+  if p.pos >= p.n { return "" }
+  return chars(slice(p.src, p.pos, p.pos + 1))[0]
+}
+
+fn skip_ws(p: PState) {
+  while p.pos < p.n {
+    let c = chars(slice(p.src, p.pos, p.pos + 1))[0]
+    if is_ws(c) {
+      p.pos = p.pos + 1
+    } else {
+      break
+    }
+  }
+}
+
+fn parse_hex4(s: Str, start: Int) -> Int {
+  var v = 0
+  for i in range(start, start + 4) {
+    let c = chars(slice(s, i, i + 1))[0]
+    let d = if c >= "0" and c <= "9" { ord(c) - ord("0") }
+            else if c >= "a" and c <= "f" { ord(c) - ord("a") + 10 }
+            else if c >= "A" and c <= "F" { ord(c) - ord("A") + 10 }
+            else { -1 }
+    if d < 0 { fail("bad hex") }
+    v = v * 16 + d
+  }
+  return v
+}
+
+fn is_hex(c: Str) -> Bool {
+  return (c >= "0" and c <= "9") or (c >= "a" and c <= "f") or (c >= "A" and c <= "F")
+}
+
+fn parse_string(p: PState) -> Str {
+  // assumes current char is '"'
+  p.pos = p.pos + 1
+  var out = ""
+  while true {
+    if p.pos >= p.n { fail("unterminated string") }
+    let c = chars(slice(p.src, p.pos, p.pos + 1))[0]
+    if c == "\"" {
+      p.pos = p.pos + 1
+      return out
+    }
+    if c == "\\" {
+      p.pos = p.pos + 1
+      if p.pos >= p.n { fail("bad escape") }
+      let e = chars(slice(p.src, p.pos, p.pos + 1))[0]
+      if e == "\"" { out = out + "\""; p.pos = p.pos + 1 }
+      else if e == "\\" { out = out + "\\"; p.pos = p.pos + 1 }
+      else if e == "/" { out = out + "/"; p.pos = p.pos + 1 }
+      else if e == "b" { out = out + chr(8); p.pos = p.pos + 1 }
+      else if e == "f" { out = out + chr(12); p.pos = p.pos + 1 }
+      else if e == "n" { out = out + "\n"; p.pos = p.pos + 1 }
+      else if e == "r" { out = out + "\r"; p.pos = p.pos + 1 }
+      else if e == "t" { out = out + "\t"; p.pos = p.pos + 1 }
+      else if e == "u" {
+        p.pos = p.pos + 1
+        if p.pos + 4 > p.n { fail("bad \\u") }
+        let cp = parse_hex4(p.src, p.pos)
+        p.pos = p.pos + 4
+        // check for surrogate pair
+        if cp >= 0xD800 and cp <= 0xDBFF {
+          // try to read low surrogate
+          if p.pos + 6 <= p.n {
+            let bs = chars(slice(p.src, p.pos, p.pos + 2))
+            if len(bs) == 2 and bs[0] == "\\" and bs[1] == "u" {
+              let c2 = chars(slice(p.src, p.pos + 2, p.pos + 3))[0]
+              if is_hex(c2) {
+                let lo = parse_hex4(p.src, p.pos + 2)
+                if lo >= 0xDC00 and lo <= 0xDFFF {
+                  let combined = 0x10000 + (cp - 0xD800) * 0x400 + (lo - 0xDC00)
+                  out = out + chr(combined)
+                  p.pos = p.pos + 6
+                  continue
+                }
+              }
+            }
+          }
+          // unpaired high surrogate
+          out = out + chr(cp)
+        } else if cp >= 0xDC00 and cp <= 0xDFFF {
+          // unpaired low surrogate
+          out = out + chr(cp)
+        } else {
+          out = out + chr(cp)
+        }
+      } else {
+        fail("bad escape")
+      }
+    } else {
+      let o = ord(c)
+      if o < 0x20 { fail("control char in string") }
+      out = out + c
+      p.pos = p.pos + 1
+    }
+  }
+  return out
+}
+
+fn is_digit(c: Str) -> Bool {
+  return c >= "0" and c <= "9"
+}
+
+fn parse_number(p: PState) -> Str {
+  let start = p.pos
+  if p.pos < p.n {
+    let c = chars(slice(p.src, p.pos, p.pos + 1))[0]
+    if c == "-" { p.pos = p.pos + 1 }
+  }
+  if p.pos >= p.n { fail("bad number") }
+  let c0 = chars(slice(p.src, p.pos, p.pos + 1))[0]
+  if c0 == "0" {
+    p.pos = p.pos + 1
+    // no more digits allowed
+    if p.pos < p.n {
+      let c = chars(slice(p.src, p.pos, p.pos + 1))[0]
+      if is_digit(c) { fail("leading zero") }
+    }
+  } else if c0 >= "1" and c0 <= "9" {
+    p.pos = p.pos + 1
+    while p.pos < p.n {
+      let c = chars(slice(p.src, p.pos, p.pos + 1))[0]
+      if is_digit(c) { p.pos = p.pos + 1 } else { break }
+    }
+  } else {
+    fail("bad number")
+  }
+  // fraction
+  if p.pos < p.n {
+    let c = chars(slice(p.src, p.pos, p.pos + 1))[0]
+    if c == "." {
+      p.pos = p.pos + 1
+      if p.pos >= p.n { fail("bad frac") }
+      let d = chars(slice(p.src, p.pos, p.pos + 1))[0]
+      if not is_digit(d) { fail("bad frac") }
+      while p.pos < p.n {
+        let dd = chars(slice(p.src, p.pos, p.pos + 1))[0]
+        if is_digit(dd) { p.pos = p.pos + 1 } else { break }
+      }
+    }
+  }
+  // exponent
+  if p.pos < p.n {
+    let c = chars(slice(p.src, p.pos, p.pos + 1))[0]
+    if c == "e" or c == "E" {
+      p.pos = p.pos + 1
+      if p.pos < p.n {
+        let s = chars(slice(p.src, p.pos, p.pos + 1))[0]
+        if s == "+" or s == "-" { p.pos = p.pos + 1 }
+      }
+      if p.pos >= p.n { fail("bad exp") }
+      let d = chars(slice(p.src, p.pos, p.pos + 1))[0]
+      if not is_digit(d) { fail("bad exp") }
+      while p.pos < p.n {
+        let dd = chars(slice(p.src, p.pos, p.pos + 1))[0]
+        if is_digit(dd) { p.pos = p.pos + 1 } else { break }
+      }
+    }
+  }
+  return slice(p.src, start, p.pos)
+}
+
+fn starts_with_at(p: PState, s: Str) -> Bool {
+  if p.pos + len(s) > p.n { return false }
+  return slice(p.src, p.pos, p.pos + len(s)) == s
+}
+
+fn parse_value(p: PState) -> JVal {
+  skip_ws(p)
+  if p.pos >= p.n { fail("eof") }
+  let c = chars(slice(p.src, p.pos, p.pos + 1))[0]
+  if c == "{" { return parse_object(p) }
+  if c == "[" { return parse_array(p) }
+  if c == "\"" { return JStr(parse_string(p)) }
+  if c == "t" {
+    if starts_with_at(p, "true") { p.pos = p.pos + 4; return JBool(true) }
+    fail("bad literal")
+  }
+  if c == "f" {
+    if starts_with_at(p, "false") { p.pos = p.pos + 5; return JBool(false) }
+    fail("bad literal")
+  }
+  if c == "n" {
+    if starts_with_at(p, "null") { p.pos = p.pos + 4; return JNull }
+    fail("bad literal")
+  }
+  if c == "-" or is_digit(c) {
+    return JNum(parse_number(p))
+  }
+  fail("unexpected char")
+  return JNull
+}
+
+fn parse_array(p: PState) -> JVal {
+  p.pos = p.pos + 1
+  var items: List[JVal] = []
+  skip_ws(p)
+  if p.pos < p.n {
+    let c = chars(slice(p.src, p.pos, p.pos + 1))[0]
+    if c == "]" {
+      p.pos = p.pos + 1
+      return JArr(items)
+    }
+  }
+  while true {
+    let v = parse_value(p)
+    push(items, v)
+    skip_ws(p)
+    if p.pos >= p.n { fail("unterminated array") }
+    let c = chars(slice(p.src, p.pos, p.pos + 1))[0]
+    if c == "," {
+      p.pos = p.pos + 1
+      skip_ws(p)
+      // trailing comma check: next must not be ]
+      if p.pos < p.n {
+        let cc = chars(slice(p.src, p.pos, p.pos + 1))[0]
+        if cc == "]" { fail("trailing comma") }
+      }
+    } else if c == "]" {
+      p.pos = p.pos + 1
+      return JArr(items)
+    } else {
+      fail("expected , or ]")
+    }
+  }
+  return JArr(items)
+}
+
+fn parse_object(p: PState) -> JVal {
+  p.pos = p.pos + 1
+  var members: List[{k: Str, v: JVal}] = []
+  skip_ws(p)
+  if p.pos < p.n {
+    let c = chars(slice(p.src, p.pos, p.pos + 1))[0]
+    if c == "}" {
+      p.pos = p.pos + 1
+      return JObj(members)
+    }
+  }
+  while true {
+    skip_ws(p)
+    if p.pos >= p.n { fail("unterminated object") }
+    let c = chars(slice(p.src, p.pos, p.pos + 1))[0]
+    if c != "\"" { fail("expected key") }
+    let k = parse_string(p)
+    skip_ws(p)
+    if p.pos >= p.n { fail("expected :") }
+    let cc = chars(slice(p.src, p.pos, p.pos + 1))[0]
+    if cc != ":" { fail("expected :") }
+    p.pos = p.pos + 1
+    let v = parse_value(p)
+    push(members, {k: k, v: v})
+    skip_ws(p)
+    if p.pos >= p.n { fail("unterminated object") }
+    let d = chars(slice(p.src, p.pos, p.pos + 1))[0]
+    if d == "," {
+      p.pos = p.pos + 1
+      skip_ws(p)
+      if p.pos < p.n {
+        let dd = chars(slice(p.src, p.pos, p.pos + 1))[0]
+        if dd == "}" { fail("trailing comma") }
+      }
+    } else if d == "}" {
+      p.pos = p.pos + 1
+      return JObj(members)
+    } else {
+      fail("expected , or }")
+    }
+  }
+  return JObj(members)
+}
+
+// UTF-16 code unit comparison for keys
+fn utf16_units(s: Str) -> List[Int] {
+  var us: List[Int] = []
+  for c in chars(s) {
+    let o = ord(c)
+    if o >= 0x10000 {
+      let adj = o - 0x10000
+      let hi = 0xD800 + quot(adj, 0x400)
+      let lo = 0xDC00 + rem(adj, 0x400)
+      push(us, hi)
+      push(us, lo)
+    } else {
+      push(us, o)
+    }
+  }
+  return us
+}
+
+fn cmp_utf16(a: Str, b: Str) -> Int {
+  let ua = utf16_units(a)
+  let ub = utf16_units(b)
+  var i = 0
+  while i < len(ua) and i < len(ub) {
+    if ua[i] < ub[i] { return -1 }
+    if ua[i] > ub[i] { return 1 }
+    i = i + 1
+  }
+  if len(ua) < len(ub) { return -1 }
+  if len(ua) > len(ub) { return 1 }
+  return 0
+}
+
+fn dedup_and_sort(members: List[{k: Str, v: JVal}]) -> List[{k: Str, v: JVal}] {
+  // last value wins
+  var m: Map[Str, JVal] = {}
+  for mem in members {
+    m[mem.k] = mem.v
+  }
+  let ks = sort_by(keys(m), fn(k) => utf16_units(k))
+  var out: List[{k: Str, v: JVal}] = []
+  for k in ks {
+    push(out, {k: k, v: m[k]})
+  }
+  return out
+}
+
+fn escape_string(s: Str) -> Str {
+  var out = "\""
+  for c in chars(s) {
+    let o = ord(c)
+    if c == "\"" { out = out + "\\\"" }
+    else if c == "\\" { out = out + "\\\\" }
+    else if c == "\n" { out = out + "\\n" }
+    else if c == "\t" { out = out + "\\t" }
+    else if c == "\r" { out = out + "\\r" }
+    else if o < 0x20 {
+      out = out + "\\u" + hex4(o)
+    } else if o >= 0xD800 and o <= 0xDFFF {
+      out = out + "\\u" + hex4(o)
+    } else {
+      out = out + c
+    }
+  }
+  return out + "\""
+}
+
+fn hex4(n: Int) -> Str {
+  let digits = "0123456789abcdef"
+  var v = n
+  var s = ""
+  var i = 0
+  while i < 4 {
+    let d = rem(v, 16)
+    s = chars(slice(digits, d, d + 1))[0] + s
+    v = quot(v, 16)
+    i = i + 1
+  }
+  return s
+}
+
+fn indent(n: Int) -> Str {
+  return repeat("  ", n)
+}
+
+fn emit(v: JVal, level: Int, sb: List[Str]) {
+  match v {
+    JNull => push(sb, "null")
+    JBool(b) => if b { push(sb, "true") } else { push(sb, "false") }
+    JNum(t) => push(sb, t)
+    JStr(s) => push(sb, escape_string(s))
+    JArr(items) => {
+      if len(items) == 0 {
+        push(sb, "[]")
+      } else {
+        push(sb, "[\n")
+        var i = 0
+        while i < len(items) {
+          push(sb, indent(level + 1))
+          emit(items[i], level + 1, sb)
+          if i < len(items) - 1 { push(sb, ",\n") } else { push(sb, "\n") }
+          i = i + 1
+        }
+        push(sb, indent(level))
+        push(sb, "]")
+      }
+    }
+    JObj(members) => {
+      let sorted = dedup_and_sort(members)
+      if len(sorted) == 0 {
+        push(sb, "{}")
+      } else {
+        push(sb, "{\n")
+        var i = 0
+        while i < len(sorted) {
+          let mem = sorted[i]
+          push(sb, indent(level + 1))
+          push(sb, escape_string(mem.k))
+          push(sb, ": ")
+          emit(mem.v, level + 1, sb)
+          if i < len(sorted) - 1 { push(sb, ",\n") } else { push(sb, "\n") }
+          i = i + 1
+        }
+        push(sb, indent(level))
+        push(sb, "}")
+      }
+    }
+  }
+}
+
+fn main() io {
+  let input = read_all()
+  let p: PState = {src: input, pos: 0, n: len(input)}
+  skip_ws(p)
+  if p.pos >= p.n {
+    print("ERR")
+    return
+  }
+  var v: JVal = JNull
+  var ok = true
+  // We can't use try/catch; use a sentinel by careful checking
+  // Instead, wrap parse in a helper that may fail. We'll use a trick:
+  // parse_value calls fail() on error, which stops the program.
+  // So we need to validate before calling parse_value. Let's do a two-pass:
+  // Actually we can't catch. We'll validate the whole thing first.
+  // Simpler: just parse; if it fails, the program stops with error message
+  // which is not "ERR". So we need to validate without failing.
+  // Let's write a validator that returns Bool.
+  let valid = validate(input)
+  if not valid {
+    print("ERR")
+    return
+  }
+  v = parse_value(p)
+  skip_ws(p)
+  if p.pos != p.n {
+    print("ERR")
+    return
+  }
+  let sb: List[Str] = []
+  emit(v, 0, sb)
+  var out = ""
+  for s in sb { out = out + s }
+  print(out)
+}
+
+// Validator: returns true iff input is exactly one JSON value with optional ws
+fn validate(s: Str) -> Bool {
+  let vp: PState = {src: s, pos: 0, n: len(s)}
+  let ok = v_value(vp)
+  if not ok { return false }
+  skip_ws(vp)
+  return vp.pos == vp.n
+}
+
+fn v_value(p: PState) -> Bool {
+  skip_ws(p)
+  if p.pos >= p.n { return false }
+  let c = chars(slice(p.src, p.pos, p.pos + 1))[0]
+  if c == "{" { return v_object(p) }
+  if c == "[" { return v_array(p) }
+  if c == "\"" { return v_string(p) }
+  if c == "t" {
+    if starts_with_at(p, "true") { p.pos = p.pos + 4; return true }
+    return false
+  }
+  if c == "f" {
+    if starts_with_at(p, "false") { p.pos = p.pos + 5; return true }
+    return false
+  }
+  if c == "n" {
+    if starts_with_at(p, "null") { p.pos = p.pos + 4; return true }
+    return false
+  }
+  if c == "-" or is_digit(c) { return v_number(p) }
+  return false
+}
+
+fn v_string(p: PState) -> Bool {
+  if p.pos >= p.n { return false }
+  let c = chars(slice(p.src, p.pos, p.pos + 1))[0]
+  if c != "\"" { return false }
+  p.pos = p.pos + 1
+  while true {
+    if p.pos >= p.n { return false }
+    let ch = chars(slice(p.src, p.pos, p.pos + 1))[0]
+    if ch == "\"" {
+      p.pos = p.pos + 1
+      return true
+    }
+    if ch == "\\" {
+      p.pos = p.pos + 1
+      if p.pos >= p.n { return false }
+      let e = chars(slice(p.src, p.pos, p.pos + 1))[0]
+      if e == "\"" or e == "\\" or e == "/" or e == "b" or e == "f" or e == "n" or e == "r" or e == "t" {
+        p.pos = p.pos + 1
+      } else if e == "u" {
+        p.pos = p.pos + 1
+        if p.pos + 4 > p.n { return false }
+        var i = 0
+        while i < 4 {
+          let h = chars(slice(p.src, p.pos + i, p.pos + i + 1))[0]
+          if not is_hex(h) { return false }
+          i = i + 1
+        }
+        p.pos = p.pos + 4
+      } else {
+        return false
+      }
+    } else {
+      let o = ord(ch)
+      if o < 0x20 { return false }
+      p.pos = p.pos + 1
+    }
+  }
+  return false
+}
+
+fn v_number(p: PState) -> Bool {
+  if p.pos < p.n {
+    let c = chars(slice(p.src, p.pos, p.pos + 1))[0]
+    if c == "-" { p.pos = p.pos + 1 }
+  }
+  if p.pos >= p.n { return false }
+  let c0 = chars(slice(p.src, p.pos, p.pos + 1))[0]
+  if c0 == "0" {
+    p.pos = p.pos + 1
+    if p.pos < p.n {
+      let c = chars(slice(p.src, p.pos, p.pos + 1))[0]
+      if is_digit(c) { return false }
+    }
+  } else if c0 >= "1" and c0 <= "9" {
+    p.pos = p.pos + 1
+    while p.pos < p.n {
+      let c = chars(slice(p.src, p.pos, p.pos + 1))[0]
+      if is_digit(c) { p.pos = p.pos + 1 } else { break }
+    }
+  } else {
+    return false
+  }
+  if p.pos < p.n {
+    let c = chars(slice(p.src, p.pos, p.pos + 1))[0]
+    if c == "." {
+      p.pos = p.pos + 1
+      if p.pos >= p.n { return false }
+      let d = chars(slice(p.src, p.pos, p.pos + 1))[0]
+      if not is_digit(d) { return false }
+      while p.pos < p.n {
+        let dd = chars(slice(p.src, p.pos, p.pos + 1))[0]
+        if is_digit(dd) { p.pos = p.pos + 1 } else { break }
+      }
+    }
+  }
+  if p.pos < p.n {
+    let c = chars(slice(p.src, p.pos, p.pos + 1))[0]
+    if c == "e" or c == "E" {
+      p.pos = p.pos + 1
+      if p.pos < p.n {
+        let s = chars(slice(p.src, p.pos, p.pos + 1))[0]
+        if s == "+" or s == "-" { p.pos = p.pos + 1 }
+      }
+      if p.pos >= p.n { return false }
+      let d = chars(slice(p.src, p.pos, p.pos + 1))[0]
+      if not is_digit(d) { return false }
+      while p.pos < p.n {
+        let dd = chars(slice(p.src, p.pos, p.pos + 1))[0]
+        if is_digit(dd) { p.pos = p.pos + 1 } else { break }
+      }
+    }
+  }
+  return true
+}
+
+fn v_array(p: PState) -> Bool {
+  p.pos = p.pos + 1
+  skip_ws(p)
+  if p.pos < p.n {
+    let c = chars(slice(p.src, p.pos, p.pos + 1))[0]
+    if c == "]" {
+      p.pos = p.pos + 1
+      return true
+    }
+  }
+  while true {
+    if not v_value(p) { return false }
+    skip_ws(p)
+    if p.pos >= p.n { return false }
+    let c = chars(slice(p.src, p.pos, p.pos + 1))[0]
+    if c == "," {
+      p.pos = p.pos + 1
+      skip_ws(p)
+      if p.pos < p.n {
+        let cc = chars(slice(p.src, p.pos, p.pos + 1))[0]
+        if cc == "]" { return false }
+      }
+    } else if c == "]" {
+      p.pos = p.pos + 1
+      return true
+    } else {
+      return false
+    }
+  }
+  return false
+}
+
+fn v_object(p: PState) -> Bool {
+  p.pos = p.pos + 1
+  skip_ws(p)
+  if p.pos < p.n {
+    let c = chars(slice(p.src, p.pos, p.pos + 1))[0]
+    if c == "}" {
+      p.pos = p.pos + 1
+      return true
+    }
+  }
+  while true {
+    skip_ws(p)
+    if p.pos >= p.n { return false }
+    let c = chars(slice(p.src, p.pos, p.pos + 1))[0]
+    if c != "\"" { return false }
+    if not v_string(p) { return false }
+    skip_ws(p)
+    if p.pos >= p.n { return false }
+    let cc = chars(slice(p.src, p.pos, p.pos + 1))[0]
+    if cc != ":" { return false }
+    p.pos = p.pos + 1
+    if not v_value(p) { return false }
+    skip_ws(p)
+    if p.pos >= p.n { return false }
+    let d = chars(slice(p.src, p.pos, p.pos + 1))[0]
+    if d == "," {
+      p.pos = p.pos + 1
+      skip_ws(p)
+      if p.pos < p.n {
+        let dd = chars(slice(p.src, p.pos, p.pos + 1))[0]
+        if dd == "}" { return false }
+      }
+    } else if d == "}" {
+      p.pos = p.pos + 1
+      return true
+    } else {
+      return false
+    }
+  }
+  return false
+}

@@ -1,0 +1,87 @@
+// LRU cache simulation
+
+type Entry = {key: Str, val: Str}
+
+// We keep a list of entries ordered from least-recently-used (index 0)
+// to most-recently-used (last index). The map gives index positions,
+// but since eviction from the front and updates shift indices, we
+// rebuild the map lazily. For simplicity and correctness, we store
+// the order list and a map from key to value, and on each access we
+// move the key to the back of the list. To find a key's position we
+// scan the list (O(n)); with capacity up to 100000 and unknown number
+// of ops this is fine for correctness but could be slow. We'll use a
+// map from key -> value and a list for order; to remove a key from
+// the middle we use remove_at after finding index via index_of.
+
+fn find_key_index(order: List[Str], k: Str) -> Int {
+  return index_of(order, k)
+}
+
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 { return }
+  let cap_opt = parse_int(trim(lines[0]))
+  var cap = 0
+  match cap_opt {
+    Some(c) => { cap = c }
+    None => { cap = 0 }
+  }
+  if cap < 0 { cap = 0 }
+
+  var order: List[Str] = []
+  var vals: Map[Str, Str] = {}
+
+  var i = 1
+  while i < len(lines) {
+    let line = trim(lines[i])
+    i = i + 1
+    if len(line) == 0 { continue }
+    let parts = words(line)
+    if len(parts) == 0 { continue }
+    let cmd = parts[0]
+    if cmd == "GET" {
+      if len(parts) < 2 { continue }
+      let k = parts[1]
+      if has(vals, k) {
+        print(get_or(vals, k, ""))
+        // move to most recently used
+        let idx = find_key_index(order, k)
+        if idx >= 0 {
+          let removed = remove_at(order, idx)
+          push(order, removed)
+        }
+      } else {
+        print("-1")
+      }
+    } else if cmd == "PUT" {
+      if len(parts) < 3 { continue }
+      let k = parts[1]
+      let v = parts[2]
+      if cap == 0 {
+        // nothing stored
+        continue
+      }
+      if has(vals, k) {
+        // overwrite value, move to MRU
+        vals[k] = v
+        let idx = find_key_index(order, k)
+        if idx >= 0 {
+          let removed = remove_at(order, idx)
+          push(order, removed)
+        }
+      } else {
+        // insert new
+        vals[k] = v
+        push(order, k)
+        if len(order) > cap {
+          // evict LRU (front)
+          let evicted = remove_at(order, 0)
+          delete(vals, evicted)
+        }
+      }
+    }
+  }
+}
+
+example find_key_index(["a", "b", "c"], "b") == 1
+example find_key_index(["a", "b", "c"], "z") == -1

@@ -1,0 +1,72 @@
+type Interval = {lo: Int, hi: Int}
+
+fn parse_interval(line: Str) -> Interval
+  requires len(words(line)) == 2
+{
+  let ws = words(line)
+  let a = unwrap_or(parse_int(ws[0]), 0)
+  let b = unwrap_or(parse_int(ws[1]), 0)
+  return {lo: a, hi: b}
+}
+
+fn merge_sorted(xs: List[Interval]) -> List[Interval]
+  requires all(xs, fn(i) => i.lo <= i.hi)
+{
+  if len(xs) == 0 { return [] }
+  let sorted = sort_by(xs, fn(i) => i.lo)
+  var result: List[Interval] = []
+  push(result, sorted[0])
+  var idx = 1
+  while idx < len(sorted) {
+    let cur = sorted[idx]
+    let last = result[len(result) - 1]
+    if cur.lo <= last.hi + 1 {
+      if cur.hi > last.hi {
+        result[len(result) - 1] = {lo: last.lo, hi: cur.hi}
+      }
+    } else {
+      push(result, cur)
+    }
+    idx = idx + 1
+  }
+  return result
+}
+
+fn merge(xs: List[Interval]) -> List[Interval]
+  requires all(xs, fn(i) => i.lo <= i.hi)
+  ensures len(result) <= len(xs)
+{
+  return merge_sorted(xs)
+}
+
+example merge([]) == []
+example merge([{lo: 1, hi: 3}, {lo: 2, hi: 6}, {lo: 8, hi: 10}]) == [{lo: 1, hi: 6}, {lo: 8, hi: 10}]
+example merge([{lo: 1, hi: 2}, {lo: 3, hi: 4}]) == [{lo: 1, hi: 4}]
+example merge([{lo: 1, hi: 2}, {lo: 4, hi: 5}]) == [{lo: 1, hi: 2}, {lo: 4, hi: 5}]
+example merge([{lo: 5, hi: 5}]) == [{lo: 5, hi: 5}]
+example merge([{lo: -5, hi: -3}, {lo: -2, hi: 0}]) == [{lo: -5, hi: 0}]
+
+law merge_idempotent(xs: List[Interval]) requires all(xs, fn(i) => i.lo <= i.hi)
+  => merge(merge(xs)) == merge(xs)
+
+law merge_sorted_output(xs: List[Interval]) requires all(xs, fn(i) => i.lo <= i.hi)
+  => all(range(0, len(merge(xs)) - 1), fn(i) => merge(xs)[i].hi + 1 < merge(xs)[i + 1].lo)
+
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 { return }
+  let n = unwrap_or(parse_int(trim(lines[0])), 0)
+  var intervals: List[Interval] = []
+  var i = 1
+  while i <= n and i < len(lines) {
+    let line = trim(lines[i])
+    if len(words(line)) == 2 {
+      push(intervals, parse_interval(line))
+    }
+    i = i + 1
+  }
+  let merged = merge(intervals)
+  for iv in merged {
+    print(str(iv.lo) + " " + str(iv.hi))
+  }
+}

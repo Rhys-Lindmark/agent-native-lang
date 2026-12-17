@@ -1,0 +1,23 @@
+fn main() io {
+  let lines = read_lines()
+  var total = 0
+  var running = 0
+  var best = 0
+  for line in lines {
+    let t = trim(line)
+    if t != "" {
+      match parse_int(t) {
+        Some(x) => {
+          total = total + x
+          running = running + x
+          if running > best {
+            best = running
+          }
+        }
+        None => {}
+      }
+    }
+  }
+  print(total)
+  print(best)
+}

@@ -1,0 +1,20 @@
+fn main() io {
+  let lines = read_lines()
+  var total = 0
+  var best = 0
+  var running = 0
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 {
+      continue
+    }
+    let v = unwrap_or(parse_int(t), 0)
+    total = total + v
+    running = running + v
+    if running > best {
+      best = running
+    }
+  }
+  print(total)
+  print(best)
+}

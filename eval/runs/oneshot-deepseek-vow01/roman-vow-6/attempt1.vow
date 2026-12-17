@@ -1,0 +1,159 @@
+type Tok = Num(Int) | Op(Str) | End
+
+fn parse_num(s: Str) -> Opt[Int] {
+  if len(s) == 0 { return None }
+  let cs = chars(s)
+  for i in range(0, len(cs)) {
+    if not is_digit(cs[i]) { return None }
+  }
+  if len(cs) > 1 && cs[0] == "0" { return None }
+  let v = parse_int(s)
+  match v {
+    Some(n) => { return Some(n) }
+    None => { return None }
+  }
+}
+
+fn digit_to_roman(d: Int) -> Str {
+  // d in 0..9
+  if d == 0 { return "" }
+  if d == 1 { return "I" }
+  if d == 2 { return "II" }
+  if d == 3 { return "III" }
+  if d == 4 { return "IV" }
+  if d == 5 { return "V" }
+  if d == 6 { return "VI" }
+  if d == 7 { return "VII" }
+  if d == 8 { return "VIII" }
+  return "IX"
+}
+
+fn tens_to_roman(d: Int) -> Str {
+  if d == 0 { return "" }
+  if d == 1 { return "X" }
+  if d == 2 { return "XX" }
+  if d == 3 { return "XXX" }
+  if d == 4 { return "XL" }
+  if d == 5 { return "L" }
+  if d == 6 { return "LX" }
+  if d == 7 { return "LXX" }
+  if d == 8 { return "LXXX" }
+  return "XC"
+}
+
+fn hundreds_to_roman(d: Int) -> Str {
+  if d == 0 { return "" }
+  if d == 1 { return "C" }
+  if d == 2 { return "CC" }
+  if d == 3 { return "CCC" }
+  if d == 4 { return "CD" }
+  if d == 5 { return "D" }
+  if d == 6 { return "DC" }
+  if d == 7 { return "DCC" }
+  if d == 8 { return "DCCC" }
+  return "CM"
+}
+
+fn thousands_to_roman(d: Int) -> Str {
+  if d == 0 { return "" }
+  if d == 1 { return "M" }
+  if d == 2 { return "MM" }
+  return "MMM"
+}
+
+fn to_roman(n: Int) -> Opt[Str] {
+  if n < 1 || n > 3999 { return None }
+  let th = fdiv(n, 1000)
+  let rest = fmod(n, 1000)
+  let h = fdiv(rest, 100)
+  let rest2 = fmod(rest, 100)
+  let t = fdiv(rest2, 10)
+  let u = fmod(rest2, 10)
+  let r = thousands_to_roman(th) + hundreds_to_roman(h) + tens_to_roman(t) + digit_to_roman(u)
+  return Some(r)
+}
+
+fn roman_char_val(c: Str) -> Int {
+  if c == "I" { return 1 }
+  if c == "V" { return 5 }
+  if c == "X" { return 10 }
+  if c == "L" { return 50 }
+  if c == "C" { return 100 }
+  if c == "D" { return 500 }
+  if c == "M" { return 1000 }
+  return -1
+}
+
+fn from_roman(s: Str) -> Opt[Int] {
+  let cs = chars(s)
+  if len(cs) == 0 { return None }
+  var total = 0
+  var i = 0
+  while i < len(cs) {
+    let v = roman_char_val(cs[i])
+    if v < 0 { return None }
+    if i + 1 < len(cs) {
+      let v2 = roman_char_val(cs[i+1])
+      if v2 < 0 { return None }
+      if v < v2 {
+        // subtractive
+        total = total + (v2 - v)
+        i = i + 2
+        continue
+      }
+    }
+    total = total + v
+    i = i + 1
+  }
+  // verify canonical: to_roman(total) == s
+  match to_roman(total) {
+    Some(r) => {
+      if r == s { return Some(total) }
+      return None
+    }
+    None => { return None }
+  }
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 { continue }
+    let parts = split(t, " ")
+    let cmd = parts[0]
+    if cmd == "toroman" && len(parts) == 2 {
+      match parse_num(parts[1]) {
+        Some(n) => {
+          match to_roman(n) {
+            Some(r) => { print(r) }
+            None => { print("ERR") }
+          }
+        }
+        None => { print("ERR") }
+      }
+    } else if cmd == "fromroman" && len(parts) == 2 {
+      match from_roman(parts[1]) {
+        Some(n) => { print(n) }
+        None => { print("ERR") }
+      }
+    } else if cmd == "add" && len(parts) == 3 {
+      match from_roman(parts[1]) {
+        Some(a) => {
+          match from_roman(parts[2]) {
+            Some(b) => {
+              match to_roman(a + b) {
+                Some(r) => { print(r) }
+                None => { print("ERR") }
+              }
+            }
+            None => { print("ERR") }
+          }
+        }
+        None => { print("ERR") }
+      }
+    } else {
+      print("ERR")
+    }
+  }
+}

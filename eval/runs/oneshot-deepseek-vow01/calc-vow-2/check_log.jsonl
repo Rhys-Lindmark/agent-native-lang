@@ -1,0 +1,2 @@
+{"ts": 1797465953.362323, "static_ok": false, "static_s": 0.017, "passed": 0, "total": 1, "src_bytes": 9954, "diag": "error[E110] at solution.vow:64:18: expected ',' but found '('\n  fix: insert ','\n1 error; nothing was run\n"}
+{"ts": 1797465963.589984, "static_ok": false, "static_s": 0.02, "passed": 0, "total": 1, "src_bytes": 6990, "diag": "error[E260] at solution.vow:54:3: assignment changes 'p', which is a parameter not declared var\n  fix: declare the parameter as var to let this function change the caller's value: fn advance(var p: ...)\n1 error; nothing was run\n"}

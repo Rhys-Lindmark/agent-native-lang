@@ -1,0 +1,95 @@
+type Acct = {bal: Int}
+
+fn parse_amt(s: Str) -> Opt[Int] {
+  match parse_int(s) {
+    Some(n) => {
+      if n > 0 { return Some(n) } else { return None }
+    }
+    None => return None
+  }
+}
+
+fn cmd_open(name: Str, var accts: Map[Str, Int]) -> Str {
+  if has(accts, name) { return "ERR exists" }
+  accts[name] = 0
+  return "OK"
+}
+
+fn cmd_deposit(name: Str, amt: Opt[Int], var accts: Map[Str, Int]) -> Str {
+  if !has(accts, name) { return "ERR unknown" }
+  match amt {
+    None => return "ERR amount"
+    Some(a) => {
+      accts[name] = accts[name] + a
+      return "OK"
+    }
+  }
+}
+
+fn cmd_withdraw(name: Str, amt: Opt[Int], var accts: Map[Str, Int]) -> Str {
+  if !has(accts, name) { return "ERR unknown" }
+  match amt {
+    None => return "ERR amount"
+    Some(a) => {
+      if accts[name] < a { return "ERR insufficient" }
+      accts[name] = accts[name] - a
+      return "OK"
+    }
+  }
+}
+
+fn cmd_transfer(from: Str, to: Str, amt: Opt[Int], var accts: Map[Str, Int]) -> Str {
+  if !has(accts, from) || !has(accts, to) { return "ERR unknown" }
+  if from == to { return "ERR self" }
+  match amt {
+    None => return "ERR amount"
+    Some(a) => {
+      if accts[from] < a { return "ERR insufficient" }
+      accts[from] = accts[from] - a
+      accts[to] = accts[to] + a
+      return "OK"
+    }
+  }
+}
+
+fn cmd_balance(name: Str, accts: Map[Str, Int]) -> Str {
+  if !has(accts, name) { return "ERR unknown" }
+  return str(accts[name])
+}
+
+fn run_line(parts: List[Str], var accts: Map[Str, Int]) -> Str {
+  let cmd = parts[0]
+  if cmd == "OPEN" {
+    if len(parts) != 2 { return "ERR unknown" }
+    return cmd_open(parts[1], accts)
+  } else if cmd == "DEPOSIT" {
+    if len(parts) != 3 { return "ERR amount" }
+    return cmd_deposit(parts[1], parse_amt(parts[2]), accts)
+  } else if cmd == "WITHDRAW" {
+    if len(parts) != 3 { return "ERR amount" }
+    return cmd_withdraw(parts[1], parse_amt(parts[2]), accts)
+  } else if cmd == "TRANSFER" {
+    if len(parts) != 4 { return "ERR amount" }
+    return cmd_transfer(parts[1], parts[2], parse_amt(parts[3]), accts)
+  } else if cmd == "BALANCE" {
+    if len(parts) != 2 { return "ERR unknown" }
+    return cmd_balance(parts[1], accts)
+  } else {
+    return "ERR unknown"
+  }
+}
+
+fn main() io {
+  let lines = read_lines()
+  let accts: Map[Str, Int] = {}
+  for line in lines {
+    let parts = words(line)
+    if len(parts) == 0 { continue }
+    print(run_line(parts, accts))
+  }
+  var total = 0
+  for k in keys(accts) {
+    total = total + accts[k]
+  }
+  print("TOTAL " + str(total))
+}

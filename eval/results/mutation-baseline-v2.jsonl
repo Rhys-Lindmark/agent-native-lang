@@ -1358,18 +1358,3 @@
 {"ws": "eval/runs/agent-sonnet/jsonfmt-rs", "task": "jsonfmt", "lang": "rs", "mutation": "L75: '+' -> '-'", "caught_by": "examples"}
 {"ws": "eval/runs/agent-sonnet/jsonfmt-rs", "task": "jsonfmt", "lang": "rs", "mutation": "L220: '1' -> '2'", "caught_by": "examples"}
 {"ws": "eval/runs/agent-sonnet/jsonfmt-rs", "task": "jsonfmt", "lang": "rs", "mutation": "L18: '1' -> '2'", "caught_by": "examples"}
-{"ws": "eval/runs/agent-sonnet/jsonfmt-vow", "task": "jsonfmt", "lang": "vow", "mutation": "L284: '>=' -> '<='", "caught_by": "examples"}
-{"ws": "eval/runs/agent-sonnet/jsonfmt-vow", "task": "jsonfmt", "lang": "vow", "mutation": "L15: '<=' -> '>='", "caught_by": "examples"}
-{"ws": "eval/runs/agent-sonnet/jsonfmt-vow", "task": "jsonfmt", "lang": "vow", "mutation": "L78: '==' -> '!='", "caught_by": "examples"}
-{"ws": "eval/runs/agent-sonnet/jsonfmt-vow", "task": "jsonfmt", "lang": "vow", "mutation": "L11: '==' -> '!='", "caught_by": "examples"}
-{"ws": "eval/runs/agent-sonnet/jsonfmt-vow", "task": "jsonfmt", "lang": "vow", "mutation": "L119: '1' -> '0'", "caught_by": "examples"}
-{"ws": "eval/runs/agent-sonnet/jsonfmt-vow", "task": "jsonfmt", "lang": "vow", "mutation": "L303: '+ 1' -> '- 1'", "caught_by": "hidden"}
-{"ws": "eval/runs/agent-sonnet/jsonfmt-vow", "task": "jsonfmt", "lang": "vow", "mutation": "L278: '+' -> '-'", "caught_by": "hidden"}
-{"ws": "eval/runs/agent-sonnet/jsonfmt-vow", "task": "jsonfmt", "lang": "vow", "mutation": "L276: '>=' -> '<='", "caught_by": "examples"}
-{"ws": "eval/runs/agent-sonnet/jsonfmt-vow", "task": "jsonfmt", "lang": "vow", "mutation": "L216: '1' -> '2'", "caught_by": "hidden"}
-{"ws": "eval/runs/agent-sonnet/jsonfmt-vow", "task": "jsonfmt", "lang": "vow", "mutation": "L103: '>=' -> '>'", "caught_by": "equiv"}
-{"ws": "eval/runs/agent-sonnet/jsonfmt-vow", "task": "jsonfmt", "lang": "vow", "mutation": "L38: '+' -> '-'", "caught_by": "static"}
-{"ws": "eval/runs/agent-sonnet/jsonfmt-vow", "task": "jsonfmt", "lang": "vow", "mutation": "L181: '>=' -> '>'", "caught_by": "equiv"}
-{"ws": "eval/runs/agent-sonnet/jsonfmt-vow", "task": "jsonfmt", "lang": "vow", "mutation": "L274: '==' -> '!='", "caught_by": "examples"}
-{"ws": "eval/runs/agent-sonnet/jsonfmt-vow", "task": "jsonfmt", "lang": "vow", "mutation": "L45: '==' -> '!='", "caught_by": "hidden"}
-{"ws": "eval/runs/agent-sonnet/jsonfmt-vow", "task": "jsonfmt", "lang": "vow", "mutation": "L185: '1' -> '0'", "caught_by": "examples"}

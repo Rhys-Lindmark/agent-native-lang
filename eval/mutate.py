@@ -46,7 +46,7 @@ def strip_mask(src: str, lang: str) -> list[bool]:
         "ts": r"//[^\n]*|/\*[\s\S]*?\*/|`(?:\\.|[^`\\])*`|\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])*'",
         "rs": r"//[^\n]*|/\*[\s\S]*?\*/|\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\\n])'",
         "vow": r"//[^\n]*|\"(?:\\.|[^\"\\])*\"",
-    }[lang]
+    }["py" if lang == "pyt" else lang]
     for m in re.finditer(pat, src):
         for i in range(m.start(), m.end()):
             mask[i] = True
@@ -121,6 +121,7 @@ def main() -> None:
     ap.add_argument("--out", default=str(HERE / "results" / "mutation.jsonl"))
     ap.add_argument("--workers", type=int, default=6)
     ap.add_argument("--per-cell", type=int, default=3, help="max passing solutions per (task, lang)")
+    ap.add_argument("--langs", default="", help="comma list of languages to include (default all)")
     a = ap.parse_args()
     sols = []
     for d in a.dirs:
@@ -128,6 +129,8 @@ def main() -> None:
             if not (ws / "meta.json").exists():
                 continue
             meta = json.loads((ws / "meta.json").read_text())
+            if a.langs and meta["lang"] not in a.langs.split(","):
+                continue
             src = ws / f"solution.{EXT[meta['lang']]}"
             if not src.exists():
                 continue

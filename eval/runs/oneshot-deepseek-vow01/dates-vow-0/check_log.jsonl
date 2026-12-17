@@ -1,0 +1,2 @@
+{"ts": 1797465984.832499, "static_ok": false, "static_s": 0.019, "passed": 0, "total": 1, "src_bytes": 7403, "diag": "error[E111] at solution.vow:266:5: expected a field name but found 'let'\n  fix: 'let' is a keyword; pick another name\n1 error; nothing was run\n"}
+{"ts": 1797465989.9370382, "static_ok": false, "static_s": 0.018, "passed": 0, "total": 1, "src_bytes": 6849, "diag": "error[E111] at solution.vow:248:5: expected a field name but found 'let'\n  fix: 'let' is a keyword; pick another name\n1 error; nothing was run\n"}

@@ -1,0 +1,203 @@
+// CSV group-sum program in Vow
+
+fn parse_csv(s: Str) -> Opt[List[List[Str]]]
+  ensures true
+{
+  let n = len(s)
+  let rows: List[List[Str]] = []
+  var row: List[Str] = []
+  var field = ""
+  var i = 0
+  var in_quotes = false
+  var after_quote = false
+  var ok = true
+  var at_field_start = true
+
+  while i < n and ok {
+    let c = slice(s, i, i + 1)
+    if in_quotes {
+      if c == "\"" {
+        if i + 1 < n and slice(s, i + 1, i + 2) == "\"" {
+          field = field + "\""
+          i = i + 2
+        } else {
+          in_quotes = false
+          after_quote = true
+          i = i + 1
+        }
+      } else {
+        field = field + c
+        i = i + 1
+      }
+    } else {
+      if after_quote {
+        if c == "," {
+          push(row, field)
+          field = ""
+          after_quote = false
+          at_field_start = true
+          i = i + 1
+        } else if c == "\n" {
+          push(row, field)
+          field = ""
+          push(rows, row)
+          row = []
+          after_quote = false
+          at_field_start = true
+          i = i + 1
+        } else {
+          ok = false
+        }
+      } else if c == "\"" {
+        if at_field_start {
+          in_quotes = true
+          at_field_start = false
+          i = i + 1
+        } else {
+          ok = false
+        }
+      } else if c == "," {
+        push(row, field)
+        field = ""
+        at_field_start = true
+        i = i + 1
+      } else if c == "\n" {
+        push(row, field)
+        field = ""
+        push(rows, row)
+        row = []
+        at_field_start = true
+        i = i + 1
+      } else {
+        field = field + c
+        at_field_start = false
+        i = i + 1
+      }
+    }
+  }
+
+  if not ok { return None }
+  if in_quotes { return None }
+  if after_quote or at_field_start or len(field) > 0 or len(row) > 0 {
+    push(row, field)
+    push(rows, row)
+  }
+  return Some(rows)
+}
+
+fn is_int_str(s: Str) -> Bool {
+  let n = len(s)
+  if n == 0 { return false }
+  var i = 0
+  if slice(s, 0, 1) == "-" {
+    if n == 1 { return false }
+    i = 1
+  }
+  while i < n {
+    let c = slice(s, i, i + 1)
+    if not is_digit(c) { return false }
+    i = i + 1
+  }
+  return true
+}
+
+fn main() io {
+  let all = read_all()
+  let lines = split(all, "\n")
+  if len(lines) == 0 {
+    print("ERR")
+    return
+  }
+  let first = lines[0]
+  let parts = split(first, " ")
+  if len(parts) != 2 {
+    print("ERR")
+    return
+  }
+  let gname = parts[0]
+  let vname = parts[1]
+  if len(gname) == 0 or len(vname) == 0 {
+    print("ERR")
+    return
+  }
+  let rest_lines = slice(lines, 1, len(lines))
+  let rest = join(rest_lines, "\n")
+
+  let parsed = parse_csv(rest)
+  match parsed {
+    None => { print("ERR") }
+    Some(rows) => {
+      let data_rows: List[List[Str]] = []
+      for r in rows {
+        if not (len(r) == 1 and r[0] == "") {
+          push(data_rows, r)
+        }
+      }
+      if len(data_rows) == 0 {
+        return
+      }
+      let header = data_rows[0]
+      var distinct = true
+      var hi = 0
+      while hi < len(header) and distinct {
+        var hj = hi + 1
+        while hj < len(header) {
+          if header[hi] == header[hj] {
+            distinct = false
+            break
+          }
+          hj = hj + 1
+        }
+        hi = hi + 1
+      }
+      if not distinct {
+        print("ERR")
+        return
+      }
+      var gi = -1
+      var vi = -1
+      var k = 0
+      while k < len(header) {
+        if header[k] == gname { gi = k }
+        if header[k] == vname { vi = k }
+        k = k + 1
+      }
+      if gi < 0 or vi < 0 {
+        print("ERR")
+        return
+      }
+      let ncols = len(header)
+      var sums: Map[Str, Int] = {}
+      var bad = false
+      var ri = 1
+      while ri < len(data_rows) and not bad {
+        let r = data_rows[ri]
+        if len(r) != ncols {
+          bad = true
+        } else {
+          let vs = r[vi]
+          if not is_int_str(vs) {
+            bad = true
+          } else {
+            let num = unwrap_or(parse_int(vs), 0)
+            let g = r[gi]
+            if has(sums, g) {
+              sums[g] = sums[g] + num
+            } else {
+              sums[g] = num
+            }
+          }
+        }
+        ri = ri + 1
+      }
+      if bad {
+        print("ERR")
+        return
+      }
+      let ks = sort(keys(sums))
+      for g in ks {
+        print(g + "\t" + str(sums[g]))
+      }
+    }
+  }
+}

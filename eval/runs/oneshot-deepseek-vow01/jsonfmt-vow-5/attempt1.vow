@@ -1,0 +1,69 @@
+fn parse_string(var p: Parser) -> Opt[JVal] {
+  // p.chars[p.pos] == "\""
+  p.pos = p.pos + 1
+  var out: List[Int] = []
+  let n = len(p.chars)
+  while true {
+    if p.pos >= n { return None }
+    let c = p.chars[p.pos]
+    if c == "\"" { p.pos = p.pos + 1; return Some(JStr(out)) }
+    if c == "\\" {
+      p.pos = p.pos + 1
+      if p.pos >= n { return None }
+      let e = p.chars[p.pos]
+      p.pos = p.pos + 1
+      if e == "\"" { push(out, 34) }
+      else if e == "\\" { push(out, 92) }
+      else if e == "/" { push(out, 47) }
+      else if e == "b" { push(out, 8) }
+      else if e == "f" { push(out, 12) }
+      else if e == "n" { push(out, 10) }
+      else if e == "r" { push(out, 13) }
+      else if e == "t" { push(out, 9) }
+      else if e == "u" {
+        // read 4 hex
+        if p.pos + 4 > n { return None }
+        var v = 0
+        for i in range(0, 4) {
+          let hc = p.chars[p.pos + i]
+          let hv = hex_val(hc)
+          if hv < 0 { return None }
+          v = v * 16 + hv
+        }
+        p.pos = p.pos + 4
+        // check for low surrogate following high surrogate
+        if v >= 0xD800 and v <= 0xDBFF {
+          // try to read \uXXXX low surrogate
+          if p.pos + 6 <= n and p.chars[p.pos] == "\\" and p.chars[p.pos+1] == "u" {
+            var v2 = 0
+            var ok = true
+            for i in range(0, 4) {
+              let hc = p.chars[p.pos + 2 + i]
+              let hv = hex_val(hc)
+              if hv < 0 { ok = false; break }
+              v2 = v2 * 16 + hv
+            }
+            if ok and v2 >= 0xDC00 and v2 <= 0xDFFF {
+              p.pos = p.pos + 6
+              let cp = 0x10000 + (v - 0xD800) * 0x400 + (v2 - 0xDC00)
+              push(out, cp)
+              continue
+            }
+          }
+          // lone high surrogate
+          push(out, v)
+        } else {
+          push(out, v)
+        }
+      }
+      else { return None }
+    } else {
+      // raw char; must not be control < 0x20
+      let cp = ord(c)
+      if cp < 0x20 { return None }
+      push(out, cp)
+      p.pos = p.pos + 1
+    }
+  }
+  return None
+}

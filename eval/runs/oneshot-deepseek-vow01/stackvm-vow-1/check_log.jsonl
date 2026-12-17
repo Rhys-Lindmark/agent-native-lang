@@ -1,0 +1,2 @@
+{"ts": 1797466061.2354, "static_ok": false, "static_s": 0.021, "passed": 0, "total": 1, "src_bytes": 9903, "diag": "error[E112] at solution.vow:88:54: expected end of line but found 'return'\n  fix: put each statement on its own line\n1 error; nothing was run\n"}
+{"ts": 1797466067.06603, "static_ok": false, "static_s": 0.025, "passed": 0, "total": 1, "src_bytes": 7707, "diag": "error[E301] at solution.vow:257:9: 'print' does I/O but is called from pure function 'run'\n  fix: mark 'run' as io (fn run(...) io), or move the I/O into main\n1 error; nothing was run\n"}

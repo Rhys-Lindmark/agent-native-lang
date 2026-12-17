@@ -1,0 +1,118 @@
+type Cmd = Open(Str) | Deposit(Str, Int) | Withdraw(Str, Int) | Transfer(Str, Str, Int) | Balance(Str) | Bad
+
+fn parse_int_tok(s: Str) -> Opt[Int] {
+  if len(s) == 0 { return None }
+  var i = 0
+  var neg = false
+  if s[0] == "-" { neg = true; i = 1 }
+  if i >= len(s) { return None }
+  let digits = chars(s)
+  var ok = true
+  for j in range(i, len(digits)) {
+    if not is_digit(digits[j]) { ok = false }
+  }
+  if not ok { return None }
+  let n = unwrap_or(parse_int(s), 0)
+  return Some(n)
+}
+
+fn parse_line(line: Str) -> Cmd {
+  let toks = words(line)
+  if len(toks) == 0 { return Bad }
+  let c = toks[0]
+  if c == "OPEN" and len(toks) == 2 { return Open(toks[1]) }
+  if c == "DEPOSIT" and len(toks) == 3 {
+    match parse_int_tok(toks[2]) {
+      Some(n) => return Deposit(toks[1], n),
+      None => return Bad
+    }
+  }
+  if c == "WITHDRAW" and len(toks) == 3 {
+    match parse_int_tok(toks[2]) {
+      Some(n) => return Withdraw(toks[1], n),
+      None => return Bad
+    }
+  }
+  if c == "TRANSFER" and len(toks) == 4 {
+    match parse_int_tok(toks[3]) {
+      Some(n) => return Transfer(toks[1], toks[2], n),
+      None => return Bad
+    }
+  }
+  if c == "BALANCE" and len(toks) == 2 { return Balance(toks[1]) }
+  return Bad
+}
+
+fn total(m: Map[Str, Int]) -> Int {
+  var t = 0
+  for k in keys(m) { t = t + m[k] }
+  return t
+}
+
+fn main() io {
+  let lines = read_lines()
+  var accounts: Map[Str, Int] = {}
+  for line in lines {
+    let trimmed = trim(line)
+    if len(trimmed) == 0 { continue }
+    let cmd = parse_line(trimmed)
+    match cmd {
+      Open(name) => {
+        if has(accounts, name) {
+          print("ERR exists")
+        } else {
+          accounts[name] = 0
+          print("OK")
+        }
+      },
+      Deposit(name, amt) => {
+        if not has(accounts, name) {
+          print("ERR unknown")
+        } else if amt <= 0 {
+          print("ERR amount")
+        } else {
+          accounts[name] = accounts[name] + amt
+          print("OK")
+        }
+      },
+      Withdraw(name, amt) => {
+        if not has(accounts, name) {
+          print("ERR unknown")
+        } else if amt <= 0 {
+          print("ERR amount")
+        } else if amt > accounts[name] {
+          print("ERR insufficient")
+        } else {
+          accounts[name] = accounts[name] - amt
+          print("OK")
+        }
+      },
+      Transfer(from, to, amt) => {
+        if not has(accounts, from) or not has(accounts, to) {
+          print("ERR unknown")
+        } else if from == to {
+          print("ERR self")
+        } else if amt <= 0 {
+          print("ERR amount")
+        } else if amt > accounts[from] {
+          print("ERR insufficient")
+        } else {
+          accounts[from] = accounts[from] - amt
+          accounts[to] = accounts[to] + amt
+          print("OK")
+        }
+      },
+      Balance(name) => {
+        if not has(accounts, name) {
+          print("ERR unknown")
+        } else {
+          print(accounts[name])
+        }
+      },
+      Bad => {
+        print("ERR unknown")
+      }
+    }
+  }
+  print("TOTAL " + str(total(accounts)))
+}

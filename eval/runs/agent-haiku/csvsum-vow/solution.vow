@@ -1,0 +1,156 @@
+// Sum a numeric CSV column grouped by another column.
+// Line 1 is "G V" (group column name, value column name). The rest is CSV.
+// Any invalid input prints "ERR"; no data records prints nothing.
+
+// Parse CSV text (as characters) into records of fields.
+// Returns None on invalid quoting. Records that are a single empty field
+// (blank lines) are dropped.
+fn parse_csv(cs: List[Str]) -> Opt[List[List[Str]]]
+{
+  let n = len(cs)
+  var recs: List[List[Str]] = []
+  var i = 0
+  while i < n {
+    var fields: List[Str] = []
+    var done = false
+    while not done {
+      var f = ""
+      if i < n and cs[i] == "\"" {
+        i = i + 1
+        var closed = false
+        while not closed {
+          if i >= n { return None }
+          if cs[i] == "\"" {
+            if i + 1 < n and cs[i + 1] == "\"" {
+              f = f + "\""
+              i = i + 2
+            } else {
+              closed = true
+              i = i + 1
+            }
+          } else {
+            f = f + cs[i]
+            i = i + 1
+          }
+        }
+        if i < n and cs[i] != "," and cs[i] != "\n" { return None }
+      } else {
+        while i < n and cs[i] != "," and cs[i] != "\n" {
+          if cs[i] == "\"" { return None }
+          f = f + cs[i]
+          i = i + 1
+        }
+      }
+      push(fields, f)
+      if i >= n {
+        done = true
+      } else if cs[i] == "," {
+        i = i + 1
+      } else {
+        i = i + 1
+        done = true
+      }
+    }
+    if not (len(fields) == 1 and fields[0] == "") {
+      push(recs, fields)
+    }
+  }
+  return Some(recs)
+}
+
+// Index of s in xs, or -1.
+fn find_idx(xs: List[Str], s: Str) -> Int
+{
+  var i = 0
+  while i < len(xs) {
+    if xs[i] == s { return i }
+    i = i + 1
+  }
+  return -1
+}
+
+// Optional leading '-', then one or more ASCII digits.
+fn is_int_text(s: Str) -> Bool
+{
+  let cs = chars(s)
+  let n = len(cs)
+  var i = 0
+  if n > 0 and cs[0] == "-" { i = 1 }
+  if i >= n { return false }
+  while i < n {
+    if not (cs[i] >= "0" and cs[i] <= "9") { return false }
+    i = i + 1
+  }
+  return true
+}
+
+fn solve(input: Str) -> Str
+{
+  let cs = chars(input)
+  let n = len(cs)
+  var k = 0
+  var found = false
+  while k < n and not found {
+    if cs[k] == "\n" {
+      found = true
+    } else {
+      k = k + 1
+    }
+  }
+  if not found { return "ERR\n" }
+
+  let first = join(slice(cs, 0, k), "")
+  let parts = split(first, " ")
+  if len(parts) != 2 { return "ERR\n" }
+  let g = parts[0]
+  let v = parts[1]
+  if g == "" or v == "" or g == v { return "ERR\n" }
+
+  let parsed = parse_csv(slice(cs, k + 1, n))
+  let none_recs: List[List[Str]] = []
+  if not is_some(parsed) { return "ERR\n" }
+  let recs = unwrap_or(parsed, none_recs)
+  if len(recs) == 0 { return "ERR\n" }
+
+  let header = recs[0]
+  var seen: Map[Str, Int] = {}
+  for h in header {
+    if has(seen, h) { return "ERR\n" }
+    seen[h] = 1
+  }
+  let gi = find_idx(header, g)
+  let vi = find_idx(header, v)
+  if gi < 0 or vi < 0 { return "ERR\n" }
+
+  var sums: Map[Str, Int] = {}
+  for idx in range(1, len(recs)) {
+    let rec = recs[idx]
+    if len(rec) != len(header) { return "ERR\n" }
+    let vs = rec[vi]
+    if not is_int_text(vs) { return "ERR\n" }
+    let amt = unwrap_or(parse_int(vs), 0)
+    let key = rec[gi]
+    if has(sums, key) {
+      sums[key] = sums[key] + amt
+    } else {
+      sums[key] = amt
+    }
+  }
+
+  var out = ""
+  for key in sort(keys(sums)) {
+    out = out + key + "\t" + str(sums[key]) + "\n"
+  }
+  return out
+}
+
+example solve("city amount\ncity,amount\nParis,3\n\"Rome, IT\",4\nParis,-1\n") == "Paris\t2\nRome, IT\t4\n"
+example solve("city amount\ncity,amount\n") == ""
+example solve("city amount\ncity,amount\nParis,x\n") == "ERR\n"
+example solve("city amount\ncity,amount\n\nParis,1") == "Paris\t1\n"
+example solve("a b\nb,a,c\nx,1,2\n") == "ERR\n"
+example solve("k v\nk,v\n\"he said \"\"hi\"\"\",5\n") == "he said \"hi\"\t5\n"
+
+fn main() io {
+  write(solve(read_all()))
+}

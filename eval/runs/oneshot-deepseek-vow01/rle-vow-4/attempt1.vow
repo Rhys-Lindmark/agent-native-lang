@@ -1,0 +1,70 @@
+fn encode(s: Str) -> Str {
+  var out = ""
+  var i = 0
+  while i < len(s) {
+    var j = i + 1
+    while j < len(s) and s[j] == s[i] { j = j + 1 }
+    out = out + str(j - i) + s[i]
+    i = j
+  }
+  return out
+}
+
+fn is_letter(c: Str) -> Bool {
+  return is_letter(c)
+}
+
+fn decode(s: Str) -> Opt[Str] {
+  var out = ""
+  var i = 0
+  while i < len(s) {
+    if not is_digit(s[i]) { return None }
+    if s[i] == "0" { return None }
+    var j = i
+    while j < len(s) and is_digit(s[j]) { j = j + 1 }
+    if j == len(s) { return None }
+    if not is_letter(s[j]) { return None }
+    let n = unwrap_or(parse_int(slice(s, i, j)), 0)
+    var k = 0
+    while k < n { out = out + s[j]; k = k + 1 }
+    i = j + 1
+  }
+  return Some(out)
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    if len(line) == 0 { continue }
+    let cmd = line[0]
+    let rest = slice(line, 2, len(line))
+    if cmd == "E" {
+      print(encode(rest))
+    } else if cmd == "D" {
+      match decode(rest) {
+        Some(x) => print(x),
+        None => print("ERR")
+      }
+    }
+  }
+}
+
+example encode("aaab") == "3a1b"
+example encode("zzzzzzzzzzzz") == "12z"
+example encode("") == ""
+example decode("3a1b") == Some("aaab")
+example decode("0a") == None
+example decode("2a2a") == Some("aaaa")
+example decode("") == Some("")
+example decode("1a") == Some("a")
+example decode("10a") == Some("aaaaaaaaaa")
+example decode("01a") == None
+example decode("a") == None
+example decode("3") == None
+example decode("3ab") == None
+
+law encode_decode(s: Str) requires all(chars(s), fn(c) => is_letter(c))
+  => decode(encode(s)) == Some(s)
+
+law decode_encode(s: Str) requires decode(s) != None
+  => encode(unwrap_or(decode(s), "")) != "" or s == ""

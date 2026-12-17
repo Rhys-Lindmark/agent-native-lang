@@ -1,0 +1,118 @@
+// LRU cache simulation
+
+type Cache = {
+  cap: Int,
+  order: List[Str],          // least recently used first, most recent last
+  vals: Map[Str, Str]
+}
+
+fn touch(var c: Cache, k: Str) {
+  // move k to the most-recently-used end
+  let i = index_of(c.order, k)
+  if i >= 0 {
+    remove_at(c.order, i)
+  }
+  push(c.order, k)
+}
+
+fn get_val(var c: Cache, k: Str) -> Opt[Str] {
+  match get(c.vals, k) {
+    Some(v) => {
+      touch(c, k)
+      Some(v)
+    }
+    None => None
+  }
+}
+
+fn put_val(var c: Cache, k: Str, v: Str) {
+  if c.cap == 0 {
+    return
+  }
+  let already = has(c.vals, k)
+  c.vals[k] = v
+  touch(c, k)
+  if not already and len(c.order) > c.cap {
+    let evicted = remove_at(c.order, 0)
+    delete(c.vals, evicted)
+  }
+}
+
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 {
+    return
+  }
+  let cap = unwrap_or(parse_int(trim(lines[0])), 0)
+  var c: Cache = {cap: cap, order: [], vals: {}}
+  var i = 1
+  while i < len(lines) {
+    let line = trim(lines[i])
+    if len(line) > 0 {
+      let parts = words(line)
+      if len(parts) >= 2 and parts[0] == "GET" {
+        let k = parts[1]
+        match get_val(c, k) {
+          Some(v) => print(v)
+          None => print("-1")
+        }
+      } else if len(parts) >= 3 and parts[0] == "PUT" {
+        put_val(c, parts[1], parts[2])
+      }
+    }
+    i = i + 1
+  }
+}
+
+// ---- examples from the task ----
+
+fn simulate(cap: Int, ops: List[Str]) -> List[Str] {
+  var c: Cache = {cap: cap, order: [], vals: {}}
+  var out: List[Str] = []
+  for line in ops {
+    let parts = words(line)
+    if len(parts) >= 2 and parts[0] == "GET" {
+      match get_val(c, parts[1]) {
+        Some(v) => push(out, v)
+        None => push(out, "-1")
+      }
+    } else if len(parts) >= 3 and parts[0] == "PUT" {
+      put_val(c, parts[1], parts[2])
+    }
+  }
+  return out
+}
+
+example simulate(2, ["PUT a 1", "PUT b 2", "GET a", "PUT c 3", "GET b", "GET c"])
+  == ["1", "-1", "3"]
+
+example simulate(0, ["PUT a 1", "GET a"]) == ["-1"]
+
+example simulate(1, ["PUT a 1", "PUT b 2", "GET a", "GET b"]) == ["-1", "2"]
+
+example simulate(2, ["PUT a 1", "PUT a 2", "GET a"]) == ["2"]
+
+example simulate(2, ["PUT a 1", "PUT b 2", "GET a", "GET b", "GET a", "PUT c 3", "GET b", "GET a", "GET c"])
+  == ["1", "2", "1", "-1", "1", "3"]
+
+// ---- laws ----
+
+// GET on an empty cache always misses
+law empty_misses(cap: Int, k: Str) requires cap >= 0
+  => simulate(cap, ["GET " + k]) == ["-1"]
+
+// capacity 0 never stores anything
+law zero_cap_never_stores(k: Str, v: Str)
+  => simulate(0, ["PUT " + k + " " + v, "GET " + k]) == ["-1"]
+
+// a PUT followed by GET returns the value (when capacity allows)
+law put_then_get(cap: Int, k: Str, v: Str) requires cap >= 1
+  => simulate(cap, ["PUT " + k + " " + v, "GET " + k]) == [v]
+
+// overwriting keeps the latest value
+law overwrite(cap: Int, k: Str, v1: Str, v2: Str) requires cap >= 1
+  => simulate(cap, ["PUT " + k + " " + v1, "PUT " + k + " " + v2, "GET " + k]) == [v2]
+
+// number of GET outputs equals number of GET ops
+law get_count(cap: Int, ops: List[Str]) requires cap >= 0
+  => len(simulate(cap, ops)) == len(filter(ops, fn(o) => starts_with(o, "GET ")))

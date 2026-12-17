@@ -1,0 +1,10 @@
+[
+ {
+  "input": "build: compile test\ntest: compile\ncompile:\n",
+  "output": "compile\ntest\nbuild\n"
+ },
+ {
+  "input": "a: b\nb: a\n",
+  "output": "CYCLE\n"
+ }
+]

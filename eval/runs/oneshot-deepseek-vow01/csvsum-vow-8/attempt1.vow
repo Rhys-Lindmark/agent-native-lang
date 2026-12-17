@@ -1,0 +1,219 @@
+// CSV column-sum grouping program
+
+type ParseResult = OkCSV(List[List[Str]]) | ErrCSV
+
+fn parse_csv(s: Str) -> ParseResult {
+  let n = len(s)
+  var i = 0
+  var records: List[List[Str]] = []
+  var cur_fields: List[Str] = []
+  var cur_field: Str = ""
+  var in_quotes = false
+  var field_started = false
+  var quoted_field = false
+  var field_done = false
+  var any_char_in_record = false
+
+  while i < n {
+    let c = slice(s, i, i + 1)
+    if in_quotes {
+      if c == "\"" {
+        // check for escaped quote
+        if i + 1 < n and slice(s, i + 1, i + 2) == "\"" {
+          cur_field = cur_field + "\""
+          i = i + 2
+        } else {
+          in_quotes = false
+          i = i + 1
+        }
+      } else {
+        cur_field = cur_field + c
+        i = i + 1
+      }
+    } else {
+      if c == "\"" {
+        if field_started {
+          // quote in middle of unquoted field -> invalid
+          return ErrCSV
+        }
+        in_quotes = true
+        field_started = true
+        quoted_field = true
+        any_char_in_record = true
+        i = i + 1
+      } else if c == "," {
+        // end of field
+        push(cur_fields, cur_field)
+        cur_field = ""
+        field_started = false
+        quoted_field = false
+        any_char_in_record = true
+        i = i + 1
+      } else if c == "\n" {
+        // end of record
+        push(cur_fields, cur_field)
+        cur_field = ""
+        field_started = false
+        quoted_field = false
+        // skip if single empty field
+        if not (len(cur_fields) == 1 and cur_fields[0] == "") {
+          push(records, cur_fields)
+        }
+        cur_fields = []
+        any_char_in_record = false
+        i = i + 1
+      } else {
+        cur_field = cur_field + c
+        field_started = true
+        any_char_in_record = true
+        i = i + 1
+      }
+    }
+  }
+
+  // end of input
+  if in_quotes {
+    return ErrCSV
+  }
+
+  // final record (if any content)
+  if field_started or len(cur_fields) > 0 or any_char_in_record {
+    push(cur_fields, cur_field)
+    if not (len(cur_fields) == 1 and cur_fields[0] == "") {
+      push(records, cur_fields)
+    }
+  } else if len(cur_fields) > 0 {
+    push(cur_fields, cur_field)
+    if not (len(cur_fields) == 1 and cur_fields[0] == "") {
+      push(records, cur_fields)
+    }
+  }
+
+  return OkCSV(records)
+}
+
+fn parse_int_strict(s: Str) -> Opt[Int] {
+  if len(s) == 0 { return None }
+  var i = 0
+  var neg = false
+  if slice(s, 0, 1) == "-" {
+    neg = true
+    i = 1
+    if len(s) == 1 { return None }
+  }
+  var acc = 0
+  while i < len(s) {
+    let c = slice(s, i, i + 1)
+    if not is_digit(c) { return None }
+    acc = acc * 10 + (ord(c) - ord("0"))
+    i = i + 1
+  }
+  if neg { return Some(0 - acc) }
+  return Some(acc)
+}
+
+fn main() io {
+  let input = read_all()
+
+  // first line: "G V"
+  var first_nl = find(input, "\n")
+  var header_line = ""
+  var rest = ""
+  if first_nl == -1 {
+    header_line = input
+    rest = ""
+  } else {
+    header_line = slice(input, 0, first_nl)
+    rest = slice(input, first_nl + 1, len(input))
+  }
+
+  // parse G V
+  let parts = words(header_line)
+  if len(parts) != 2 {
+    print("ERR")
+    return
+  }
+  let g_name = parts[0]
+  let v_name = parts[1]
+
+  // parse rest as CSV
+  let pr = parse_csv(rest)
+  match pr {
+    ErrCSV => { print("ERR"); return }
+    OkCSV(records) => {
+      if len(records) == 0 {
+        // no header -> invalid (header required)
+        print("ERR")
+        return
+      }
+      let header = records[0]
+      // check distinct
+      var seen: Map[Str, Bool] = {}
+      var i = 0
+      while i < len(header) {
+        let h = header[i]
+        if has(seen, h) {
+          print("ERR")
+          return
+        }
+        seen[h] = true
+        i = i + 1
+      }
+      // find g and v indices
+      var gi = -1
+      var vi = -1
+      i = 0
+      while i < len(header) {
+        if header[i] == g_name { gi = i }
+        if header[i] == v_name { vi = i }
+        i = i + 1
+      }
+      if gi == -1 or vi == -1 {
+        print("ERR")
+        return
+      }
+      if gi == vi {
+        print("ERR")
+        return
+      }
+
+      var sums: Map[Str, Int] = {}
+      var order: List[Str] = []
+      var r = 1
+      while r < len(records) {
+        let rec = records[r]
+        if len(rec) != len(header) {
+          print("ERR")
+          return
+        }
+        let vfield = rec[vi]
+        let pv = parse_int_strict(vfield)
+        match pv {
+          None => { print("ERR"); return }
+          Some(v) => {
+            let g = rec[gi]
+            if has(sums, g) {
+              sums[g] = sums[g] + v
+            } else {
+              sums[g] = v
+              push(order, g)
+            }
+          }
+        }
+        r = r + 1
+      }
+
+      if len(order) == 0 {
+        return
+      }
+
+      let sorted = sort(order)
+      var k = 0
+      while k < len(sorted) {
+        let g = sorted[k]
+        print(g + "\t" + str(sums[g]))
+        k = k + 1
+      }
+    }
+  }
+}

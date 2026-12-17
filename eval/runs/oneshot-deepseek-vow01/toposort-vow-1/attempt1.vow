@@ -1,0 +1,79 @@
+fn main() io {
+  let lines = read_lines()
+  let deps: Map[Str, List[Str]] = {}
+  let all_names: Map[Str, Bool] = {}
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 { continue }
+    let colon = find(t, ":")
+    if colon < 0 { continue }
+    let name = trim(slice(t, 0, colon))
+    if len(name) == 0 { continue }
+    if !has(all_names, name) { all_names[name] = true }
+    let rest = trim(slice(t, colon + 1, len(t)))
+    let toks = words(rest)
+    if !has(deps, name) {
+      let empty: List[Str] = []
+      deps[name] = empty
+    }
+    let dl = deps[name]
+    for d in toks {
+      if !has(all_names, d) { all_names[d] = true }
+      if !contains(dl, d) { push(dl, d) }
+    }
+  }
+  // Build reverse: for each task, list of dependents
+  let names = keys(all_names)
+  let sorted_names = sort(names)
+  // indegree = number of dependencies (that are tasks)
+  let indeg: Map[Str, Int] = {}
+  let dependents: Map[Str, List[Str]] = {}
+  for n in sorted_names {
+    indeg[n] = 0
+    let empty: List[Str] = []
+    dependents[n] = empty
+  }
+  for n in sorted_names {
+    let dl = if has(deps, n) { deps[n] } else { let e: List[Str] = []; e }
+    for d in dl {
+      // d depends... wait: n depends on d. So d must come before n.
+      // indegree of n = count of its deps
+      indeg[n] = indeg[n] + 1
+      push(dependents[d], n)
+    }
+  }
+  // Kahn's algorithm with lexicographic min selection
+  let ready: List[Str] = []
+  for n in sorted_names {
+    if indeg[n] == 0 { push(ready, n) }
+  }
+  let sorted_ready = sort(ready)
+  let order: List[Str] = []
+  var count = 0
+  while len(sorted_ready) > 0 {
+    let cur = sorted_ready[0]
+    remove_at(sorted_ready, 0)
+    push(order, cur)
+    count = count + 1
+    let ds = dependents[cur]
+    for d in ds {
+      indeg[d] = indeg[d] - 1
+      if indeg[d] == 0 {
+        push(sorted_ready, d)
+      }
+    }
+    if len(sorted_ready) > 1 {
+      let s = sort(sorted_ready)
+      // replace contents
+      while len(sorted_ready) > 0 { pop(sorted_ready) }
+      for x in s { push(sorted_ready, x) }
+    }
+  }
+  if count != len(sorted_names) {
+    print("CYCLE")
+    return
+  }
+  for n in order {
+    print(n)
+  }
+}

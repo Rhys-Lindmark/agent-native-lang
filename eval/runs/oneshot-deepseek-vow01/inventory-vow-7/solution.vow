@@ -1,0 +1,117 @@
+type OrderState = Reserved | Shipped | Cancelled
+
+type Order = {sku: Str, qty: Int, state: OrderState}
+
+fn is_positive_qty(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  let cs = chars(s)
+  if not all(cs, fn(c) => is_digit(c)) { return false }
+  if len(s) > 1 and cs[0] == "0" { return false }
+  let v = parse_int(s)
+  match v {
+    Some(n) => n > 0,
+    None => false
+  }
+}
+
+fn parse_qty(s: Str) -> Opt[Int] {
+  if is_positive_qty(s) { parse_int(s) } else { None }
+}
+
+fn main() io {
+  let lines = read_lines()
+  var stock: Map[Str, Int] = {}
+  var orders: Map[Str, Order] = {}
+  for line in lines {
+    let trimmed = trim(line)
+    if len(trimmed) == 0 { continue }
+    let toks = words(trimmed)
+    if len(toks) == 0 { print("ERR bad command"); continue }
+    let cmd = toks[0]
+    if cmd == "ADD" {
+      if len(toks) != 3 { print("ERR bad command"); continue }
+      let sku = toks[1]
+      let q = parse_qty(toks[2])
+      match q {
+        None => print("ERR qty"),
+        Some(qv) => {
+          let cur = get_or(stock, sku, 0)
+          stock[sku] = cur + qv
+          print("OK")
+        }
+      }
+    } else if cmd == "RESERVE" {
+      if len(toks) != 4 { print("ERR bad command"); continue }
+      let oid = toks[1]
+      let sku = toks[2]
+      let qs = toks[3]
+      if has(orders, oid) { print("ERR order exists"); continue }
+      let q = parse_qty(qs)
+      match q {
+        None => print("ERR qty"),
+        Some(qv) => {
+          if not has(stock, sku) { print("ERR unknown sku"); continue }
+          let total = get_or(stock, sku, 0)
+          var held = 0
+          for k in keys(orders) {
+            let o = orders[k]
+            if o.sku == sku {
+              match o.state {
+                Reserved => held = held + o.qty,
+                _ => {}
+              }
+            }
+          }
+          let avail = total - held
+          if qv > avail { print("ERR insufficient"); continue }
+          orders[oid] = {sku: sku, qty: qv, state: Reserved}
+          print("OK")
+        }
+      }
+    } else if cmd == "SHIP" {
+      if len(toks) != 2 { print("ERR bad command"); continue }
+      let oid = toks[1]
+      if not has(orders, oid) { print("ERR unknown order"); continue }
+      let o = orders[oid]
+      match o.state {
+        Reserved => {
+          let cur = get_or(stock, o.sku, 0)
+          stock[o.sku] = cur - o.qty
+          orders[oid] = {sku: o.sku, qty: o.qty, state: Shipped}
+          print("OK")
+        },
+        _ => print("ERR not reserved")
+      }
+    } else if cmd == "CANCEL" {
+      if len(toks) != 2 { print("ERR bad command"); continue }
+      let oid = toks[1]
+      if not has(orders, oid) { print("ERR unknown order"); continue }
+      let o = orders[oid]
+      match o.state {
+        Reserved => {
+          orders[oid] = {sku: o.sku, qty: o.qty, state: Cancelled}
+          print("OK")
+        },
+        _ => print("ERR not reserved")
+      }
+    } else if cmd == "STOCK" {
+      if len(toks) != 2 { print("ERR bad command"); continue }
+      let sku = toks[1]
+      if not has(stock, sku) { print("ERR unknown sku"); continue }
+      let total = get_or(stock, sku, 0)
+      var held = 0
+      for k in keys(orders) {
+        let o = orders[k]
+        if o.sku == sku {
+          match o.state {
+            Reserved => held = held + o.qty,
+            _ => {}
+          }
+        }
+      }
+      print(str(total - held) + " " + str(held))
+    } else {
+      print("ERR bad command")
+    }
+  }
+}

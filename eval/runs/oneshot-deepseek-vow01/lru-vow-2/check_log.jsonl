@@ -1,0 +1,2 @@
+{"ts": 1797466036.18124, "static_ok": false, "static_s": 0.015, "passed": 0, "total": 1, "src_bytes": 2077, "diag": "error[E111] at solution.vow:77:3: expected a field name but found 'var'\n  fix: 'var' is a keyword; pick another name\n1 error; nothing was run\n"}
+{"ts": 1797466038.42458, "static_ok": false, "static_s": 0.016, "passed": 0, "total": 1, "src_bytes": 1806, "diag": "error[E111] at solution.vow:72:3: expected a field name but found 'var'\n  fix: 'var' is a keyword; pick another name\n1 error; nothing was run\n"}

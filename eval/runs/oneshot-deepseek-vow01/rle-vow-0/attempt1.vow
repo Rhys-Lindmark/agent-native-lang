@@ -1,0 +1,91 @@
+fn is_letter(c: Str) -> Bool {
+  return is_letter_pred(c)
+}
+
+fn is_letter_pred(c: Str) -> Bool {
+  let n = ord(c)
+  return (n >= 65 and n <= 90) or (n >= 97 and n <= 122)
+}
+
+fn is_digit_char(c: Str) -> Bool {
+  let n = ord(c)
+  return n >= 48 and n <= 57
+}
+
+fn encode(s: Str) -> Str {
+  let cs = chars(s)
+  if len(cs) == 0 { return "" }
+  var out = ""
+  var i = 0
+  while i < len(cs) {
+    let c = cs[i]
+    var j = i
+    while j < len(cs) and cs[j] == c {
+      j = j + 1
+    }
+    out = out + str(j - i) + c
+    i = j
+  }
+  return out
+}
+
+fn decode(s: Str) -> Opt[Str] {
+  let cs = chars(s)
+  var out = ""
+  var i = 0
+  while i < len(cs) {
+    // parse count
+    if not is_digit_char(cs[i]) { return None }
+    if cs[i] == "0" { return None }
+    var count = 0
+    while i < len(cs) and is_digit_char(cs[i]) {
+      count = count * 10 + (ord(cs[i]) - 48)
+      i = i + 1
+    }
+    if i >= len(cs) { return None }
+    let ch = cs[i]
+    if not is_letter_pred(ch) { return None }
+    i = i + 1
+    out = out + repeat(ch, count)
+  }
+  return Some(out)
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    if len(line) == 0 { continue }
+    let cmd = line[0]
+    let rest = slice(line, 2, len(line))
+    if cmd == "E" {
+      print(encode(rest))
+    } else if cmd == "D" {
+      let r = decode(rest)
+      match r {
+        Some(x) => print(x),
+        None => print("ERR")
+      }
+    }
+  }
+}
+
+example encode("aaab") == "3a1b"
+example encode("zzzzzzzzzzzz") == "12z"
+example encode("") == ""
+example encode("a") == "1a"
+example encode("abc") == "1a1b1c"
+example decode("3a1b") == Some("aaab")
+example decode("") == Some("")
+example decode("0a") == None
+example decode("2a2a") == Some("aaaa")
+example decode("12z") == Some("zzzzzzzzzzzz")
+example decode("01a") == None
+example decode("1") == None
+example decode("a") == None
+example decode("1a2") == None
+
+law encode_decode_roundtrip(s: Str) requires all(chars(s), fn(c) => is_letter(c))
+  => decode(encode(s)) == Some(s)
+
+law encode_nonempty(s: Str) requires len(s) > 0 and all(chars(s), fn(c) => is_letter(c))
+  => len(encode(s)) > 0

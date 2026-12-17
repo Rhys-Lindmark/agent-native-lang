@@ -1,0 +1,81 @@
+type Order = { sku: Str, qty: Int, state: Str }
+
+fn valid_qty(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  if s == "0" { return false }
+  if starts_with(s, "0") { return false }
+  let cs = chars(s)
+  return all(cs, fn(c) => is_digit(c))
+}
+
+fn main() io {
+  let lines = read_lines()
+  let stock: Map[Str, Int] = {}
+  let orders: Map[Str, Order] = {}
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 { continue }
+    let parts = words(t)
+    let cmd = parts[0]
+    if cmd == "ADD" {
+      if len(parts) != 3 { print("ERR bad command"); continue }
+      let sku = parts[1]
+      let qs = parts[2]
+      if not valid_qty(qs) { print("ERR qty"); continue }
+      let q = unwrap_or(parse_int(qs), 0)
+      let cur = get_or(stock, sku, 0)
+      stock[sku] = cur + q
+      print("OK")
+    } else if cmd == "RESERVE" {
+      if len(parts) != 4 { print("ERR bad command"); continue }
+      let oid = parts[1]
+      let sku = parts[2]
+      let qs = parts[3]
+      if has(orders, oid) { print("ERR order exists"); continue }
+      if not valid_qty(qs) { print("ERR qty"); continue }
+      let q = unwrap_or(parse_int(qs), 0)
+      if not has(stock, sku) { print("ERR unknown sku"); continue }
+      let total = get_or(stock, sku, 0)
+      var held = 0
+      for k in keys(orders) {
+        let o = orders[k]
+        if o.state == "reserved" and o.sku == sku { held = held + o.qty }
+      }
+      let avail = total - held
+      if q > avail { print("ERR insufficient"); continue }
+      orders[oid] = {sku: sku, qty: q, state: "reserved"}
+      print("OK")
+    } else if cmd == "SHIP" {
+      if len(parts) != 2 { print("ERR bad command"); continue }
+      let oid = parts[1]
+      if not has(orders, oid) { print("ERR unknown order"); continue }
+      let o = orders[oid]
+      if o.state != "reserved" { print("ERR not reserved"); continue }
+      let cur = get_or(stock, o.sku, 0)
+      stock[o.sku] = cur - o.qty
+      orders[oid] = {sku: o.sku, qty: o.qty, state: "shipped"}
+      print("OK")
+    } else if cmd == "CANCEL" {
+      if len(parts) != 2 { print("ERR bad command"); continue }
+      let oid = parts[1]
+      if not has(orders, oid) { print("ERR unknown order"); continue }
+      let o = orders[oid]
+      if o.state != "reserved" { print("ERR not reserved"); continue }
+      orders[oid] = {sku: o.sku, qty: o.qty, state: "cancelled"}
+      print("OK")
+    } else if cmd == "STOCK" {
+      if len(parts) != 2 { print("ERR bad command"); continue }
+      let sku = parts[1]
+      if not has(stock, sku) { print("ERR unknown sku"); continue }
+      let total = get_or(stock, sku, 0)
+      var held = 0
+      for k in keys(orders) {
+        let o = orders[k]
+        if o.state == "reserved" and o.sku == sku { held = held + o.qty }
+      }
+      print(str(total - held) + " " + str(held))
+    } else {
+      print("ERR bad command")
+    }
+  }
+}

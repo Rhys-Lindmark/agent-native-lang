@@ -1,0 +1,376 @@
+type Tok = Num(Int) | Plus | Minus | Star | Slash | Percent | LParen | RParen
+
+fn tokenize(s: Str) -> Opt[List[Tok]] {
+  let toks: List[Tok] = []
+  let cs = chars(s)
+  var i = 0
+  while i < len(cs) {
+    let c = cs[i]
+    if c == " " {
+      i = i + 1
+    } else if is_digit(c) {
+      var j = i
+      var acc = 0
+      while j < len(cs) and is_digit(cs[j]) {
+        acc = acc * 10 + (ord(cs[j]) - ord("0"))
+        j = j + 1
+      }
+      push(toks, Num(acc))
+      i = j
+    } else if c == "+" {
+      push(toks, Plus)
+      i = i + 1
+    } else if c == "-" {
+      push(toks, Minus)
+      i = i + 1
+    } else if c == "*" {
+      push(toks, Star)
+      i = i + 1
+    } else if c == "/" {
+      push(toks, Slash)
+      i = i + 1
+    } else if c == "%" {
+      push(toks, Percent)
+      i = i + 1
+    } else if c == "(" {
+      push(toks, LParen)
+      i = i + 1
+    } else if c == ")" {
+      push(toks, RParen)
+      i = i + 1
+    } else {
+      return None
+    }
+  }
+  return Some(toks)
+}
+
+type PState = {toks: List[Tok], pos: Int}
+
+// Result of evaluating a line
+type EvalResult = Ok(Int) | ParseErr | Div0
+
+// ---- Syntax check (structure only, ignores div0) ----
+
+fn syntax_check(toks: List[Tok]) -> Bool {
+  let st: PState = {toks: toks, pos: 0}
+  let ok = syntax_expr(st)
+  if ok and st.pos == len(toks) {
+    true
+  } else {
+    false
+  }
+}
+
+fn syntax_expr(var st: PState) -> Bool {
+  if not syntax_term(st) {
+    return false
+  }
+  var go = true
+  while go and st.pos < len(st.toks) {
+    let tok = st.toks[st.pos]
+    match tok {
+      Plus => { st.pos = st.pos + 1; if not syntax_term(st) { return false } }
+      Minus => { st.pos = st.pos + 1; if not syntax_term(st) { return false } }
+      _ => { go = false }
+    }
+  }
+  true
+}
+
+fn syntax_term(var st: PState) -> Bool {
+  if not syntax_unary(st) {
+    return false
+  }
+  var go = true
+  while go and st.pos < len(st.toks) {
+    let tok = st.toks[st.pos]
+    match tok {
+      Star => { st.pos = st.pos + 1; if not syntax_unary(st) { return false } }
+      Slash => { st.pos = st.pos + 1; if not syntax_unary(st) { return false } }
+      Percent => { st.pos = st.pos + 1; if not syntax_unary(st) { return false } }
+      _ => { go = false }
+    }
+  }
+  true
+}
+
+fn syntax_unary(var st: PState) -> Bool {
+  if st.pos < len(st.toks) {
+    let tok = st.toks[st.pos]
+    match tok {
+      Minus => { st.pos = st.pos + 1; return syntax_unary(st) }
+      _ => return syntax_atom(st)
+    }
+  }
+  false
+}
+
+fn syntax_atom(var st: PState) -> Bool {
+  if st.pos >= len(st.toks) {
+    return false
+  }
+  let tok = st.toks[st.pos]
+  match tok {
+    Num(_) => { st.pos = st.pos + 1; true }
+    LParen => {
+      st.pos = st.pos + 1
+      if not syntax_expr(st) {
+        return false
+      }
+      if st.pos < len(st.toks) {
+        let t2 = st.toks[st.pos]
+        match t2 {
+          RParen => { st.pos = st.pos + 1; true }
+          _ => false
+        }
+      } else {
+        false
+      }
+    }
+    _ => false
+  }
+}
+
+// ---- Evaluator (can report Div0) ----
+
+fn eval_expr(var st: PState) -> Opt[EvalResult] {
+  let t = eval_term(st)
+  match t {
+    None => None,
+    Some(er) => {
+      match er {
+        Div0 => Some(Div0),
+        Ok(v0) => {
+          var acc = v0
+          var err: Opt[EvalResult] = None
+          var done = false
+          while err == None and not done {
+            if st.pos < len(st.toks) {
+              let tok = st.toks[st.pos]
+              match tok {
+                Plus => {
+                  st.pos = st.pos + 1
+                  let r = eval_term(st)
+                  match r {
+                    None => { return None }
+                    Some(er2) => {
+                      match er2 {
+                        Div0 => { err = Some(Div0) }
+                        Ok(rv) => { acc = acc + rv }
+                      }
+                    }
+                  }
+                }
+                Minus => {
+                  st.pos = st.pos + 1
+                  let r = eval_term(st)
+                  match r {
+                    None => { return None }
+                    Some(er2) => {
+                      match er2 {
+                        Div0 => { err = Some(Div0) }
+                        Ok(rv) => { acc = acc - rv }
+                      }
+                    }
+                  }
+                }
+                _ => { done = true }
+              }
+            } else {
+              done = true
+            }
+          }
+          match err {
+            Some(e) => Some(e),
+            None => Some(Ok(acc))
+          }
+        }
+      }
+    }
+  }
+}
+
+fn eval_term(var st: PState) -> Opt[EvalResult] {
+  let u = eval_unary(st)
+  match u {
+    None => None,
+    Some(er) => {
+      match er {
+        Div0 => Some(Div0),
+        Ok(v0) => {
+          var acc = v0
+          var err: Opt[EvalResult] = None
+          var done = false
+          while err == None and not done {
+            if st.pos < len(st.toks) {
+              let tok = st.toks[st.pos]
+              match tok {
+                Star => {
+                  st.pos = st.pos + 1
+                  let r = eval_unary(st)
+                  match r {
+                    None => { return None }
+                    Some(er2) => {
+                      match er2 {
+                        Div0 => { err = Some(Div0) }
+                        Ok(rv) => { acc = acc * rv }
+                      }
+                    }
+                  }
+                }
+                Slash => {
+                  st.pos = st.pos + 1
+                  let r = eval_unary(st)
+                  match r {
+                    None => { return None }
+                    Some(er2) => {
+                      match er2 {
+                        Div0 => { err = Some(Div0) }
+                        Ok(rv) => {
+                          if rv == 0 {
+                            err = Some(Div0)
+                          } else {
+                            acc = quot(acc, rv)
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+                Percent => {
+                  st.pos = st.pos + 1
+                  let r = eval_unary(st)
+                  match r {
+                    None => { return None }
+                    Some(er2) => {
+                      match er2 {
+                        Div0 => { err = Some(Div0) }
+                        Ok(rv) => {
+                          if rv == 0 {
+                            err = Some(Div0)
+                          } else {
+                            acc = rem(acc, rv)
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+                _ => { done = true }
+              }
+            } else {
+              done = true
+            }
+          }
+          match err {
+            Some(e) => Some(e),
+            None => Some(Ok(acc))
+          }
+        }
+      }
+    }
+  }
+}
+
+fn eval_unary(var st: PState) -> Opt[EvalResult] {
+  if st.pos < len(st.toks) {
+    let tok = st.toks[st.pos]
+    match tok {
+      Minus => {
+        st.pos = st.pos + 1
+        let r = eval_unary(st)
+        match r {
+          None => None,
+          Some(er) => {
+            match er {
+              Div0 => Some(Div0),
+              Ok(v) => Some(Ok(0 - v))
+            }
+          }
+        }
+      }
+      _ => eval_atom(st)
+    }
+  } else {
+    None
+  }
+}
+
+fn eval_atom(var st: PState) -> Opt[EvalResult] {
+  if st.pos >= len(st.toks) {
+    return None
+  }
+  let tok = st.toks[st.pos]
+  match tok {
+    Num(n) => {
+      st.pos = st.pos + 1
+      Some(Ok(n))
+    }
+    LParen => {
+      st.pos = st.pos + 1
+      let r = eval_expr(st)
+      match r {
+        None => None,
+        Some(er) => {
+          match er {
+            Div0 => Some(Div0),
+            Ok(v) => {
+              if st.pos < len(st.toks) {
+                let t2 = st.toks[st.pos]
+                match t2 {
+                  RParen => {
+                    st.pos = st.pos + 1
+                    Some(Ok(v))
+                  }
+                  _ => None
+                }
+              } else {
+                None
+              }
+            }
+          }
+        }
+      }
+    }
+    _ => None
+  }
+}
+
+fn eval_line(line: Str) -> EvalResult {
+  let tk = tokenize(line)
+  match tk {
+    None => ParseErr,
+    Some(toks) => {
+      if not syntax_check(toks) {
+        return ParseErr
+      }
+      let st: PState = {toks: toks, pos: 0}
+      let r = eval_expr(st)
+      match r {
+        None => ParseErr,
+        Some(er) => {
+          match er {
+            Div0 => Div0,
+            Ok(v) => Ok(v)
+          }
+        }
+      }
+    }
+  }
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    let trimmed = trim(line)
+    if len(trimmed) > 0 {
+      let r = eval_line(trimmed)
+      match r {
+        ParseErr => print("ERR parse"),
+        Div0 => print("ERR div0"),
+        Ok(v) => print(str(v))
+      }
+    }
+  }
+}

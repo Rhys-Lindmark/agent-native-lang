@@ -1,0 +1,65 @@
+// LRU cache simulation
+
+type Entry = {key: Str, val: Str}
+
+fn find_entry(entries: List[Entry], k: Str) -> Int {
+  var i = 0
+  while i < len(entries) {
+    if entries[i].key == k { return i }
+    i = i + 1
+  }
+  return -1
+}
+
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 { return }
+  let cap_opt = parse_int(trim(lines[0]))
+  var cap = 0
+  match cap_opt {
+    Some(c) => { cap = c },
+    None => { cap = 0 }
+  }
+  // entries ordered from least recently used (index 0) to most recently used (last)
+  var entries: List[Entry] = []
+  var i = 1
+  while i < len(lines) {
+    let line = trim(lines[i])
+    i = i + 1
+    if len(line) == 0 { continue }
+    let parts = words(line)
+    if len(parts) == 0 { continue }
+    let cmd = parts[0]
+    if cmd == "GET" {
+      if len(parts) < 2 { continue }
+      let k = parts[1]
+      let idx = find_entry(entries, k)
+      if idx < 0 {
+        print("-1")
+      } else {
+        let e = entries[idx]
+        print(e.val)
+        // move to most recently used (end)
+        remove_at(entries, idx)
+        push(entries, e)
+      }
+    } else if cmd == "PUT" {
+      if len(parts) < 3 { continue }
+      let k = parts[1]
+      let v = parts[2]
+      if cap <= 0 { continue }
+      let idx = find_entry(entries, k)
+      if idx >= 0 {
+        let e = entries[idx]
+        e.val = v
+        remove_at(entries, idx)
+        push(entries, e)
+      } else {
+        push(entries, {key: k, val: v})
+      }
+      while len(entries) > cap {
+        remove_at(entries, 0)
+      }
+    }
+  }
+}

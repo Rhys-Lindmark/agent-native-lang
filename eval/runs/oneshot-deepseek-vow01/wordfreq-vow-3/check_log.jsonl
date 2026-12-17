@@ -1,0 +1,2 @@
+{"ts": 1797466089.0226529, "static_ok": false, "static_s": 0.021, "passed": 0, "total": 1, "src_bytes": 1593, "diag": "error[E210] at solution.vow:49:47: type mismatch in list element: expected Int, found Str\n  fix: parse with parse_int(s), which returns Opt[Int]\n1 error; nothing was run\n"}
+{"ts": 1797466094.666353, "static_ok": true, "static_s": 0.023, "passed": 0, "total": 1, "src_bytes": 1903}

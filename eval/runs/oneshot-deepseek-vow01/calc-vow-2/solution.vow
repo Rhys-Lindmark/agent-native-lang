@@ -1,0 +1,346 @@
+type Tok = Num(Int) | Op(Str) | LParen | RParen
+
+fn is_digit_char(c: Str) -> Bool {
+  let o = ord(c)
+  return o >= 48 and o <= 57
+}
+
+fn tokenize(s: Str) -> Opt[List[Tok]] {
+  var toks: List[Tok] = []
+  var i = 0
+  let n = len(s)
+  while i < n {
+    let c = slice(s, i, i + 1)
+    if c == " " {
+      i = i + 1
+    } else if c == "+" or c == "-" or c == "*" or c == "/" or c == "%" {
+      push(toks, Op(c))
+      i = i + 1
+    } else if c == "(" {
+      push(toks, LParen)
+      i = i + 1
+    } else if c == ")" {
+      push(toks, RParen)
+      i = i + 1
+    } else if is_digit_char(c) {
+      var j = i
+      while j < n and is_digit_char(slice(s, j, j + 1)) {
+        j = j + 1
+      }
+      let num_str = slice(s, i, j)
+      let opt = parse_int(num_str)
+      match opt {
+        Some(v) => { push(toks, Num(v)) }
+        None => { return None }
+      }
+      i = j
+    } else {
+      return None
+    }
+  }
+  return Some(toks)
+}
+
+type Parser = {toks: List[Tok], pos: Int}
+
+fn peek(p: Parser) -> Opt[Tok] {
+  if p.pos < len(p.toks) {
+    return Some(p.toks[p.pos])
+  }
+  return None
+}
+
+fn advance(p: Parser) {
+  p.pos = p.pos + 1
+}
+
+fn is_op(t: Tok, a: Str, b: Str, c: Str) -> Bool {
+  match t {
+    Op(o) => { return o == a or o == b or o == c }
+    _ => { return false }
+  }
+}
+
+fn op_str(t: Tok) -> Str {
+  match t {
+    Op(o) => { return o }
+    _ => { return "" }
+  }
+}
+
+fn is_num(t: Tok) -> Bool {
+  match t {
+    Num(_) => { return true }
+    _ => { return false }
+  }
+}
+
+fn num_val(t: Tok) -> Int {
+  match t {
+    Num(v) => { return v }
+    _ => { return 0 }
+  }
+}
+
+fn is_lparen(t: Tok) -> Bool {
+  match t {
+    LParen => { return true }
+    _ => { return false }
+  }
+}
+
+fn is_rparen(t: Tok) -> Bool {
+  match t {
+    RParen => { return true }
+    _ => { return false }
+  }
+}
+
+fn check_syntax(p: Parser) -> Bool {
+  let ok = syntax_expr(p)
+  if not ok {
+    return false
+  }
+  return p.pos == len(p.toks)
+}
+
+fn syntax_expr(p: Parser) -> Bool {
+  if not syntax_term(p) { return false }
+  var done = false
+  while not done {
+    let pk = peek(p)
+    match pk {
+      Some(t) => {
+        if is_op(t, "+", "-", "") {
+          advance(p)
+          if not syntax_term(p) { return false }
+        } else {
+          done = true
+        }
+      }
+      None => { done = true }
+    }
+  }
+  return true
+}
+
+fn syntax_term(p: Parser) -> Bool {
+  if not syntax_unary(p) { return false }
+  var done = false
+  while not done {
+    let pk = peek(p)
+    match pk {
+      Some(t) => {
+        if is_op(t, "*", "/", "%") {
+          advance(p)
+          if not syntax_unary(p) { return false }
+        } else {
+          done = true
+        }
+      }
+      None => { done = true }
+    }
+  }
+  return true
+}
+
+fn syntax_unary(p: Parser) -> Bool {
+  let pk = peek(p)
+  match pk {
+    Some(t) => {
+      if is_op(t, "-", "", "") {
+        advance(p)
+        return syntax_unary(p)
+      }
+      return syntax_atom(p)
+    }
+    None => { return false }
+  }
+}
+
+fn syntax_atom(p: Parser) -> Bool {
+  let pk = peek(p)
+  match pk {
+    Some(t) => {
+      if is_num(t) {
+        advance(p)
+        return true
+      }
+      if is_lparen(t) {
+        advance(p)
+        if not syntax_expr(p) { return false }
+        let pk2 = peek(p)
+        match pk2 {
+          Some(t2) => {
+            if is_rparen(t2) {
+              advance(p)
+              return true
+            }
+            return false
+          }
+          None => { return false }
+        }
+      }
+      return false
+    }
+    None => { return false }
+  }
+}
+
+fn eval_expr(p: Parser) -> Opt[Int] {
+  let t = eval_term(p)
+  match t {
+    None => { return None }
+    Some(tv) => {
+      var acc = tv
+      var done = false
+      while not done {
+        let pk = peek(p)
+        match pk {
+          Some(tok) => {
+            if is_op(tok, "+", "-", "") {
+              let o = op_str(tok)
+              advance(p)
+              let t2 = eval_term(p)
+              match t2 {
+                None => { return None }
+                Some(v2) => {
+                  if o == "+" {
+                    acc = acc + v2
+                  } else {
+                    acc = acc - v2
+                  }
+                }
+              }
+            } else {
+              done = true
+            }
+          }
+          None => { done = true }
+        }
+      }
+      return Some(acc)
+    }
+  }
+}
+
+fn eval_term(p: Parser) -> Opt[Int] {
+  let u = eval_unary(p)
+  match u {
+    None => { return None }
+    Some(uv) => {
+      var acc = uv
+      var done = false
+      while not done {
+        let pk = peek(p)
+        match pk {
+          Some(tok) => {
+            if is_op(tok, "*", "/", "%") {
+              let o = op_str(tok)
+              advance(p)
+              let u2 = eval_unary(p)
+              match u2 {
+                None => { return None }
+                Some(v2) => {
+                  if o == "*" {
+                    acc = acc * v2
+                  } else if o == "/" {
+                    if v2 == 0 { return None }
+                    acc = quot(acc, v2)
+                  } else {
+                    if v2 == 0 { return None }
+                    acc = rem(acc, v2)
+                  }
+                }
+              }
+            } else {
+              done = true
+            }
+          }
+          None => { done = true }
+        }
+      }
+      return Some(acc)
+    }
+  }
+}
+
+fn eval_unary(p: Parser) -> Opt[Int] {
+  let pk = peek(p)
+  match pk {
+    Some(t) => {
+      if is_op(t, "-", "", "") {
+        advance(p)
+        let u = eval_unary(p)
+        match u {
+          None => { return None }
+          Some(v) => { return Some(0 - v) }
+        }
+      }
+      return eval_atom(p)
+    }
+    None => { return None }
+  }
+}
+
+fn eval_atom(p: Parser) -> Opt[Int] {
+  let pk = peek(p)
+  match pk {
+    Some(t) => {
+      if is_num(t) {
+        let v = num_val(t)
+        advance(p)
+        return Some(v)
+      }
+      if is_lparen(t) {
+        advance(p)
+        let e = eval_expr(p)
+        match e {
+          None => { return None }
+          Some(ev) => {
+            let pk2 = peek(p)
+            match pk2 {
+              Some(t2) => {
+                if is_rparen(t2) {
+                  advance(p)
+                  return Some(ev)
+                }
+                return None
+              }
+              None => { return None }
+            }
+          }
+        }
+      }
+      return None
+    }
+    None => { return None }
+  }
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 {
+      continue
+    }
+    let toks = tokenize(t)
+    match toks {
+      None => { print("ERR parse") }
+      Some(ts) => {
+        let p: Parser = {toks: ts, pos: 0}
+        if not check_syntax(p) {
+          print("ERR parse")
+        } else {
+          let p2: Parser = {toks: ts, pos: 0}
+          let r = eval_expr(p2)
+          match r {
+            None => { print("ERR div0") }
+            Some(v) => { print(str(v)) }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,2 @@
+{"ts": 1797465971.47771, "static_ok": false, "static_s": 0.022, "passed": 0, "total": 1, "src_bytes": 6694, "diag": "error[E210] at solution.vow:33:15: type mismatch in assignment to cur: expected List[Field], found Unit\nerror[E210] at solution.vow:178:18: type mismatch in assignment to data: expected List[List[Field]], found Unit\n2 errors; nothing was run\n"}
+{"ts": 1797465974.9161851, "static_ok": true, "static_s": 0.024, "passed": 1, "total": 1, "src_bytes": 4530}

@@ -1,0 +1,558 @@
+type Tok = Num(Int) | Op(Str) | LParen | RParen
+
+fn tokenize(s: Str) -> Opt[List[Tok]]
+  ensures true
+{
+  let toks: List[Tok] = []
+  let i = 0
+  let n = len(s)
+  let ok = true
+  while i < n {
+    let c = slice(s, i, i + 1)
+    if c == " " {
+      i = i + 1
+    } else if c == "+" or c == "-" or c == "*" or c == "/" or c == "%" {
+      push(toks, Op(c))
+      i = i + 1
+    } else if c == "(" {
+      push(toks, LParen())
+      i = i + 1
+    } else if c == ")" {
+      push(toks, RParen())
+      i = i + 1
+    } else if is_digit(c) {
+      var j = i
+      while j < n and is_digit(slice(s, j, j + 1)) {
+        j = j + 1
+      }
+      let digits = slice(s, i, j)
+      let v = unwrap_or(parse_int(digits), 0)
+      push(toks, Num(v))
+      i = j
+    } else {
+      ok = false
+      i = n
+    }
+  }
+  if ok { return Some(toks) }
+  return None
+}
+
+type ParseResult = POk(Tok, Int) | PErr
+
+fn parse_expr(toks: List[Tok], pos: Int) -> ParseResult
+{
+  let r = parse_term(toks, pos)
+  match r {
+    PErr => { return PErr() }
+    POk(t, p) => {
+      var cur_tok = t
+      var cur_pos = p
+      var done = false
+      while not done {
+        match cur_tok {
+          Op(op) => {
+            if op == "+" or op == "-" {
+              let r2 = parse_term(toks, cur_pos)
+              match r2 {
+                PErr => { return PErr() }
+                POk(t2, p2) => {
+                  cur_tok = t2
+                  cur_pos = p2
+                }
+              }
+            } else {
+              done = true
+            }
+          }
+          _ => { done = true }
+        }
+      }
+      return POk(cur_tok, cur_pos)
+    }
+  }
+}
+
+fn parse_term(toks: List[Tok], pos: Int) -> ParseResult
+{
+  let r = parse_unary(toks, pos)
+  match r {
+    PErr => { return PErr() }
+    POk(t, p) => {
+      var cur_tok = t
+      var cur_pos = p
+      var done = false
+      while not done {
+        match cur_tok {
+          Op(op) => {
+            if op == "*" or op == "/" or op == "%" {
+              let r2 = parse_unary(toks, cur_pos)
+              match r2 {
+                PErr => { return PErr() }
+                POk(t2, p2) => {
+                  cur_tok = t2
+                  cur_pos = p2
+                }
+              }
+            } else {
+              done = true
+            }
+          }
+          _ => { done = true }
+        }
+      }
+      return POk(cur_tok, cur_pos)
+    }
+  }
+}
+
+fn parse_unary(toks: List[Tok], pos: Int) -> ParseResult
+{
+  if pos >= len(toks) { return PErr() }
+  match toks[pos] {
+    Op(op) => {
+      if op == "-" {
+        return parse_unary(toks, pos + 1)
+      }
+      return PErr()
+    }
+    _ => {
+      return parse_atom(toks, pos)
+    }
+  }
+}
+
+fn parse_atom(toks: List[Tok], pos: Int) -> ParseResult
+{
+  if pos >= len(toks) { return PErr() }
+  match toks[pos] {
+    Num(v) => { return POk(Num(v), pos + 1) }
+    LParen() => {
+      let r = parse_expr(toks, pos + 1)
+      match r {
+        PErr => { return PErr() }
+        POk(t, p) => {
+          if p >= len(toks) { return PErr() }
+          match toks[p] {
+            RParen() => { return POk(t, p + 1) }
+            _ => { return PErr() }
+          }
+        }
+      }
+    }
+    _ => { return PErr() }
+  }
+}
+
+type EvalResult = VOk(Int) | VErr
+
+fn eval_expr(toks: List[Tok], pos: Int) -> EvalResult
+{
+  let r = eval_term(toks, pos)
+  match r {
+    VErr => { return VErr() }
+    VOk(v) => {
+      var acc = v
+      var cur_pos = pos
+      var done = false
+      while not done {
+        if cur_pos >= len(toks) { done = true }
+        else {
+          match toks[cur_pos] {
+            Op(op) => {
+              if op == "+" or op == "-" {
+                let r2 = eval_term(toks, cur_pos + 1)
+                match r2 {
+                  VErr => { return VErr() }
+                  VOk(v2) => {
+                    if op == "+" { acc = acc + v2 } else { acc = acc - v2 }
+                    cur_pos = cur_pos + 1
+                    // advance past term
+                    let adv = skip_term(toks, cur_pos)
+                    cur_pos = adv
+                  }
+                }
+              } else {
+                done = true
+              }
+            }
+            _ => { done = true }
+          }
+        }
+      }
+      return VOk(acc)
+    }
+  }
+}
+
+fn skip_term(toks: List[Tok], pos: Int) -> Int
+{
+  // skip one term's worth of tokens (unary atoms / parens)
+  var p = pos
+  var done = false
+  while not done and p < len(toks) {
+    match toks[p] {
+      Op(op) => {
+        if op == "+" or op == "-" {
+          // could be unary or binary; ambiguous, but for skipping we just consume
+          p = p + 1
+        } else {
+          done = true
+        }
+      }
+      Num(_) => { p = p + 1 }
+      LParen() => {
+        var depth = 1
+        p = p + 1
+        while p < len(toks) and depth > 0 {
+          match toks[p] {
+            LParen() => { depth = depth + 1 }
+            RParen() => { depth = depth - 1 }
+            _ => {}
+          }
+          p = p + 1
+        }
+      }
+      RParen() => { done = true }
+    }
+  }
+  return p
+}
+
+fn eval_term(toks: List[Tok], pos: Int) -> EvalResult
+{
+  let r = eval_unary(toks, pos)
+  match r {
+    VErr => { return VErr() }
+    VOk(v) => {
+      var acc = v
+      var cur_pos = pos
+      var done = false
+      while not done {
+        if cur_pos >= len(toks) { done = true }
+        else {
+          match toks[cur_pos] {
+            Op(op) => {
+              if op == "*" or op == "/" or op == "%" {
+                let r2 = eval_unary(toks, cur_pos + 1)
+                match r2 {
+                  VErr => { return VErr() }
+                  VOk(v2) => {
+                    if op == "*" {
+                      acc = acc * v2
+                    } else if op == "/" {
+                      if v2 == 0 { return VErr() }
+                      acc = quot(acc, v2)
+                    } else {
+                      if v2 == 0 { return VErr() }
+                      acc = rem(acc, v2)
+                    }
+                    cur_pos = cur_pos + 1
+                    let adv = skip_unary(toks, cur_pos)
+                    cur_pos = adv
+                  }
+                }
+              } else {
+                done = true
+              }
+            }
+            _ => { done = true }
+          }
+        }
+      }
+      return VOk(acc)
+    }
+  }
+}
+
+fn skip_unary(toks: List[Tok], pos: Int) -> Int
+{
+  var p = pos
+  var done = false
+  while not done and p < len(toks) {
+    match toks[p] {
+      Op(op) => {
+        if op == "-" or op == "+" {
+          p = p + 1
+        } else {
+          done = true
+        }
+      }
+      Num(_) => { p = p + 1; done = true }
+      LParen() => {
+        var depth = 1
+        p = p + 1
+        while p < len(toks) and depth > 0 {
+          match toks[p] {
+            LParen() => { depth = depth + 1 }
+            RParen() => { depth = depth - 1 }
+            _ => {}
+          }
+          p = p + 1
+        }
+        done = true
+      }
+      RParen() => { done = true }
+    }
+  }
+  return p
+}
+
+fn eval_unary(toks: List[Tok], pos: Int) -> EvalResult
+{
+  if pos >= len(toks) { return VErr() }
+  match toks[pos] {
+    Op(op) => {
+      if op == "-" {
+        let r = eval_unary(toks, pos + 1)
+        match r {
+          VErr => { return VErr() }
+          VOk(v) => { return VOk(0 - v) }
+        }
+      }
+      return VErr()
+    }
+    _ => { return eval_atom(toks, pos) }
+  }
+}
+
+fn eval_atom(toks: List[Tok], pos: Int) -> EvalResult
+{
+  if pos >= len(toks) { return VErr() }
+  match toks[pos] {
+    Num(v) => { return VOk(v) }
+    LParen() => {
+      let r = eval_expr(toks, pos + 1)
+      match r {
+        VErr => { return VErr() }
+        VOk(v) => {
+          if pos + 1 >= len(toks) { return VErr() }
+          // find matching paren: trust parse succeeded earlier
+          return VOk(v)
+        }
+      }
+    }
+    _ => { return VErr() }
+  }
+}
+
+fn process_line(line: Str) -> Str
+{
+  let toks_opt = tokenize(line)
+  match toks_opt {
+    None => { return "ERR parse" }
+    Some(toks) => {
+      if len(toks) == 0 { return "ERR parse" }
+      let pr = parse_expr(toks, 0)
+      match pr {
+        PErr => { return "ERR parse" }
+        POk(t, p) => {
+          if p != len(toks) { return "ERR parse" }
+          // syntax ok, now evaluate
+          let er = eval_full(toks)
+          match er {
+            VErr => { return "ERR div0" }
+            VOk(v) => { return str(v) }
+          }
+        }
+      }
+    }
+  }
+}
+
+fn eval_full(toks: List[Tok]) -> EvalResult
+{
+  // walk tokens evaluating with precedence via recursive descent
+  let r = eval_expr_full(toks, 0)
+  match r {
+    VErr => { return VErr() }
+    VOk(v) => { return VOk(v) }
+  }
+}
+
+fn eval_expr_full(toks: List[Tok], pos: Int) -> EvalResult
+{
+  let r = eval_term_full(toks, pos)
+  match r {
+    VErr => { return VErr() }
+    VOk(v) => {
+      var acc = v
+      var p = pos
+      // advance past first term
+      p = skip_term_full(toks, p)
+      var done = false
+      while not done and p < len(toks) {
+        match toks[p] {
+          Op(op) => {
+            if op == "+" or op == "-" {
+              let r2 = eval_term_full(toks, p + 1)
+              match r2 {
+                VErr => { return VErr() }
+                VOk(v2) => {
+                  if op == "+" { acc = acc + v2 } else { acc = acc - v2 }
+                  p = skip_term_full(toks, p + 1)
+                }
+              }
+            } else {
+              done = true
+            }
+          }
+          _ => { done = true }
+        }
+      }
+      return VOk(acc)
+    }
+  }
+}
+
+fn skip_term_full(toks: List[Tok], pos: Int) -> Int
+{
+  var p = pos
+  var done = false
+  while not done and p < len(toks) {
+    match toks[p] {
+      Op(op) => {
+        if op == "-" or op == "+" {
+          p = p + 1
+        } else {
+          done = true
+        }
+      }
+      Num(_) => { p = p + 1; done = true }
+      LParen() => {
+        var depth = 1
+        p = p + 1
+        while p < len(toks) and depth > 0 {
+          match toks[p] {
+            LParen() => { depth = depth + 1 }
+            RParen() => { depth = depth - 1 }
+            _ => {}
+          }
+          p = p + 1
+        }
+        done = true
+      }
+      RParen() => { done = true }
+    }
+  }
+  return p
+}
+
+fn eval_term_full(toks: List[Tok], pos: Int) -> EvalResult
+{
+  let r = eval_unary_full(toks, pos)
+  match r {
+    VErr => { return VErr() }
+    VOk(v) => {
+      var acc = v
+      var p = pos
+      p = skip_unary_full(toks, p)
+      var done = false
+      while not done and p < len(toks) {
+        match toks[p] {
+          Op(op) => {
+            if op == "*" or op == "/" or op == "%" {
+              let r2 = eval_unary_full(toks, p + 1)
+              match r2 {
+                VErr => { return VErr() }
+                VOk(v2) => {
+                  if op == "*" {
+                    acc = acc * v2
+                  } else if op == "/" {
+                    if v2 == 0 { return VErr() }
+                    acc = quot(acc, v2)
+                  } else {
+                    if v2 == 0 { return VErr() }
+                    acc = rem(acc, v2)
+                  }
+                  p = skip_unary_full(toks, p + 1)
+                }
+              }
+            } else {
+              done = true
+            }
+          }
+          _ => { done = true }
+        }
+      }
+      return VOk(acc)
+    }
+  }
+}
+
+fn skip_unary_full(toks: List[Tok], pos: Int) -> Int
+{
+  var p = pos
+  var done = false
+  while not done and p < len(toks) {
+    match toks[p] {
+      Op(op) => {
+        if op == "-" or op == "+" {
+          p = p + 1
+        } else {
+          done = true
+        }
+      }
+      Num(_) => { p = p + 1; done = true }
+      LParen() => {
+        var depth = 1
+        p = p + 1
+        while p < len(toks) and depth > 0 {
+          match toks[p] {
+            LParen() => { depth = depth + 1 }
+            RParen() => { depth = depth - 1 }
+            _ => {}
+          }
+          p = p + 1
+        }
+        done = true
+      }
+      RParen() => { done = true }
+    }
+  }
+  return p
+}
+
+fn eval_unary_full(toks: List[Tok], pos: Int) -> EvalResult
+{
+  if pos >= len(toks) { return VErr() }
+  match toks[pos] {
+    Op(op) => {
+      if op == "-" {
+        let r = eval_unary_full(toks, pos + 1)
+        match r {
+          VErr => { return VErr() }
+          VOk(v) => { return VOk(0 - v) }
+        }
+      }
+      return VErr()
+    }
+    _ => { return eval_atom_full(toks, pos) }
+  }
+}
+
+fn eval_atom_full(toks: List[Tok], pos: Int) -> EvalResult
+{
+  if pos >= len(toks) { return VErr() }
+  match toks[pos] {
+    Num(v) => { return VOk(v) }
+    LParen() => {
+      let r = eval_expr_full(toks, pos + 1)
+      match r {
+        VErr => { return VErr() }
+        VOk(v) => { return VOk(v) }
+      }
+    }
+    _ => { return VErr() }
+  }
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    let t = trim(line)
+    if len(t) > 0 {
+      print(process_line(t))
+    }
+  }
+}

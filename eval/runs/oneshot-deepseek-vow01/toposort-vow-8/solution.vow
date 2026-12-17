@@ -1,0 +1,73 @@
+fn main() io {
+  let lines = read_lines()
+  var deps: Map[Str, List[Str]] = {}
+  var names: Map[Str, Bool] = {}
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 { continue }
+    let colon = find(t, ":")
+    if colon < 0 { continue }
+    let name = trim(slice(t, 0, colon))
+    let rest = trim(slice(t, colon + 1, len(t)))
+    if len(name) == 0 { continue }
+    if !has(names, name) { names[name] = true }
+    if !has(deps, name) { deps[name] = [] }
+    if len(rest) > 0 {
+      let parts = words(rest)
+      for p in parts {
+        if !has(names, p) { names[p] = true }
+        if !has(deps, p) { deps[p] = [] }
+        let cur = deps[name]
+        if !contains(cur, p) {
+          push(cur, p)
+        }
+      }
+    }
+  }
+
+  // indeg[n] = number of dependencies of n that are not yet emitted.
+  var indeg: Map[Str, Int] = {}
+  for n in keys(names) {
+    indeg[n] = 0
+  }
+  for n in keys(deps) {
+    indeg[n] = len(deps[n])
+  }
+
+  var result: List[Str] = []
+  var done: Map[Str, Bool] = {}
+  let remaining = len(names)
+  while len(result) < remaining {
+    var best: Opt[Str] = None
+    for n in keys(names) {
+      if has(done, n) { continue }
+      if get_or(indeg, n, 0) == 0 {
+        match best {
+          None => { best = Some(n) }
+          Some(b) => { if n < b { best = Some(n) } }
+        }
+      }
+    }
+    match best {
+      None => {
+        print("CYCLE")
+        return
+      }
+      Some(b) => {
+        push(result, b)
+        done[b] = true
+        // b is now satisfied; any task depending on b loses one dependency.
+        for n in keys(deps) {
+          if has(done, n) { continue }
+          if contains(deps[n], b) {
+            indeg[n] = get_or(indeg, n, 0) - 1
+          }
+        }
+      }
+    }
+  }
+
+  for r in result {
+    print(r)
+  }
+}

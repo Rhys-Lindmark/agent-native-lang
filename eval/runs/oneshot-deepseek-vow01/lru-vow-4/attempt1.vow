@@ -1,0 +1,59 @@
+type Entry = {key: Str, val: Str}
+
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 { return }
+  let cap_opt = parse_int(lines[0])
+  var cap = 0
+  match cap_opt {
+    Some(c) => { cap = c }
+    None => { return }
+  }
+  var order: List[Entry] = []
+  var idx = 1
+  while idx < len(lines) {
+    let line = trim(lines[idx])
+    idx = idx + 1
+    if len(line) == 0 { continue }
+    let parts = words(line)
+    if len(parts) == 0 { continue }
+    let cmd = parts[0]
+    if cmd == "GET" {
+      if len(parts) < 2 { continue }
+      let k = parts[1]
+      let found = find_entry(order, k)
+      if found < 0 {
+        print("-1")
+      } else {
+        let e = order[found]
+        remove_at(order, found)
+        push(order, e)
+        print(e.val)
+      }
+    } else if cmd == "PUT" {
+      if len(parts) < 3 { continue }
+      let k = parts[1]
+      let v = parts[2]
+      if cap == 0 {
+        continue
+      }
+      let found = find_entry(order, k)
+      if found >= 0 {
+        remove_at(order, found)
+      }
+      push(order, {key: k, val: v})
+      while len(order) > cap {
+        remove_at(order, 0)
+      }
+    }
+  }
+}
+
+fn find_entry(xs: List[Entry], k: Str) -> Int {
+  var i = 0
+  while i < len(xs) {
+    if xs[i].key == k { return i }
+    i = i + 1
+  }
+  return -1
+}

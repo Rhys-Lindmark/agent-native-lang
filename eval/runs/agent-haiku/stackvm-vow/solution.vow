@@ -1,0 +1,241 @@
+// Stack-machine interpreter (see spec.md).
+
+type Instr = {op: Str, arg: Int, dest: Int}
+type Prog = {err: Str, code: List[Instr]}
+
+// ASCII identifier: letter or underscore, then letters, digits, underscores.
+fn is_ident(s: Str) -> Bool {
+  let cs = chars(s)
+  if len(cs) == 0 { return false }
+  var i = 0
+  while i < len(cs) {
+    let c = ord(cs[i])
+    let alpha = (c >= 97 and c <= 122) or (c >= 65 and c <= 90) or c == 95
+    let digit = c >= 48 and c <= 57
+    if not (alpha or (i > 0 and digit)) { return false }
+    i = i + 1
+  }
+  return true
+}
+
+// Optional leading '-' followed by one or more ASCII digits.
+fn is_int_text(s: Str) -> Bool {
+  let cs = chars(s)
+  var i = 0
+  if len(cs) > 0 and cs[0] == "-" { i = 1 }
+  if i >= len(cs) { return false }
+  while i < len(cs) {
+    let c = ord(cs[i])
+    if c < 48 or c > 57 { return false }
+    i = i + 1
+  }
+  return true
+}
+
+// Value of a string already accepted by is_int_text (exact, unbounded).
+fn int_of(s: Str) -> Int {
+  let cs = chars(s)
+  var i = 0
+  var neg = false
+  var v = 0
+  if len(cs) > 0 and cs[0] == "-" {
+    neg = true
+    i = 1
+  }
+  while i < len(cs) {
+    v = v * 10 + ord(cs[i]) - 48
+    i = i + 1
+  }
+  if neg { return 0 - v }
+  return v
+}
+
+// Number of operands, or -1 for an unknown opcode.
+fn arity(op: Str) -> Int {
+  if op == "push" or op == "jmp" or op == "jz" or op == "call" { return 1 }
+  if op == "add" or op == "sub" or op == "mul" or op == "div" or op == "mod" or op == "lt" or op == "eq" or op == "dup" or op == "swap" or op == "over" or op == "drop" or op == "print" or op == "ret" or op == "halt" { return 0 }
+  return -1
+}
+
+// Strip a '#' comment and surrounding whitespace.
+fn clean(line: Str) -> Str {
+  let h = find(line, "#")
+  var s = line
+  if h >= 0 { s = slice(line, 0, h) }
+  return trim(s)
+}
+
+fn b2i(b: Bool) -> Int {
+  if b { return 1 }
+  return 0
+}
+
+// Pure arithmetic/comparison for the binary opcodes (b is already checked non-zero for div/mod).
+fn arith(op: Str, a: Int, b: Int) -> Int {
+  if op == "add" { return a + b }
+  if op == "sub" { return a - b }
+  if op == "mul" { return a * b }
+  if op == "div" { return quot(a, b) }
+  if op == "mod" { return rem(a, b) }
+  if op == "lt" { return b2i(a < b) }
+  return b2i(a == b)
+}
+
+// Returns "" if the instruction is valid, else the error line.
+fn line_error(raw: Str, labels: Map[Str, Int]) -> Str {
+  let ws = words(raw)
+  if len(ws) == 0 { return "ERR bad instruction" }
+  let op = ws[0]
+  let k = arity(op)
+  if k < 0 or len(ws) - 1 != k { return "ERR bad instruction" }
+  if op == "push" {
+    if is_int_text(ws[1]) { return "" }
+    return "ERR bad instruction"
+  }
+  if k == 1 and not has(labels, ws[1]) { return "ERR unknown label" }
+  return ""
+}
+
+// Build an instruction from a line already known to be valid.
+fn build(raw: Str, labels: Map[Str, Int]) -> Instr {
+  let ws = words(raw)
+  let op = ws[0]
+  if op == "push" { return {op: op, arg: int_of(ws[1]), dest: 0} }
+  if len(ws) == 2 { return {op: op, arg: 0, dest: labels[ws[1]]} }
+  return {op: op, arg: 0, dest: 0}
+}
+
+fn bad(e: Str) -> Prog {
+  let empty: List[Instr] = []
+  return {err: e, code: empty}
+}
+
+fn compile(lines: List[Str]) -> Prog {
+  let labels: Map[Str, Int] = {}
+  let raw: List[Str] = []
+  // Pass 1: collect labels (duplicate check over the whole program) and instruction lines.
+  for line in lines {
+    let s = clean(line)
+    if s != "" {
+      if ends_with(s, ":") and is_ident(slice(s, 0, len(s) - 1)) {
+        let name = slice(s, 0, len(s) - 1)
+        if has(labels, name) { return bad("ERR duplicate label") }
+        labels[name] = len(raw)
+      } else {
+        push(raw, s)
+      }
+    }
+  }
+  // Pass 2: validate instructions in order, then build them.
+  for r in raw {
+    let e = line_error(r, labels)
+    if e != "" { return bad(e) }
+  }
+  let code: List[Instr] = []
+  for r in raw {
+    push(code, build(r, labels))
+  }
+  return {err: "", code: code}
+}
+
+fn run(code: List[Instr]) io {
+  let n = len(code)
+  var stack: List[Int] = []
+  var calls: List[Int] = []
+  var pc = 0
+  var steps = 0
+  var err = ""
+  while pc < n and err == "" {
+    if steps >= 100000 {
+      err = "ERR step limit"
+    } else {
+      steps = steps + 1
+      let ins = code[pc]
+      let op = ins.op
+      pc = pc + 1
+      if op == "push" {
+        push(stack, ins.arg)
+      } else if op == "add" or op == "sub" or op == "mul" or op == "div" or op == "mod" or op == "lt" or op == "eq" {
+        if len(stack) < 2 {
+          err = "ERR stack underflow"
+        } else {
+          let b = pop(stack)
+          let a = pop(stack)
+          if (op == "div" or op == "mod") and b == 0 {
+            err = "ERR division by zero"
+          } else {
+            push(stack, arith(op, a, b))
+          }
+        }
+      } else if op == "dup" {
+        if len(stack) < 1 {
+          err = "ERR stack underflow"
+        } else {
+          push(stack, stack[len(stack) - 1])
+        }
+      } else if op == "swap" {
+        if len(stack) < 2 {
+          err = "ERR stack underflow"
+        } else {
+          let b = pop(stack)
+          let a = pop(stack)
+          push(stack, b)
+          push(stack, a)
+        }
+      } else if op == "over" {
+        if len(stack) < 2 {
+          err = "ERR stack underflow"
+        } else {
+          push(stack, stack[len(stack) - 2])
+        }
+      } else if op == "drop" {
+        if len(stack) < 1 {
+          err = "ERR stack underflow"
+        } else {
+          pop(stack)
+        }
+      } else if op == "print" {
+        if len(stack) < 1 {
+          err = "ERR stack underflow"
+        } else {
+          print(pop(stack))
+        }
+      } else if op == "jmp" {
+        pc = ins.dest
+      } else if op == "jz" {
+        if len(stack) < 1 {
+          err = "ERR stack underflow"
+        } else {
+          let v = pop(stack)
+          if v == 0 { pc = ins.dest }
+        }
+      } else if op == "call" {
+        if len(calls) >= 1000 {
+          err = "ERR call depth"
+        } else {
+          push(calls, pc)
+          pc = ins.dest
+        }
+      } else if op == "ret" {
+        if len(calls) == 0 {
+          err = "ERR return without call"
+        } else {
+          pc = pop(calls)
+        }
+      } else {
+        // halt
+        pc = n
+      }
+    }
+  }
+  if err != "" { print(err) }
+}
+
+fn main() io {
+  let p = compile(read_lines())
+  if p.err != "" {
+    print(p.err)
+  } else {
+    run(p.code)
+  }
+}

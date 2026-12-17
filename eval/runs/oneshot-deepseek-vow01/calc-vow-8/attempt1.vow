@@ -1,0 +1,408 @@
+// Tokenizer and parser for integer arithmetic expressions.
+
+type Tok = Num(Int) | Plus | Minus | Star | Slash | Percent | LParen | RParen | Eof
+
+fn tokenize(s: Str) -> Opt[List[Tok]]
+  ensures is_some(result) or not is_some(result)
+{
+  let toks: List[Tok] = []
+  let cs = chars(s)
+  var i = 0
+  let n = len(cs)
+  while i < n {
+    let c = cs[i]
+    if c == " " {
+      i = i + 1
+    } else if c == "+" {
+      push(toks, Plus())
+      i = i + 1
+    } else if c == "-" {
+      push(toks, Minus())
+      i = i + 1
+    } else if c == "*" {
+      push(toks, Star())
+      i = i + 1
+    } else if c == "/" {
+      push(toks, Slash())
+      i = i + 1
+    } else if c == "%" {
+      push(toks, Percent())
+      i = i + 1
+    } else if c == "(" {
+      push(toks, LParen())
+      i = i + 1
+    } else if c == ")" {
+      push(toks, RParen())
+      i = i + 1
+    } else if is_digit(c) {
+      var v = 0
+      while i < n and is_digit(cs[i]) {
+        v = v * 10 + (ord(cs[i]) - ord("0"))
+        i = i + 1
+      }
+      push(toks, Num(v))
+    } else {
+      return None
+    }
+  }
+  push(toks, Eof())
+  return Some(toks)
+}
+
+// Parser state: index into token list.
+// We return Opt[List[Int]] where the list holds the single parsed value,
+// or None for a parse error. Actually we return Opt[Int] but need to
+// thread the position. We'll use a record-like approach with a var list.
+
+// Simpler: parse with explicit position passed around via a mutable box.
+type Pos = {i: Int}
+
+fn parse_expr(toks: List[Tok], p: Pos) -> Opt[Int]
+  requires p.i >= 0
+{
+  let t = parse_term(toks, p)
+  if not is_some(t) { return None }
+  var acc = unwrap_or(t, 0)
+  while true {
+    let tk = toks[p.i]
+    match tk {
+      Plus(_) => {
+        p.i = p.i + 1
+        let r = parse_term(toks, p)
+        if not is_some(r) { return None }
+        acc = acc + unwrap_or(r, 0)
+      }
+      Minus(_) => {
+        p.i = p.i + 1
+        let r = parse_term(toks, p)
+        if not is_some(r) { return None }
+        acc = acc - unwrap_or(r, 0)
+      }
+      _ => { return Some(acc) }
+    }
+  }
+  return Some(acc)
+}
+
+fn parse_term(toks: List[Tok], p: Pos) -> Opt[Int]
+  requires p.i >= 0
+{
+  let u = parse_unary(toks, p)
+  if not is_some(u) { return None }
+  var acc = unwrap_or(u, 0)
+  while true {
+    let tk = toks[p.i]
+    match tk {
+      Star(_) => {
+        p.i = p.i + 1
+        let r = parse_unary(toks, p)
+        if not is_some(r) { return None }
+        acc = acc * unwrap_or(r, 0)
+      }
+      Slash(_) => {
+        p.i = p.i + 1
+        let r = parse_unary(toks, p)
+        if not is_some(r) { return None }
+        let d = unwrap_or(r, 0)
+        if d == 0 { return None }
+        acc = quot(acc, d)
+      }
+      Percent(_) => {
+        p.i = p.i + 1
+        let r = parse_unary(toks, p)
+        if not is_some(r) { return None }
+        let d = unwrap_or(r, 0)
+        if d == 0 { return None }
+        acc = rem(acc, d)
+      }
+      _ => { return Some(acc) }
+    }
+  }
+  return Some(acc)
+}
+
+fn parse_unary(toks: List[Tok], p: Pos) -> Opt[Int]
+  requires p.i >= 0
+{
+  let tk = toks[p.i]
+  match tk {
+    Minus(_) => {
+      p.i = p.i + 1
+      let r = parse_unary(toks, p)
+      if not is_some(r) { return None }
+      return Some(-unwrap_or(r, 0))
+    }
+    _ => { return parse_atom(toks, p) }
+  }
+}
+
+fn parse_atom(toks: List[Tok], p: Pos) -> Opt[Int]
+  requires p.i >= 0
+{
+  let tk = toks[p.i]
+  match tk {
+    Num(v) => {
+      p.i = p.i + 1
+      return Some(v)
+    }
+    LParen(_) => {
+      p.i = p.i + 1
+      let r = parse_expr(toks, p)
+      if not is_some(r) { return None }
+      let tk2 = toks[p.i]
+      match tk2 {
+        RParen(_) => {
+          p.i = p.i + 1
+          return r
+        }
+        _ => { return None }
+      }
+    }
+    _ => { return None }
+  }
+}
+
+// Evaluate one line. Returns Opt[Int] where None means parse error.
+// Division by zero is handled by returning a special marker; we'll
+// use a union result.
+type Res = Ok(Int) | ParseErr | Div0
+
+fn eval_line(s: Str) -> Res {
+  let ts = tokenize(s)
+  if not is_some(ts) { return ParseErr() }
+  let toks = unwrap_or(ts, [])
+  let p = {i: 0}
+  // First check syntax fully by parsing; division by zero detected during parse.
+  // But we need to distinguish parse error from div0. Since parse returns None
+  // for both, we need a separate check. Do a two-pass: first a pure syntax
+  // check (no div), then evaluate.
+  let syn = check_syntax(toks, p)
+  if not syn { return ParseErr() }
+  // Syntax ok; now evaluate.
+  let p2 = {i: 0}
+  let ev = eval_expr(toks, p2)
+  match ev {
+    EvalOk(v) => { return Ok(v) }
+    EvalDiv0() => { return Div0() }
+    EvalErr() => { return ParseErr() }
+  }
+}
+
+// Syntax-only parser (ignores division by zero).
+fn check_syntax(toks: List[Tok], p: Pos) -> Bool
+  requires p.i >= 0
+{
+  let r = syn_expr(toks, p)
+  if not r { return false }
+  let tk = toks[p.i]
+  match tk {
+    Eof(_) => { return true }
+    _ => { return false }
+  }
+}
+
+fn syn_expr(toks: List[Tok], p: Pos) -> Bool
+  requires p.i >= 0
+{
+  if not syn_term(toks, p) { return false }
+  while true {
+    let tk = toks[p.i]
+    match tk {
+      Plus(_) => { p.i = p.i + 1; if not syn_term(toks, p) { return false } }
+      Minus(_) => { p.i = p.i + 1; if not syn_term(toks, p) { return false } }
+      _ => { return true }
+    }
+  }
+  return true
+}
+
+fn syn_term(toks: List[Tok], p: Pos) -> Bool
+  requires p.i >= 0
+{
+  if not syn_unary(toks, p) { return false }
+  while true {
+    let tk = toks[p.i]
+    match tk {
+      Star(_) => { p.i = p.i + 1; if not syn_unary(toks, p) { return false } }
+      Slash(_) => { p.i = p.i + 1; if not syn_unary(toks, p) { return false } }
+      Percent(_) => { p.i = p.i + 1; if not syn_unary(toks, p) { return false } }
+      _ => { return true }
+    }
+  }
+  return true
+}
+
+fn syn_unary(toks: List[Tok], p: Pos) -> Bool
+  requires p.i >= 0
+{
+  let tk = toks[p.i]
+  match tk {
+    Minus(_) => { p.i = p.i + 1; return syn_unary(toks, p) }
+    _ => { return syn_atom(toks, p) }
+  }
+}
+
+fn syn_atom(toks: List[Tok], p: Pos) -> Bool
+  requires p.i >= 0
+{
+  let tk = toks[p.i]
+  match tk {
+    Num(_) => { p.i = p.i + 1; return true }
+    LParen(_) => {
+      p.i = p.i + 1
+      if not syn_expr(toks, p) { return false }
+      let tk2 = toks[p.i]
+      match tk2 {
+        RParen(_) => { p.i = p.i + 1; return true }
+        _ => { return false }
+      }
+    }
+    _ => { return false }
+  }
+}
+
+// Evaluation with div0 detection.
+type Ev = EvalOk(Int) | EvalDiv0 | EvalErr
+
+fn eval_expr(toks: List[Tok], p: Pos) -> Ev
+  requires p.i >= 0
+{
+  let t = eval_term(toks, p)
+  let tv = match t { EvalOk(v) => v, _ => 0 }
+  match t {
+    EvalOk(_) => {}
+    _ => { return t }
+  }
+  var acc = tv
+  while true {
+    let tk = toks[p.i]
+    match tk {
+      Plus(_) => {
+        p.i = p.i + 1
+        let r = eval_term(toks, p)
+        match r {
+          EvalOk(rv) => { acc = acc + rv }
+          _ => { return r }
+        }
+      }
+      Minus(_) => {
+        p.i = p.i + 1
+        let r = eval_term(toks, p)
+        match r {
+          EvalOk(rv) => { acc = acc - rv }
+          _ => { return r }
+        }
+      }
+      _ => { return EvalOk(acc) }
+    }
+  }
+  return EvalOk(acc)
+}
+
+fn eval_term(toks: List[Tok], p: Pos) -> Ev
+  requires p.i >= 0
+{
+  let u = eval_unary(toks, p)
+  let uv = match u { EvalOk(v) => v, _ => 0 }
+  match u {
+    EvalOk(_) => {}
+    _ => { return u }
+  }
+  var acc = uv
+  while true {
+    let tk = toks[p.i]
+    match tk {
+      Star(_) => {
+        p.i = p.i + 1
+        let r = eval_unary(toks, p)
+        match r {
+          EvalOk(rv) => { acc = acc * rv }
+          _ => { return r }
+        }
+      }
+      Slash(_) => {
+        p.i = p.i + 1
+        let r = eval_unary(toks, p)
+        match r {
+          EvalOk(rv) => {
+            if rv == 0 { return EvalDiv0() }
+            acc = quot(acc, rv)
+          }
+          _ => { return r }
+        }
+      }
+      Percent(_) => {
+        p.i = p.i + 1
+        let r = eval_unary(toks, p)
+        match r {
+          EvalOk(rv) => {
+            if rv == 0 { return EvalDiv0() }
+            acc = rem(acc, rv)
+          }
+          _ => { return r }
+        }
+      }
+      _ => { return EvalOk(acc) }
+    }
+  }
+  return EvalOk(acc)
+}
+
+fn eval_unary(toks: List[Tok], p: Pos) -> Ev
+  requires p.i >= 0
+{
+  let tk = toks[p.i]
+  match tk {
+    Minus(_) => {
+      p.i = p.i + 1
+      let r = eval_unary(toks, p)
+      match r {
+        EvalOk(rv) => { return EvalOk(-rv) }
+        _ => { return r }
+      }
+    }
+    _ => { return eval_atom(toks, p) }
+  }
+}
+
+fn eval_atom(toks: List[Tok], p: Pos) -> Ev
+  requires p.i >= 0
+{
+  let tk = toks[p.i]
+  match tk {
+    Num(v) => {
+      p.i = p.i + 1
+      return EvalOk(v)
+    }
+    LParen(_) => {
+      p.i = p.i + 1
+      let r = eval_expr(toks, p)
+      match r {
+        EvalOk(rv) => {
+          let tk2 = toks[p.i]
+          match tk2 {
+            RParen(_) => { p.i = p.i + 1; return EvalOk(rv) }
+            _ => { return EvalErr() }
+          }
+        }
+        _ => { return r }
+      }
+    }
+    _ => { return EvalErr() }
+  }
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    if trim(line) == "" {
+      continue
+    }
+    let r = eval_line(line)
+    match r {
+      Ok(v) => { print(str(v)) }
+      ParseErr(_) => { print("ERR parse") }
+      Div0(_) => { print("ERR div0") }
+    }
+  }
+}

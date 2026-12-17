@@ -1,0 +1,24 @@
+fn main() io {
+  let lines = read_lines()
+  let xs: List[Int] = []
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 { continue }
+    match parse_int(t) {
+      Some(v) => push(xs, v),
+      None => {}
+    }
+  }
+
+  var total = 0
+  var best = 0
+  var running = 0
+  for x in xs {
+    total = total + x
+    running = running + x
+    if running > best { best = running }
+  }
+
+  print(total)
+  print(best)
+}

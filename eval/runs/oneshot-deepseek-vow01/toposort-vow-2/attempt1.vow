@@ -1,0 +1,79 @@
+fn main() io {
+  let lines = read_lines()
+  // Build graph
+  var names: List[Str] = []
+  var deps: Map[Str, List[Str]] = {}
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 { continue }
+    let colon = find(t, ":")
+    let name = trim(slice(t, 0, colon))
+    let rest = slice(t, colon + 1, len(t))
+    let ds = words(rest)
+    if !has(deps, name) {
+      deps[name] = []
+      push(names, name)
+    }
+    let cur = get_or(deps, name, [])
+    for d in ds {
+      if !contains(cur, d) {
+        push(cur, d)
+      }
+      if !has(deps, d) {
+        deps[d] = []
+        push(names, d)
+      }
+    }
+    deps[name] = cur
+  }
+
+  // Kahn's algorithm with lexicographic tie-breaking
+  // indegree[v] = number of deps of v
+  var indeg: Map[Str, Int] = {}
+  // reverse edges: dep -> list of dependents
+  var rev: Map[Str, List[Str]] = {}
+  for n in names {
+    indeg[n] = 0
+    rev[n] = []
+  }
+  for n in names {
+    for d in get_or(deps, n, []) {
+      indeg[n] = indeg[n] + 1
+      let r = get_or(rev, d, [])
+      push(r, n)
+      rev[d] = r
+    }
+  }
+
+  var ready: List[Str] = []
+  for n in names {
+    if indeg[n] == 0 {
+      push(ready, n)
+    }
+  }
+  sort(ready)
+
+  var out: List[Str] = []
+  while len(ready) > 0 {
+    // pop smallest (ready is sorted; take first)
+    let cur = ready[0]
+    remove_at(ready, 0)
+    push(out, cur)
+    let dependents = get_or(rev, cur, [])
+    for v in dependents {
+      indeg[v] = indeg[v] - 1
+      if indeg[v] == 0 {
+        push(ready, v)
+        sort(ready)
+      }
+    }
+  }
+
+  if len(out) != len(names) {
+    print("CYCLE")
+  } else {
+    for n in out {
+      print(n)
+    }
+  }
+}

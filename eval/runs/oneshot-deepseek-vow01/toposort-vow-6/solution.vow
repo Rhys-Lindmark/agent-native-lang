@@ -1,0 +1,77 @@
+fn main() io {
+  let lines = read_lines()
+  var deps: Map[Str, List[Str]] = {}
+  var order: List[Str] = []
+
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 { continue }
+    let colon = find(t, ":")
+    if colon < 0 { continue }
+    let name = trim(slice(t, 0, colon))
+    let rest = trim(slice(t, colon + 1, len(t)))
+    let ds = words(rest)
+    if !has(deps, name) {
+      deps[name] = []
+      push(order, name)
+    }
+    let cur = get_or(deps, name, [])
+    for d in ds {
+      if !contains(cur, d) { push(cur, d) }
+      if !has(deps, d) {
+        deps[d] = []
+        push(order, d)
+      }
+    }
+  }
+
+  let n = len(order)
+  let sorted_names = sort(order)
+
+  var indeg: Map[Str, Int] = {}
+  var dependents: Map[Str, List[Str]] = {}
+  for name in sorted_names {
+    indeg[name] = 0
+    dependents[name] = []
+  }
+  for name in sorted_names {
+    let ds = get_or(deps, name, [])
+    for d in ds {
+      indeg[name] = get_or(indeg, name, 0) + 1
+      let lst = get_or(dependents, d, [])
+      push(lst, name)
+      dependents[d] = lst
+    }
+  }
+
+  var result: List[Str] = []
+  var remaining = n
+  while remaining > 0 {
+    var found: Opt[Str] = None
+    for name in sorted_names {
+      if get_or(indeg, name, -1) == 0 {
+        found = Some(name)
+        break
+      }
+    }
+    match found {
+      None => {
+        print("CYCLE")
+        return
+      }
+      Some(x) => {
+        push(result, x)
+        indeg[x] = -1
+        remaining = remaining - 1
+        let outs = get_or(dependents, x, [])
+        for y in outs {
+          indeg[y] = get_or(indeg, y, 0) - 1
+        }
+      }
+    }
+  }
+
+  for name in result {
+    print(name)
+  }
+}

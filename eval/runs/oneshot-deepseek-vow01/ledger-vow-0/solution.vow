@@ -1,0 +1,78 @@
+fn main() io {
+  var balances: Map[Str, Int] = {}
+  var total = 0
+  let lines = read_lines()
+  for line in lines {
+    let parts = words(line)
+    if len(parts) == 0 { continue }
+    let cmd = parts[0]
+    if cmd == "OPEN" {
+      let name = parts[1]
+      if has(balances, name) {
+        print("ERR exists")
+      } else {
+        balances[name] = 0
+        print("OK")
+      }
+    } else if cmd == "DEPOSIT" {
+      let name = parts[1]
+      let amt = parse_int(parts[2])
+      if !is_some(amt) {
+        print("ERR amount")
+      } else if unwrap_or(amt, 0) <= 0 {
+        print("ERR amount")
+      } else if !has(balances, name) {
+        print("ERR unknown")
+      } else {
+        balances[name] = balances[name] + unwrap_or(amt, 0)
+        total = total + unwrap_or(amt, 0)
+        print("OK")
+      }
+    } else if cmd == "WITHDRAW" {
+      let name = parts[1]
+      let amt = parse_int(parts[2])
+      if !is_some(amt) {
+        print("ERR amount")
+      } else if unwrap_or(amt, 0) <= 0 {
+        print("ERR amount")
+      } else if !has(balances, name) {
+        print("ERR unknown")
+      } else if unwrap_or(amt, 0) > balances[name] {
+        print("ERR insufficient")
+      } else {
+        balances[name] = balances[name] - unwrap_or(amt, 0)
+        total = total - unwrap_or(amt, 0)
+        print("OK")
+      }
+    } else if cmd == "TRANSFER" {
+      let from = parts[1]
+      let to = parts[2]
+      let amt = parse_int(parts[3])
+      if from == to {
+        print("ERR self")
+      } else if !is_some(amt) {
+        print("ERR amount")
+      } else if unwrap_or(amt, 0) <= 0 {
+        print("ERR amount")
+      } else if !has(balances, from) {
+        print("ERR unknown")
+      } else if !has(balances, to) {
+        print("ERR unknown")
+      } else if unwrap_or(amt, 0) > balances[from] {
+        print("ERR insufficient")
+      } else {
+        balances[from] = balances[from] - unwrap_or(amt, 0)
+        balances[to] = balances[to] + unwrap_or(amt, 0)
+        print("OK")
+      }
+    } else if cmd == "BALANCE" {
+      let name = parts[1]
+      if !has(balances, name) {
+        print("ERR unknown")
+      } else {
+        print(str(balances[name]))
+      }
+    }
+  }
+  print("TOTAL " + str(total))
+}

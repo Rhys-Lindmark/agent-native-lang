@@ -1,0 +1,233 @@
+fn is_digit(c: Str) -> Bool {
+  is_digit(c)
+}
+
+fn parse_int_opt(s: Str) -> Opt[Int] {
+  if len(s) == 0 { return None }
+  var i = 0
+  var neg = false
+  if s[0] == "-" {
+    neg = true
+    i = 1
+    if len(s) == 1 { return None }
+  }
+  var acc = 0
+  while i < len(s) {
+    let c = s[i]
+    if !is_digit(c) { return None }
+    acc = acc * 10 + (ord(c) - ord("0"))
+    i = i + 1
+  }
+  if neg { return Some(0 - acc) }
+  return Some(acc)
+}
+
+fn parse_csv(text: Str) -> Opt[List[List[Str]]] {
+  let n = len(text)
+  var records: List[List[Str]] = []
+  var fields: List[Str] = []
+  var field = ""
+  var in_quotes = false
+  var after_quote = false
+  var field_started = false
+  var i = 0
+  var record_has_content = false
+  var ended_ok = false
+
+  while i < n {
+    let c = text[i]
+    if in_quotes {
+      if c == "\"" {
+        if i + 1 < n && text[i+1] == "\"" {
+          field = field + "\""
+          i = i + 2
+        } else {
+          in_quotes = false
+          after_quote = true
+          i = i + 1
+        }
+      } else {
+        field = field + c
+        i = i + 1
+      }
+    } else if after_quote {
+      if c == "," {
+        push(fields, field)
+        field = ""
+        after_quote = false
+        field_started = false
+        record_has_content = true
+        i = i + 1
+      } else if c == "\n" {
+        push(fields, field)
+        field = ""
+        after_quote = false
+        field_started = false
+        push(records, fields)
+        fields = []
+        record_has_content = false
+        i = i + 1
+      } else {
+        return None
+      }
+    } else {
+      if c == "\"" {
+        if field_started {
+          return None
+        }
+        in_quotes = true
+        field_started = true
+        record_has_content = true
+        i = i + 1
+      } else if c == "," {
+        push(fields, field)
+        field = ""
+        field_started = false
+        record_has_content = true
+        i = i + 1
+      } else if c == "\n" {
+        push(fields, field)
+        field = ""
+        field_started = false
+        if record_has_content || len(fields) > 1 {
+          push(records, fields)
+        } else if len(fields) == 1 && len(fields[0]) > 0 {
+          push(records, fields)
+        }
+        fields = []
+        record_has_content = false
+        i = i + 1
+      } else {
+        field = field + c
+        field_started = true
+        record_has_content = true
+        i = i + 1
+      }
+    }
+  }
+
+  if in_quotes {
+    return None
+  }
+
+  if after_quote || field_started || record_has_content || len(fields) > 0 {
+    push(fields, field)
+    if record_has_content || len(fields) > 1 || (len(fields) == 1 && len(fields[0]) > 0) {
+      push(records, fields)
+    }
+  }
+
+  return Some(records)
+}
+
+fn find_index(xs: List[Str], v: Str) -> Int {
+  var i = 0
+  while i < len(xs) {
+    if xs[i] == v { return i }
+    i = i + 1
+  }
+  return -1
+}
+
+fn main() io {
+  let all = read_all()
+  let lines = split(all, "\n")
+  if len(lines) == 0 {
+    print("ERR")
+    return
+  }
+  let first = lines[0]
+  let parts = split(first, " ")
+  if len(parts) != 2 {
+    print("ERR")
+    return
+  }
+  let gname = parts[0]
+  let vname = parts[1]
+
+  // Reconstruct the rest of stdin: everything after the first newline.
+  var rest = ""
+  var idx = 1
+  while idx < len(lines) {
+    if idx > 1 { rest = rest + "\n" }
+    rest = rest + lines[idx]
+    idx = idx + 1
+  }
+  // If original had trailing newline, lines has trailing "", we should preserve.
+  // Actually split removes; we need to know if there was a trailing newline.
+  // Let's recompute: find first '\n' in all.
+  var nl = find(all, "\n")
+  var body = ""
+  if nl == -1 {
+    body = ""
+  } else {
+    body = slice(all, nl + 1, len(all))
+  }
+
+  let parsed = parse_csv(body)
+  match parsed {
+    None => { print("ERR") }
+    Some(records) => {
+      if len(records) == 0 {
+        print("ERR")
+        return
+      }
+      let header = records[0]
+      // distinct header names
+      var j = 0
+      while j < len(header) {
+        var k = 0
+        while k < j {
+          if header[k] == header[j] {
+            print("ERR")
+            return
+          }
+          k = k + 1
+        }
+        j = j + 1
+      }
+      let gi = find_index(header, gname)
+      let vi = find_index(header, vname)
+      if gi == -1 || vi == -1 {
+        print("ERR")
+        return
+      }
+      let width = len(header)
+      var sums: Map[Str, Int] = {}
+      var order: List[Str] = []
+      var r = 1
+      while r < len(records) {
+        let rec = records[r]
+        if len(rec) != width {
+          print("ERR")
+          return
+        }
+        let vstr = rec[vi]
+        let vopt = parse_int_opt(vstr)
+        match vopt {
+          None => { print("ERR") }
+          Some(v) => {
+            let g = rec[gi]
+            if has(sums, g) {
+              sums[g] = get_or(sums, g, 0) + v
+            } else {
+              sums[g] = v
+              push(order, g)
+            }
+          }
+        }
+        r = r + 1
+      }
+      if len(order) == 0 {
+        return
+      }
+      let sorted = sort(order)
+      var s = 0
+      while s < len(sorted) {
+        let g = sorted[s]
+        print(g + "\t" + str(get_or(sums, g, 0)))
+        s = s + 1
+      }
+    }
+  }
+}

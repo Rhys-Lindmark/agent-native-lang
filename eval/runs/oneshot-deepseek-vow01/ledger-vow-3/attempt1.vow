@@ -1,0 +1,107 @@
+type Account = {balance: Int}
+
+fn parse_cmd(line: Str) -> List[Str] {
+  return words(line)
+}
+
+fn is_pos_int(s: Str) -> Bool {
+  match parse_int(s) {
+    Some(n) => n > 0,
+    None => false
+  }
+}
+
+fn process(cmds: List[List[Str]]) -> List[Str] {
+  var accounts: Map[Str, Int] = {}
+  var out: List[Str] = []
+  for cmd in cmds {
+    let name = cmd[0]
+    if name == "OPEN" {
+      let n = cmd[1]
+      if has(accounts, n) {
+        push(out, "ERR exists")
+      } else {
+        accounts[n] = 0
+        push(out, "OK")
+      }
+    } else if name == "DEPOSIT" {
+      let n = cmd[1]
+      let amt = cmd[2]
+      if not has(accounts, n) {
+        push(out, "ERR unknown")
+      } else if not is_pos_int(amt) {
+        push(out, "ERR amount")
+      } else {
+        let v = unwrap_or(parse_int(amt), 0)
+        accounts[n] = get_or(accounts, n, 0) + v
+        push(out, "OK")
+      }
+    } else if name == "WITHDRAW" {
+      let n = cmd[1]
+      let amt = cmd[2]
+      if not has(accounts, n) {
+        push(out, "ERR unknown")
+      } else if not is_pos_int(amt) {
+        push(out, "ERR amount")
+      } else {
+        let v = unwrap_or(parse_int(amt), 0)
+        let bal = get_or(accounts, n, 0)
+        if v > bal {
+          push(out, "ERR insufficient")
+        } else {
+          accounts[n] = bal - v
+          push(out, "OK")
+        }
+      }
+    } else if name == "TRANSFER" {
+      let f = cmd[1]
+      let t = cmd[2]
+      let amt = cmd[3]
+      if not has(accounts, f) or not has(accounts, t) {
+        push(out, "ERR unknown")
+      } else if f == t {
+        push(out, "ERR self")
+      } else if not is_pos_int(amt) {
+        push(out, "ERR amount")
+      } else {
+        let v = unwrap_or(parse_int(amt), 0)
+        let bal = get_or(accounts, f, 0)
+        if v > bal {
+          push(out, "ERR insufficient")
+        } else {
+          accounts[f] = bal - v
+          accounts[t] = get_or(accounts, t, 0) + v
+          push(out, "OK")
+        }
+      }
+    } else if name == "BALANCE" {
+      let n = cmd[1]
+      if not has(accounts, n) {
+        push(out, "ERR unknown")
+      } else {
+        push(out, str(get_or(accounts, n, 0)))
+      }
+    }
+  }
+  var total = 0
+  for k in keys(accounts) {
+    total = total + get_or(accounts, k, 0)
+  }
+  push(out, "TOTAL " + str(total))
+  return out
+}
+
+fn main() io {
+  let lines = read_lines()
+  var cmds: List[List[Str]] = []
+  for line in lines {
+    let parts = words(line)
+    if len(parts) > 0 {
+      push(cmds, parts)
+    }
+  }
+  let results = process(cmds)
+  for r in results {
+    print(r)
+  }
+}

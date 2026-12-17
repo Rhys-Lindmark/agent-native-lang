@@ -1,0 +1,40 @@
+fn parse_string(var p: P) -> List[Int] {
+  // expects '"' at p.pos
+  if peek(p) != 0x22 { p.ok = false; return [] }
+  advance(p)
+  let raw: List[Int] = []
+  loop {
+    let c = peek(p)
+    if c == -1 { p.ok = false; return [] }
+    if c == 0x22 { advance(p); return combine_surrogates(raw) }
+    if c == 0x5C {
+      advance(p)
+      let e = peek(p)
+      if e == -1 { p.ok = false; return [] }
+      if e == 0x22 { push(raw, 0x22); advance(p) }
+      else if e == 0x5C { push(raw, 0x5C); advance(p) }
+      else if e == 0x2F { push(raw, 0x2F); advance(p) }
+      else if e == 0x62 { push(raw, 0x08); advance(p) }
+      else if e == 0x66 { push(raw, 0x0C); advance(p) }
+      else if e == 0x6E { push(raw, 0x0A); advance(p) }
+      else if e == 0x72 { push(raw, 0x0D); advance(p) }
+      else if e == 0x74 { push(raw, 0x09); advance(p) }
+      else if e == 0x75 {  // 'u'
+        advance(p)  // consume 'u'
+        let h = read_hex4(p)
+        if not p.ok { return [] }
+        push(raw, h)
+      }
+      else { p.ok = false; return [] }
+    }
+    else if c < 0x20 {
+      // raw control char — invalid
+      p.ok = false
+      return []
+    }
+    else {
+      push(raw, c)
+      advance(p)
+    }
+  }
+}

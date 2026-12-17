@@ -1,0 +1,115 @@
+// LRU cache simulation
+
+type Entry = {key: Str, val: Str}
+
+type Cache = {cap: Int, items: List[Entry]}
+
+// find index of key in items, or -1
+fn find_index(items: List[Entry], k: Str) -> Int
+{
+  var i = 0
+  while i < len(items) {
+    if items[i].key == k { return i }
+    i = i + 1
+  }
+  return -1
+}
+
+// get: returns Opt[Str], and on hit moves key to most-recently-used (end)
+fn cache_get(var c: Cache, k: Str) -> Opt[Str]
+{
+  let idx = find_index(c.items, k)
+  if idx < 0 { return None }
+  let e = c.items[idx]
+  remove_at(c.items, idx)
+  push(c.items, e)
+  return Some(e.val)
+}
+
+// put: insert or overwrite, move to MRU, evict LRU if over capacity
+fn cache_put(var c: Cache, k: Str, v: Str)
+{
+  if c.cap == 0 { return }
+  let idx = find_index(c.items, k)
+  if idx >= 0 {
+    remove_at(c.items, idx)
+  }
+  push(c.items, {key: k, val: v})
+  while len(c.items) > c.cap {
+    remove_at(c.items, 0)
+  }
+}
+
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 { return }
+  let cap_opt = parse_int(trim(lines[0]))
+  var cap = 0
+  match cap_opt {
+    Some(n) => { cap = n }
+    None => { cap = 0 }
+  }
+  var c: Cache = {cap: cap, items: []}
+  var i = 1
+  while i < len(lines) {
+    let line = trim(lines[i])
+    i = i + 1
+    if len(line) == 0 { continue }
+    let toks = words(line)
+    if len(toks) == 0 { continue }
+    let cmd = toks[0]
+    if cmd == "GET" {
+      if len(toks) >= 2 {
+        let r = cache_get(c, toks[1])
+        match r {
+          Some(v) => { print(v) }
+          None => { print("-1") }
+        }
+      }
+    } else if cmd == "PUT" {
+      if len(toks) >= 3 {
+        cache_put(c, toks[1], toks[2])
+      }
+    }
+  }
+}
+
+example {
+  // basic behavior via pure helpers
+  let c: Cache = {cap: 2, items: []}
+  cache_put(c, "a", "1")
+  cache_put(c, "b", "2")
+  let r1 = cache_get(c, "a")
+  cache_put(c, "c", "3")
+  let r2 = cache_get(c, "b")
+  let r3 = cache_get(c, "c")
+  is_some(r1) and unwrap_or(r1, "") == "1"
+    and not is_some(r2)
+    and is_some(r3) and unwrap_or(r3, "") == "3"
+}
+
+law put_then_get(cap: Int, k: Str, v: Str)
+  requires cap > 0
+  => {
+    let c: Cache = {cap: cap, items: []}
+    cache_put(c, k, v)
+    let r = cache_get(c, k)
+    is_some(r) and unwrap_or(r, "") == v
+  }
+
+law cap_zero_stores_nothing(k: Str, v: Str)
+  => {
+    let c: Cache = {cap: 0, items: []}
+    cache_put(c, k, v)
+    not is_some(cache_get(c, k)) and len(c.items) == 0
+  }
+
+law size_bounded(cap: Int, k1: Str, k2: Str, k3: Str)
+  requires cap >= 0
+  => {
+    let c: Cache = {cap: cap, items: []}
+    cache_put(c, k1, "1")
+    cache_put(c, k2, "2")
+    cache_put(c, k3, "3")
+    len(c.items) <= cap
+  }

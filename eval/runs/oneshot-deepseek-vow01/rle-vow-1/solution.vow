@@ -1,0 +1,136 @@
+// Run-length encoding / decoding for ASCII letters.
+
+fn is_letter(c: Str) -> Bool {
+  return is_letter_impl(c)
+}
+
+fn is_letter_impl(c: Str) -> Bool {
+  if len(c) != 1 { return false }
+  let n = ord(c)
+  return (n >= 65 and n <= 90) or (n >= 97 and n <= 122)
+}
+
+fn is_digit_char(c: Str) -> Bool {
+  if len(c) != 1 { return false }
+  let n = ord(c)
+  return n >= 48 and n <= 57
+}
+
+// Encode a string of letters.
+fn encode(s: Str) -> Str
+  ensures len(result) >= 0
+{
+  let cs = chars(s)
+  var out = ""
+  var i = 0
+  let n = len(cs)
+  while i < n {
+    let c = cs[i]
+    var j = i
+    while j < n and cs[j] == c {
+      j = j + 1
+    }
+    let count = j - i
+    out = out + str(count) + c
+    i = j
+  }
+  return out
+}
+
+// Check whether s is a valid encoding. If valid, return Some(decoded), else None.
+fn try_decode(s: Str) -> Opt[Str] {
+  let cs = chars(s)
+  let n = len(cs)
+  var i = 0
+  var out = ""
+  while i < n {
+    // read count digits
+    if not is_digit_char(cs[i]) {
+      return None
+    }
+    if cs[i] == "0" {
+      // leading zero (or zero count) is invalid
+      return None
+    }
+    var num = 0
+    var start = i
+    while i < n and is_digit_char(cs[i]) {
+      num = num * 10 + (ord(cs[i]) - 48)
+      i = i + 1
+    }
+    if i == start {
+      return None
+    }
+    if i >= n {
+      return None
+    }
+    let c = cs[i]
+    if not is_letter(c) {
+      return None
+    }
+    i = i + 1
+    // num >= 1 guaranteed since first digit wasn't '0' and at least one digit
+    out = out + repeat(c, num)
+  }
+  return Some(out)
+}
+
+fn decode(s: Str) -> Str {
+  match try_decode(s) {
+    Some(x) => x,
+    None => "ERR"
+  }
+}
+
+// Laws / examples
+example encode("") == ""
+example encode("aaab") == "3a1b"
+example encode("zzzzzzzzzzzz") == "12z"
+example decode("3a1b") == "aaab"
+example decode("") == ""
+example decode("0a") == "ERR"
+example decode("2a2a") == "aaaa"
+example decode("01a") == "ERR"
+example decode("1") == "ERR"
+example decode("a") == "ERR"
+example decode("1A") == "A"
+example encode("A") == "1A"
+
+law encode_decode_roundtrip(s: Str) requires all(chars(s), fn(c) => is_letter(c))
+  => decode(encode(s)) == s
+
+law encode_no_zero_counts(s: Str) requires all(chars(s), fn(c) => is_letter(c))
+  => find(encode(s), "0") == -1 or len(s) == 0
+
+fn process_line(line: Str) -> Str {
+  if len(line) == 0 {
+    return ""
+  }
+  let cmd = slice(line, 0, 1)
+  if len(line) >= 2 and slice(line, 1, 2) == " " {
+    let rest = slice(line, 2, len(line))
+    if cmd == "E" {
+      return encode(rest)
+    } else if cmd == "D" {
+      return decode(rest)
+    } else {
+      return "ERR"
+    }
+  }
+  if cmd == "E" {
+    return encode("")
+  } else if cmd == "D" {
+    return decode("")
+  }
+  return "ERR"
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    if len(line) == 0 {
+      continue
+    }
+    print(process_line(line))
+  }
+}

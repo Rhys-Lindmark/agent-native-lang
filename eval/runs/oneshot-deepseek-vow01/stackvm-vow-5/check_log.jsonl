@@ -1,0 +1,2 @@
+{"ts": 1797466063.7072299, "static_ok": false, "static_s": 0.019, "passed": 0, "total": 1, "src_bytes": 7644, "diag": "error[E112] at solution.vow:74:54: expected end of line but found 'return'\n  fix: put each statement on its own line\n1 error; nothing was run\n"}
+{"ts": 1797466072.256385, "static_ok": false, "static_s": 0.03, "passed": 0, "total": 1, "src_bytes": 7644, "diag": "error[E112] at solution.vow:74:54: expected end of line but found 'return'\n  fix: put each statement on its own line\n1 error; nothing was run\n"}

@@ -19,7 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 TIMEOUT = 10
 
-EXT = {"py": "py", "ts": "ts", "rs": "rs", "vow": "vow"}
+EXT = {"py": "py", "ts": "ts", "rs": "rs", "vow": "vow", "pyt": "py"}
 
 
 @dataclass
@@ -43,6 +43,18 @@ def static_check(lang: str, src: Path, build_dir: Path) -> Static:
     build_dir.mkdir(parents=True, exist_ok=True)
     if lang == "py":
         rc, out, err, s = _run(["python3", "-m", "py_compile", str(src)])
+    elif lang == "pyt":
+        # ablation: Python plus agent-written assert tests in selftest(), run before the examples
+        rc, out, err, s = _run(["python3", "-m", "py_compile", str(src)])
+        if rc == 0:
+            code = ("import importlib.util,sys\n"
+                    f"spec=importlib.util.spec_from_file_location('solution',{str(src)!r})\n"
+                    "m=importlib.util.module_from_spec(spec); spec.loader.exec_module(m)\n"
+                    "f=getattr(m,'selftest',None)\n"
+                    "if f is None: sys.exit('no selftest() function defined')\n"
+                    "f()\n")
+            rc, out2, err2, s2 = _run(["python3", "-I", "-c", code], cwd=src.parent, inp="", timeout=60)
+            out, err, s = out + out2, err + err2, s + s2
     elif lang == "ts":
         rc, out, err, s = _run(["deno", "check", "--quiet", str(src)])
     elif lang == "rs":
@@ -68,7 +80,7 @@ def mypy_check(src: Path) -> Static | None:
 
 def run_case(lang: str, src: Path, build_dir: Path, inp: str) -> tuple[bool, str, str]:
     """Return (exited_ok, stdout, stderr)."""
-    if lang == "py":
+    if lang in ("py", "pyt"):
         cmd = ["python3", str(src)]
     elif lang == "ts":
         cmd = ["deno", "run", "--quiet", "--no-prompt", str(src)]
@@ -98,5 +110,5 @@ def normalize(s: str) -> str:
 
 
 def tool_available(lang: str) -> bool:
-    return {"py": "python3", "ts": "deno", "rs": "rustc", "vow": "deno"}[lang] and \
-        shutil.which({"py": "python3", "ts": "deno", "rs": "rustc", "vow": "deno"}[lang]) is not None
+    tool = {"py": "python3", "pyt": "python3", "ts": "deno", "rs": "rustc", "vow": "deno"}[lang]
+    return shutil.which(tool) is not None

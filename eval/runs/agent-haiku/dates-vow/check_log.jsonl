@@ -1,0 +1,2 @@
+{"ts": 1797465953.423933, "static_ok": false, "static_s": 0.028, "passed": 0, "total": 1, "src_bytes": 3617, "diag": "error[E500] at solution.vow:131: example is false: fmt_date(ordinal(2024, 2, 28) + 2) == \"2024-02-29\"\n  fix: fix the code, or the example if it is wrong\n1 error(s)\n"}
+{"ts": 1797465956.401581, "static_ok": true, "static_s": 0.026, "passed": 1, "total": 1, "src_bytes": 3617}

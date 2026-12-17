@@ -1,0 +1,2 @@
+{"ts": 1797466181.402024, "static_ok": false, "static_s": 0.039, "passed": 0, "total": 1, "src_bytes": 4862, "diag": "Traceback (most recent call last):\n  File \"<string>\", line 6, in <module>\n  File \"/Users/rhyslindmark/Documents/Code/agent-native-lang/eval/runs/oneshot-deepseek-pyt/calc-pyt-5/solution.py\", line 182, in selftest\n    assert process_line(\"-7%3\") == str(a - (-3) * 3)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError\n"}
+{"ts": 1797466185.477984, "static_ok": true, "static_s": 0.039, "passed": 1, "total": 1, "src_bytes": 4907}

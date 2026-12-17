@@ -1,0 +1,283 @@
+// Expression evaluator: parse + evaluate integer arithmetic, one per line.
+
+type Tok = Num(Int) | Plus | Minus | Star | Slash | Percent | LParen | RParen
+type Res = {idx: Int, val: Int}
+
+// Tokenize a line. Returns Opt[List[Tok]]: None means a lexical error.
+fn tokenize(s: Str) -> Opt[List[Tok]] {
+  let toks: List[Tok] = []
+  let cs = chars(s)
+  var i = 0
+  let n = len(cs)
+  while i < n {
+    let c = cs[i]
+    if c == " " or c == "\t" or c == "\r" {
+      i = i + 1
+    } else if c == "+" {
+      push(toks, Plus()); i = i + 1
+    } else if c == "-" {
+      push(toks, Minus()); i = i + 1
+    } else if c == "*" {
+      push(toks, Star()); i = i + 1
+    } else if c == "/" {
+      push(toks, Slash()); i = i + 1
+    } else if c == "%" {
+      push(toks, Percent()); i = i + 1
+    } else if c == "(" {
+      push(toks, LParen()); i = i + 1
+    } else if c == ")" {
+      push(toks, RParen()); i = i + 1
+    } else if is_digit(c) {
+      var v = 0
+      var j = i
+      while j < n and is_digit(cs[j]) {
+        v = v * 10 + (ord(cs[j]) - ord("0"))
+        j = j + 1
+      }
+      push(toks, Num(v))
+      i = j
+    } else {
+      return None()
+    }
+  }
+  return Some(toks)
+}
+
+// Syntax-only parse: returns Opt[Int] = new index, or None on error.
+fn syn_expr(toks: List[Tok], i: Int) -> Opt[Int] {
+  let r = syn_term(toks, i)
+  match r {
+    None() => return None()
+    Some(idx0) => {
+      var idx = idx0
+      while idx < len(toks) {
+        match toks[idx] {
+          Plus() => {
+            let q = syn_term(toks, idx + 1)
+            match q { None() => return None() Some(j) => { idx = j } }
+          }
+          Minus() => {
+            let q = syn_term(toks, idx + 1)
+            match q { None() => return None() Some(j) => { idx = j } }
+          }
+          _ => { return Some(idx) }
+        }
+      }
+      return Some(idx)
+    }
+  }
+}
+
+fn syn_term(toks: List[Tok], i: Int) -> Opt[Int] {
+  let r = syn_unary(toks, i)
+  match r {
+    None() => return None()
+    Some(idx0) => {
+      var idx = idx0
+      while idx < len(toks) {
+        match toks[idx] {
+          Star() => {
+            let q = syn_unary(toks, idx + 1)
+            match q { None() => return None() Some(j) => { idx = j } }
+          }
+          Slash() => {
+            let q = syn_unary(toks, idx + 1)
+            match q { None() => return None() Some(j) => { idx = j } }
+          }
+          Percent() => {
+            let q = syn_unary(toks, idx + 1)
+            match q { None() => return None() Some(j) => { idx = j } }
+          }
+          _ => { return Some(idx) }
+        }
+      }
+      return Some(idx)
+    }
+  }
+}
+
+fn syn_unary(toks: List[Tok], i: Int) -> Opt[Int] {
+  if i < len(toks) {
+    match toks[i] {
+      Minus() => return syn_unary(toks, i + 1)
+      _ => {}
+    }
+  }
+  return syn_atom(toks, i)
+}
+
+fn syn_atom(toks: List[Tok], i: Int) -> Opt[Int] {
+  if i >= len(toks) { return None() }
+  match toks[i] {
+    Num(_) => return Some(i + 1)
+    LParen() => {
+      let q = syn_expr(toks, i + 1)
+      match q {
+        None() => return None()
+        Some(idx) => {
+          if idx < len(toks) {
+            match toks[idx] {
+              RParen() => return Some(idx + 1)
+              _ => return None()
+            }
+          } else {
+            return None()
+          }
+        }
+      }
+    }
+    _ => return None()
+  }
+}
+
+// Evaluate a fully-syntax-checked token list. Returns Opt[Res]:
+// None means division/remainder by zero.
+fn eval_expr(toks: List[Tok], i: Int) -> Opt[Res] {
+  let r = eval_term(toks, i)
+  match r {
+    None() => return None()
+    Some(p) => {
+      var idx = p.idx
+      var acc = p.val
+      while idx < len(toks) {
+        match toks[idx] {
+          Plus() => {
+            let q = eval_term(toks, idx + 1)
+            match q {
+              None() => return None()
+              Some(t) => { acc = acc + t.val; idx = t.idx }
+            }
+          }
+          Minus() => {
+            let q = eval_term(toks, idx + 1)
+            match q {
+              None() => return None()
+              Some(t) => { acc = acc - t.val; idx = t.idx }
+            }
+          }
+          _ => { return Some({idx: idx, val: acc}) }
+        }
+      }
+      return Some({idx: idx, val: acc})
+    }
+  }
+}
+
+fn eval_term(toks: List[Tok], i: Int) -> Opt[Res] {
+  let r = eval_unary(toks, i)
+  match r {
+    None() => return None()
+    Some(p) => {
+      var idx = p.idx
+      var acc = p.val
+      while idx < len(toks) {
+        match toks[idx] {
+          Star() => {
+            let q = eval_unary(toks, idx + 1)
+            match q {
+              None() => return None()
+              Some(t) => { acc = acc * t.val; idx = t.idx }
+            }
+          }
+          Slash() => {
+            let q = eval_unary(toks, idx + 1)
+            match q {
+              None() => return None()
+              Some(t) => {
+                if t.val == 0 { return None() }
+                acc = quot(acc, t.val); idx = t.idx
+              }
+            }
+          }
+          Percent() => {
+            let q = eval_unary(toks, idx + 1)
+            match q {
+              None() => return None()
+              Some(t) => {
+                if t.val == 0 { return None() }
+                acc = rem(acc, t.val); idx = t.idx
+              }
+            }
+          }
+          _ => { return Some({idx: idx, val: acc}) }
+        }
+      }
+      return Some({idx: idx, val: acc})
+    }
+  }
+}
+
+fn eval_unary(toks: List[Tok], i: Int) -> Opt[Res] {
+  if i < len(toks) {
+    match toks[i] {
+      Minus() => {
+        let q = eval_unary(toks, i + 1)
+        match q {
+          None() => return None()
+          Some(t) => return Some({idx: t.idx, val: -t.val})
+        }
+      }
+      _ => {}
+    }
+  }
+  return eval_atom(toks, i)
+}
+
+fn eval_atom(toks: List[Tok], i: Int) -> Opt[Res] {
+  if i >= len(toks) { return None() }
+  match toks[i] {
+    Num(v) => return Some({idx: i + 1, val: v})
+    LParen() => {
+      let q = eval_expr(toks, i + 1)
+      match q {
+        None() => return None()
+        Some(p) => {
+          let idx = p.idx
+          if idx < len(toks) {
+            match toks[idx] {
+              RParen() => return Some({idx: idx + 1, val: p.val})
+              _ => return None()
+            }
+          } else {
+            return None()
+          }
+        }
+      }
+    }
+    _ => return None()
+  }
+}
+
+fn process(s: Str) -> Str {
+  let toks_opt = tokenize(s)
+  match toks_opt {
+    None() => return "ERR parse"
+    Some(toks) => {
+      let syn = syn_expr(toks, 0)
+      match syn {
+        None() => return "ERR parse"
+        Some(end_idx) => {
+          if end_idx != len(toks) { return "ERR parse" }
+          let ev = eval_expr(toks, 0)
+          match ev {
+            None() => return "ERR div0"
+            Some(p) => {
+              if p.idx != len(toks) { return "ERR parse" }
+              return str(p.val)
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    if trim(line) == "" {
+      continue
+    }
+    print(process(line))
+  }
+}

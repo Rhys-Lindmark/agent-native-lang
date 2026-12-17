@@ -1,0 +1,195 @@
+type Row = {fields: List[Str]}
+
+fn is_digit_char(c: Str) -> Bool {
+  return is_digit(c)
+}
+
+fn parse_int_strict(s: Str) -> Opt[Int] {
+  if len(s) == 0 { return None }
+  var i = 0
+  var neg = false
+  if s[0] == "-" {
+    neg = true
+    i = 1
+    if len(s) == 1 { return None }
+  }
+  var acc = 0
+  while i < len(s) {
+    let c = s[i]
+    if !is_digit(c) { return None }
+    acc = acc * 10 + (ord(c) - ord("0"))
+    i = i + 1
+  }
+  if neg { return Some(-acc) }
+  return Some(acc)
+}
+
+fn parse_csv(text: Str) -> Opt[List[List[Str]]] {
+  let cs = chars(text)
+  let n = len(cs)
+  var rows: List[List[Str]] = []
+  var row: List[Str] = []
+  var field_chars: List[Str] = []
+  var in_quotes = false
+  var field_started = false
+  var i = 0
+  var error = false
+  while i < n {
+    let c = cs[i]
+    if in_quotes {
+      if c == "\"" {
+        if i + 1 < n && cs[i + 1] == "\"" {
+          push(field_chars, "\"")
+          i = i + 2
+        } else {
+          in_quotes = false
+          i = i + 1
+          if i < n {
+            let nc = cs[i]
+            if nc != "," && nc != "\n" {
+              error = true
+              break
+            }
+          }
+        }
+      } else {
+        push(field_chars, c)
+        i = i + 1
+      }
+    } else {
+      if c == "," {
+        push(row, join(field_chars, ""))
+        field_chars = []
+        field_started = false
+        i = i + 1
+      } else if c == "\n" {
+        push(row, join(field_chars, ""))
+        push(rows, row)
+        row = []
+        field_chars = []
+        field_started = false
+        i = i + 1
+      } else if c == "\"" {
+        if field_started {
+          error = true
+          break
+        }
+        in_quotes = true
+        field_started = true
+        i = i + 1
+      } else {
+        push(field_chars, c)
+        field_started = true
+        i = i + 1
+      }
+    }
+  }
+  if error { return None }
+  if in_quotes { return None }
+  if len(field_chars) > 0 || field_started || len(row) > 0 {
+    push(row, join(field_chars, ""))
+    push(rows, row)
+  }
+  return Some(rows)
+}
+
+fn main() io {
+  let text = read_all()
+  let tcs = chars(text)
+  var idx = 0
+  while idx < len(tcs) && tcs[idx] != "\n" {
+    idx = idx + 1
+  }
+  if idx >= len(tcs) {
+    print("ERR")
+    return
+  }
+  let first = join(slice(tcs, 0, idx), "")
+  let parts = split(first, " ")
+  if len(parts) != 2 {
+    print("ERR")
+    return
+  }
+  let g_name = parts[0]
+  let v_name = parts[1]
+  if len(g_name) == 0 || len(v_name) == 0 {
+    print("ERR")
+    return
+  }
+  idx = idx + 1
+  let body = join(slice(tcs, idx, len(tcs)), "")
+  let parsed = parse_csv(body)
+  match parsed {
+    None => { print("ERR") }
+    Some(rows) => {
+      if len(rows) == 0 {
+        print("ERR")
+        return
+      }
+      let header = rows[0]
+      var seen: Map[Str, Bool] = {}
+      var hdr_ok = true
+      var gi = -1
+      var vi = -1
+      var h = 0
+      while h < len(header) {
+        let name = header[h]
+        if has(seen, name) {
+          hdr_ok = false
+          break
+        }
+        seen[name] = true
+        if name == g_name { gi = h }
+        if name == v_name { vi = h }
+        h = h + 1
+      }
+      if !hdr_ok || gi < 0 || vi < 0 {
+        print("ERR")
+        return
+      }
+      let ncols = len(header)
+      var groups: Map[Str, Int] = {}
+      var order: List[Str] = []
+      var bad = false
+      var r = 1
+      while r < len(rows) {
+        let row = rows[r]
+        if len(row) == 1 && row[0] == "" {
+          r = r + 1
+        } else {
+          if len(row) != ncols {
+            bad = true
+            break
+          }
+          let vstr = row[vi]
+          let pv = parse_int_strict(vstr)
+          match pv {
+            None => { bad = true }
+            Some(v) => {
+              let g = row[gi]
+              if has(groups, g) {
+                groups[g] = groups[g] + v
+              } else {
+                groups[g] = v
+                push(order, g)
+              }
+            }
+          }
+          if bad { break }
+          r = r + 1
+        }
+      }
+      if bad {
+        print("ERR")
+        return
+      }
+      let sorted = sort(order)
+      var k = 0
+      while k < len(sorted) {
+        let g = sorted[k]
+        print(g + "\t" + str(groups[g]))
+        k = k + 1
+      }
+    }
+  }
+}

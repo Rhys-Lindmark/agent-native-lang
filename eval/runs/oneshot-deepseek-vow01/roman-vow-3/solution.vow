@@ -1,0 +1,172 @@
+// Roman numeral conversion (1..3999)
+
+type Pair = {v: Int, s: Str}
+
+fn symbols() -> List[Pair] {
+  return [
+    {v: 1000, s: "M"},
+    {v: 900, s: "CM"},
+    {v: 500, s: "D"},
+    {v: 400, s: "CD"},
+    {v: 100, s: "C"},
+    {v: 90, s: "XC"},
+    {v: 50, s: "L"},
+    {v: 40, s: "XL"},
+    {v: 10, s: "X"},
+    {v: 9, s: "IX"},
+    {v: 5, s: "V"},
+    {v: 4, s: "IV"},
+    {v: 1, s: "I"}
+  ]
+}
+
+fn toroman(n: Int) -> Str
+  requires n >= 1 and n <= 3999
+{
+  var rem = n
+  var out = ""
+  let syms = symbols()
+  for p in syms {
+    while rem >= p.v {
+      out = out + p.s
+      rem = rem - p.v
+    }
+  }
+  return out
+}
+
+fn digit_value(c: Str) -> Int {
+  if c == "I" { return 1 }
+  if c == "V" { return 5 }
+  if c == "X" { return 10 }
+  if c == "L" { return 50 }
+  if c == "C" { return 100 }
+  if c == "D" { return 500 }
+  if c == "M" { return 1000 }
+  return 0
+}
+
+fn fromroman_raw(s: Str) -> Int {
+  var total = 0
+  let cs = chars(s)
+  let n = len(cs)
+  for i in range(0, n) {
+    let v = digit_value(cs[i])
+    if i + 1 < n {
+      let w = digit_value(cs[i + 1])
+      if v < w {
+        total = total - v
+      } else {
+        total = total + v
+      }
+    } else {
+      total = total + v
+    }
+  }
+  return total
+}
+
+// Canonical check: valid chars, no empty, and round-trips through toroman.
+fn is_canonical(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  for c in chars(s) {
+    if digit_value(c) == 0 { return false }
+  }
+  let v = fromroman_raw(s)
+  if v < 1 or v > 3999 { return false }
+  return toroman(v) == s
+}
+
+fn is_digits(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  for c in chars(s) {
+    if not is_digit(c) { return false }
+  }
+  return true
+}
+
+fn parse_unsigned(s: Str) -> Opt[Int] {
+  if not is_digits(s) { return None }
+  // No leading zero unless the number is exactly "0"
+  if len(s) > 1 and chars(s)[0] == "0" { return None }
+  return parse_int(s)
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 { continue }
+    let toks = words(t)
+    let cmd = toks[0]
+    if cmd == "toroman" {
+      if len(toks) != 2 {
+        print("ERR")
+        continue
+      }
+      let p = parse_unsigned(toks[1])
+      match p {
+        None => print("ERR"),
+        Some(n) => {
+          if n < 1 or n > 3999 {
+            print("ERR")
+          } else {
+            print(toroman(n))
+          }
+        }
+      }
+    } else if cmd == "fromroman" {
+      if len(toks) != 2 {
+        print("ERR")
+        continue
+      }
+      let s = toks[1]
+      if is_canonical(s) {
+        print(str(fromroman_raw(s)))
+      } else {
+        print("ERR")
+      }
+    } else if cmd == "add" {
+      if len(toks) != 3 {
+        print("ERR")
+        continue
+      }
+      let a = toks[1]
+      let b = toks[2]
+      if not is_canonical(a) or not is_canonical(b) {
+        print("ERR")
+        continue
+      }
+      let total = fromroman_raw(a) + fromroman_raw(b)
+      if total < 1 or total > 3999 {
+        print("ERR")
+      } else {
+        print(toroman(total))
+      }
+    } else {
+      print("ERR")
+    }
+  }
+}
+
+example toroman(1) == "I"
+example toroman(4) == "IV"
+example toroman(9) == "IX"
+example toroman(40) == "XL"
+example toroman(90) == "XC"
+example toroman(400) == "CD"
+example toroman(900) == "CM"
+example toroman(1994) == "MCMXCIV"
+example toroman(3999) == "MMMCMXCIX"
+example fromroman_raw("XIV") == 14
+example is_canonical("XIV")
+example not is_canonical("IIII")
+example not is_canonical("IC")
+example not is_canonical("VX")
+example not is_canonical("MMMM")
+example not is_canonical("xiv")
+example not is_canonical("")
+law roundtrip(n: Int) requires n >= 1 and n <= 3999
+  => fromroman_raw(toroman(n)) == n
+law canonical_roundtrip(n: Int) requires n >= 1 and n <= 3999
+  => is_canonical(toroman(n))

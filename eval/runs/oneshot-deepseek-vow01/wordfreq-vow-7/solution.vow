@@ -1,0 +1,68 @@
+fn is_lower_alnum(c: Str) -> Bool {
+  if len(c) != 1 { return false }
+  let n = ord(c)
+  return (n >= 97 and n <= 122) or (n >= 48 and n <= 57)
+}
+
+fn tokenize(text: Str) -> List[Str] {
+  let result: List[Str] = []
+  var cur = ""
+  for c in chars(text) {
+    let lc = lower(c)
+    if is_lower_alnum(lc) {
+      cur = cur + lc
+    } else {
+      if len(cur) > 0 {
+        push(result, cur)
+        cur = ""
+      }
+    }
+  }
+  if len(cur) > 0 {
+    push(result, cur)
+  }
+  return result
+}
+
+fn count_words(words: List[Str]) -> Map[Str, Int] {
+  let m: Map[Str, Int] = {}
+  for w in words {
+    if has(m, w) {
+      m[w] = m[w] + 1
+    } else {
+      m[w] = 1
+    }
+  }
+  return m
+}
+
+type WordCount = {word: Str, count: Int}
+
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 {
+    return
+  }
+  let k_line = lines[0]
+  let k = unwrap_or(parse_int(trim(k_line)), 0)
+  let text = join(slice(lines, 1, len(lines)), "\n")
+  let words = tokenize(text)
+  let counts = count_words(words)
+  let items: List[WordCount] = []
+  for w in keys(counts) {
+    push(items, {word: w, count: counts[w]})
+  }
+  let sorted = sort_by(items, fn(wc) => [0 - wc.count, wc.word])
+  var printed = 0
+  for wc in sorted {
+    if printed >= k { break }
+    print(wc.word + " " + str(wc.count))
+    printed = printed + 1
+  }
+}
+
+example tokenize("the cat and the hat\nThe end") == ["the", "cat", "and", "the", "hat", "the", "end"]
+example tokenize("") == []
+example tokenize("a1b2") == ["a1b2"]
+example tokenize("Hello, World!") == ["hello", "world"]
+example tokenize("it's") == ["it", "s"]

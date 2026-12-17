@@ -1,0 +1,100 @@
+fn digit_val(c: Str) -> Int {
+  if c == "I" { return 1 }
+  if c == "V" { return 5 }
+  if c == "X" { return 10 }
+  if c == "L" { return 50 }
+  if c == "C" { return 100 }
+  if c == "D" { return 500 }
+  if c == "M" { return 1000 }
+  return 0
+}
+
+fn to_roman(n: Int) -> Str {
+  var s = ""
+  var v = n
+  while v >= 1000 { s = s + "M"; v = v - 1000 }
+  if v >= 900 { s = s + "CM"; v = v - 900 }
+  if v >= 500 { s = s + "D"; v = v - 500 }
+  if v >= 400 { s = s + "CD"; v = v - 400 }
+  while v >= 100 { s = s + "C"; v = v - 100 }
+  if v >= 90 { s = s + "XC"; v = v - 90 }
+  if v >= 50 { s = s + "L"; v = v - 50 }
+  if v >= 40 { s = s + "XL"; v = v - 40 }
+  while v >= 10 { s = s + "X"; v = v - 10 }
+  if v >= 9 { s = s + "IX"; v = v - 9 }
+  if v >= 5 { s = s + "V"; v = v - 5 }
+  if v >= 4 { s = s + "IV"; v = v - 4 }
+  while v >= 1 { s = s + "I"; v = v - 1 }
+  return s
+}
+
+fn parse_roman(s: Str) -> Opt[Int] {
+  if len(s) == 0 { return None }
+  var total = 0
+  var prev = 0
+  var i = len(s) - 1
+  while i >= 0 {
+    let c = slice(s, i, i + 1)
+    let v = digit_val(c)
+    if v == 0 { return None }
+    if v < prev { total = total - v } else { total = total + v }
+    prev = v
+    i = i - 1
+  }
+  if total < 1 { return None }
+  if total > 3999 { return None }
+  if to_roman(total) != s { return None }
+  return Some(total)
+}
+
+fn is_digits(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  for c in chars(s) {
+    if not is_digit(c) { return false }
+  }
+  return true
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 { continue }
+    let parts = split(t, " ")
+    if len(parts) == 2 and parts[0] == "toroman" {
+      let ns = parts[1]
+      if not is_digits(ns) { print("ERR") }
+      else if len(ns) > 1 and slice(ns, 0, 1) == "0" { print("ERR") }
+      else {
+        match parse_int(ns) {
+          Some(n) => {
+            if n < 1 or n > 3999 { print("ERR") }
+            else { print(to_roman(n)) }
+          }
+          None => print("ERR")
+        }
+      }
+    } else if len(parts) == 2 and parts[0] == "fromroman" {
+      match parse_roman(parts[1]) {
+        Some(n) => print(str(n))
+        None => print("ERR")
+      }
+    } else if len(parts) == 3 and parts[0] == "add" {
+      match parse_roman(parts[1]) {
+        Some(a) => {
+          match parse_roman(parts[2]) {
+            Some(b) => {
+              let sum = a + b
+              if sum < 1 or sum > 3999 { print("ERR") }
+              else { print(to_roman(sum)) }
+            }
+            None => print("ERR")
+          }
+        }
+        None => print("ERR")
+      }
+    } else {
+      print("ERR")
+    }
+  }
+}

@@ -1,0 +1,90 @@
+// Warehouse stock with order reservations.
+
+type Order = {sku: Str, qty: Int, state: Str}
+
+// A quantity: digits only, no sign, no leading zero, and positive.
+fn valid_qty(s: Str) -> Bool {
+  let cs = chars(s)
+  if len(cs) == 0 { return false }
+  if cs[0] == "0" { return false }
+  return all(cs, fn(c) => ord(c) >= 48 && ord(c) <= 57)
+}
+
+fn qty_of(s: Str) -> Int {
+  return unwrap_or(parse_int(s), 0)
+}
+
+fn run_cmd(var stock: Map[Str, Int], var held: Map[Str, Int], var orders: Map[Str, Order], toks: List[Str]) -> Str {
+  let cmd = toks[0]
+  let n = len(toks)
+
+  if cmd == "ADD" {
+    if n != 3 { return "ERR bad command" }
+    let sku = toks[1]
+    let q = toks[2]
+    if !valid_qty(q) { return "ERR qty" }
+    stock[sku] = get_or(stock, sku, 0) + qty_of(q)
+    return "OK"
+  }
+
+  if cmd == "RESERVE" {
+    if n != 4 { return "ERR bad command" }
+    let oid = toks[1]
+    let sku = toks[2]
+    let q = toks[3]
+    if has(orders, oid) { return "ERR order exists" }
+    if !valid_qty(q) { return "ERR qty" }
+    if !has(stock, sku) { return "ERR unknown sku" }
+    let qty = qty_of(q)
+    let avail = stock[sku] - get_or(held, sku, 0)
+    if qty > avail { return "ERR insufficient" }
+    held[sku] = get_or(held, sku, 0) + qty
+    orders[oid] = {sku: sku, qty: qty, state: "R"}
+    return "OK"
+  }
+
+  if cmd == "SHIP" {
+    if n != 2 { return "ERR bad command" }
+    let oid = toks[1]
+    if !has(orders, oid) { return "ERR unknown order" }
+    let o = orders[oid]
+    if o.state != "R" { return "ERR not reserved" }
+    stock[o.sku] = stock[o.sku] - o.qty
+    held[o.sku] = get_or(held, o.sku, 0) - o.qty
+    orders[oid] = {sku: o.sku, qty: o.qty, state: "S"}
+    return "OK"
+  }
+
+  if cmd == "CANCEL" {
+    if n != 2 { return "ERR bad command" }
+    let oid = toks[1]
+    if !has(orders, oid) { return "ERR unknown order" }
+    let o = orders[oid]
+    if o.state != "R" { return "ERR not reserved" }
+    held[o.sku] = get_or(held, o.sku, 0) - o.qty
+    orders[oid] = {sku: o.sku, qty: o.qty, state: "C"}
+    return "OK"
+  }
+
+  if cmd == "STOCK" {
+    if n != 2 { return "ERR bad command" }
+    let sku = toks[1]
+    if !has(stock, sku) { return "ERR unknown sku" }
+    let h = get_or(held, sku, 0)
+    return str(stock[sku] - h) + " " + str(h)
+  }
+
+  return "ERR bad command"
+}
+
+fn main() io {
+  let lines = read_lines()
+  var stock: Map[Str, Int] = {}
+  var held: Map[Str, Int] = {}
+  var orders: Map[Str, Order] = {}
+  for line in lines {
+    let toks = words(line)
+    if len(toks) == 0 { continue }
+    print(run_cmd(stock, held, orders, toks))
+  }
+}

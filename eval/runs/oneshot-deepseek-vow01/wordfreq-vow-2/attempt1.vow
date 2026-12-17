@@ -1,0 +1,102 @@
+// k most frequent words
+
+fn is_word_char(c: Str) -> Bool {
+  let o = ord(c)
+  return (o >= 97 and o <= 122) or (o >= 48 and o <= 57)
+}
+
+fn is_upper(c: Str) -> Bool {
+  let o = ord(c)
+  return o >= 65 and o <= 90
+}
+
+fn to_lower(c: Str) -> Str {
+  if is_upper(c) { return chr(ord(c) + 32) }
+  return c
+}
+
+// Extract words from text: maximal runs of [a-z0-9] after lowercasing A-Z.
+fn extract_words(text: Str) -> List[Str] {
+  var result: List[Str] = []
+  var cur = ""
+  for c in text {
+    if is_word_char(c) or is_upper(c) {
+      cur = cur + to_lower(c)
+    } else {
+      if len(cur) > 0 {
+        push(result, cur)
+        cur = ""
+      }
+    }
+  }
+  if len(cur) > 0 {
+    push(result, cur)
+  }
+  return result
+}
+
+fn count_words(words: List[Str]) -> Map[Str, Int] {
+  var counts: Map[Str, Int] = {}
+  for w in words {
+    let prev = get_or(counts, w, 0)
+    counts[w] = prev + 1
+  }
+  return counts
+}
+
+// Sort word list by (-count, word). We use sort_by with a key that
+// encodes ordering: we can't negate strings, so build key as [neg_count, word]?
+// sort_by key may return a List of Int/Str for lexicographic. But mixing Int
+// and Str in one list isn't allowed. Instead sort by word ascending, then
+// stable-sort by count descending.
+
+fn top_k(counts: Map[Str, Int], k: Int) -> List[Str] {
+  var ws = keys(counts)
+  // First sort by word ascending (byte order = code point order for ASCII words)
+  ws = sort(ws)
+  // Stable sort by count descending: use key = -count
+  ws = sort_by(ws, fn(w) => -get_or(counts, w, 0))
+  if len(ws) > k {
+    ws = slice(ws, 0, k)
+  }
+  return ws
+}
+
+fn main() io {
+  let lines = read_lines()
+  if len(lines) == 0 {
+    return
+  }
+  let k = unwrap_or(parse_int(lines[0]), 0)
+  // Rest of input: join remaining lines with newline
+  var text = ""
+  var i = 1
+  while i < len(lines) {
+    if i > 1 { text = text + "\n" }
+    text = text + lines[i]
+    i = i + 1
+  }
+  let words = extract_words(text)
+  let counts = count_words(words)
+  let chosen = top_k(counts, k)
+  for w in chosen {
+    print(w + " " + str(get_or(counts, w, 0)))
+  }
+}
+
+// ---- examples and laws ----
+
+example extract_words("the cat and the hat") == ["the", "cat", "and", "the", "hat"]
+example extract_words("Hello, World!") == ["hello", "world"]
+example extract_words("") == []
+example extract_words("a1b2 3c") == ["a1b2", "3c"]
+example extract_words("it's") == ["it", "s"]
+example extract_words("ABC def") == ["abc", "def"]
+example len(extract_words("...")) == 0
+
+law extract_lowercase(s: Str) => all(extract_words(s), fn(w) => all(chars(w), fn(c) => is_word_char(c)))
+
+law count_sum(s: Str) => sum(values(count_words(extract_words(s)))) == len(extract_words(s))
+
+law top_k_len(s: Str, k: Int) requires k >= 0
+  => len(top_k(count_words(extract_words(s)), k)) == min(k, len(keys(count_words(extract_words(s)))))

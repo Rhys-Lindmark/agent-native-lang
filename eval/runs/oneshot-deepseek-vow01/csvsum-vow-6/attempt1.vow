@@ -1,0 +1,254 @@
+// CSV parsing and grouped sum
+
+type Field = {text: Str, quoted: Bool}
+type ParseResult = Ok(List[List[Field]]) | Err
+
+fn parse_csv(s: Str) -> ParseResult {
+  let n = len(s)
+  var i = 0
+  var rows: List[List[Field]] = []
+  var cur: List[Field] = []
+  var field: Str = ""
+  var quoted = false
+  var in_quotes = false
+  var field_started = false
+  var had_any = false
+
+  // We need to handle the state machine. Let's do it carefully.
+  // States: at field start (field_started=false, in_quotes=false), 
+  // in unquoted field, in quoted field, after closing quote (expect , or \n or EOF)
+
+  var state = 0 // 0=field start, 1=unquoted, 2=quoted, 3=after quote
+  var ok = true
+
+  while i < n and ok {
+    let c = s[i]
+    if state == 0 {
+      // field start
+      if c == "\"" {
+        state = 2
+        quoted = true
+        field_started = true
+      } else if c == "," {
+        cur = push(cur, {text: "", quoted: false})
+        field = ""
+        field_started = false
+      } else if c == "\n" {
+        cur = push(cur, {text: "", quoted: false})
+        rows = push(rows, cur)
+        cur = []
+        field = ""
+        field_started = false
+      } else {
+        state = 1
+        field = field + c
+        field_started = true
+      }
+    } else if state == 1 {
+      // unquoted
+      if c == "," {
+        cur = push(cur, {text: field, quoted: false})
+        field = ""
+        state = 0
+      } else if c == "\n" {
+        cur = push(cur, {text: field, quoted: false})
+        rows = push(rows, cur)
+        cur = []
+        field = ""
+        state = 0
+      } else if c == "\"" {
+        ok = false
+      } else {
+        field = field + c
+      }
+    } else if state == 2 {
+      // quoted
+      if c == "\"" {
+        // could be end or escaped ""
+        if i + 1 < n and s[i + 1] == "\"" {
+          field = field + "\""
+          i = i + 1
+        } else {
+          state = 3
+        }
+      } else {
+        field = field + c
+      }
+    } else {
+      // state == 3, after closing quote
+      if c == "," {
+        cur = push(cur, {text: field, quoted: true})
+        field = ""
+        state = 0
+      } else if c == "\n" {
+        cur = push(cur, {text: field, quoted: true})
+        rows = push(rows, cur)
+        cur = []
+        field = ""
+        state = 0
+      } else {
+        ok = false
+      }
+    }
+    i = i + 1
+  }
+
+  if ok {
+    if state == 2 {
+      // unclosed quote
+      ok = false
+    } else if state == 0 {
+      // we're at a field start. If cur is empty and field empty, we're at end after newline or empty
+      // Actually: if we ended right after a newline, cur=[] and we shouldn't add an empty field.
+      // If we ended at start of input (n=0), also nothing.
+      // If we're at field start mid-record (e.g., after comma), we should add empty field.
+      // How to distinguish? If cur is non-empty OR we've consumed something since last newline...
+      // Hmm. Let's track: if we ended after comma, cur has some fields already (or we're at start).
+      // Simpler: track whether we've started a record.
+      // Let me restructure: track "record_has_content"
+      // Actually, at state 0, if cur is empty and field is empty and field_started is false,
+      // then we either just started, just ended a row, or input is empty. In all those cases,
+      // don't add.
+      // If cur is non-empty, we ended after a comma, so add empty field.
+      if len(cur) > 0 {
+        cur = push(cur, {text: "", quoted: false})
+        rows = push(rows, cur)
+      }
+    } else if state == 1 {
+      cur = push(cur, {text: field, quoted: false})
+      rows = push(rows, cur)
+    } else if state == 3 {
+      cur = push(cur, {text: field, quoted: true})
+      rows = push(rows, cur)
+    }
+  }
+
+  if ok {
+    Ok(rows)
+  } else {
+    Err
+  }
+}
+
+fn parse_int_field(s: Str) -> Opt[Int] {
+  parse_int(s)
+}
+
+fn is_empty_record(r: List[Field]) -> Bool {
+  len(r) == 1 and r[0].text == "" and not r[0].quoted
+}
+
+fn main() io {
+  let all = read_all()
+  // First line is "G V"
+  // Find first newline
+  let nl = find(all, "\n")
+  if nl < 0 {
+    // No newline: header line only, no data
+    // But we still need to check the header format? Task says first line is G V.
+    // If no newline, then there's no CSV text. Print nothing.
+    // But we should validate? Let's just check G V format.
+    let hdr = all
+    let parts = words(hdr)
+    if len(parts) != 2 {
+      print("ERR")
+      return
+    }
+    return
+  }
+  let hdrline = slice(all, 0, nl)
+  let rest = slice(all, nl + 1, len(all))
+  let hparts = words(hdrline)
+  if len(hparts) != 2 {
+    print("ERR")
+    return
+  }
+  let gname = hparts[0]
+  let vname = hparts[1]
+
+  // Parse CSV of rest
+  let pr = parse_csv(rest)
+  match pr {
+    Err => { print("ERR") }
+    Ok(rows) => {
+      // Filter empty records
+      var data: List[List[Field]] = []
+      for r in rows {
+        if not is_empty_record(r) {
+          data = push(data, r)
+        }
+      }
+      if len(data) == 0 {
+        return
+      }
+      let header = data[0]
+      // Check header names distinct
+      var names: List[Str] = []
+      for f in header {
+        names = push(names, f.text)
+      }
+      // distinct check
+      var dup = false
+      for a in range(0, len(names)) {
+        for b in range(a + 1, len(names)) {
+          if names[a] == names[b] {
+            dup = true
+          }
+        }
+      }
+      if dup {
+        print("ERR")
+        return
+      }
+      // find G and V indices
+      var gi = -1
+      var vi = -1
+      for k in range(0, len(names)) {
+        if names[k] == gname {
+          gi = k
+        }
+        if names[k] == vname {
+          vi = k
+        }
+      }
+      if gi < 0 or vi < 0 {
+        print("ERR")
+        return
+      }
+      let ncols = len(header)
+      // Process data records
+      var groups: Map[Str, Int] = {}
+      var bad = false
+      for idx in range(1, len(data)) {
+        let rec = data[idx]
+        if len(rec) != ncols {
+          bad = true
+        } else {
+          let vfield = rec[vi].text
+          let pv = parse_int(vfield)
+          match pv {
+            None => { bad = true }
+            Some(v) => {
+              let gv = rec[gi].text
+              if has(groups, gv) {
+                groups[gv] = get_or(groups, gv, 0) + v
+              } else {
+                groups[gv] = v
+              }
+            }
+          }
+        }
+      }
+      if bad {
+        print("ERR")
+        return
+      }
+      // Sort keys by byte order (Unicode code point order for Str, which matches UTF-8 byte order)
+      let ks = keys(groups)
+      let sorted = sort(ks)
+      for k in sorted {
+        print(k + "\t" + str(get_or(groups, k, 0)))
+      }
+    }
+  }
+}

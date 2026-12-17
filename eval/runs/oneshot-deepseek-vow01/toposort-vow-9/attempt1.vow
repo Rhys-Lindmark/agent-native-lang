@@ -1,0 +1,55 @@
+fn main() io {
+  let lines = read_lines()
+  var deps: Map[Str, List[Str]] = {}
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 { continue }
+    let colon = find(t, ":")
+    let name = trim(slice(t, 0, colon))
+    let rest = trim(slice(t, colon + 1, len(t)))
+    let ds = words(rest)
+    if !has(deps, name) { deps[name] = [] }
+    for d in ds {
+      push(deps[name], d)
+      if !has(deps, d) { deps[d] = [] }
+    }
+  }
+
+  // compute in-degree and adjacency: edge dep -> task means dep must come first
+  var indeg: Map[Str, Int] = {}
+  var adj: Map[Str, List[Str]] = {}
+  for k in keys(deps) {
+    indeg[k] = 0
+    adj[k] = []
+  }
+  for k in keys(deps) {
+    for d in deps[k] {
+      push(adj[d], k)
+      indeg[k] = indeg[k] + 1
+    }
+  }
+
+  // Kahn's algorithm with lexicographically smallest ready first
+  var ready: List[Str] = []
+  for k in keys(deps) {
+    if indeg[k] == 0 { push(ready, k) }
+  }
+  var result: List[Str] = []
+  while len(ready) > 0 {
+    let s = sort(ready)
+    ready = []
+    for x in slice(s, 1, len(s)) { push(ready, x) }
+    let cur = s[0]
+    push(result, cur)
+    for nxt in adj[cur] {
+      indeg[nxt] = indeg[nxt] - 1
+      if indeg[nxt] == 0 { push(ready, nxt) }
+    }
+  }
+
+  if len(result) != len(keys(deps)) {
+    print("CYCLE")
+  } else {
+    for r in result { print(r) }
+  }
+}

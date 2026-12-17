@@ -1,0 +1,6 @@
+[
+ {
+  "input": "ADD a 5\nRESERVE o1 a 3\nSTOCK a\nRESERVE o2 a 3\nSHIP o1\nSTOCK a\n",
+  "output": "OK\nOK\n2 3\nERR insufficient\nOK\n2 0\n"
+ }
+]

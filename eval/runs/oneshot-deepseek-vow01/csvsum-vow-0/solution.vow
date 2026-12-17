@@ -1,0 +1,212 @@
+type CsvErr = Bad
+
+fn parse_int_strict(s: Str) -> Opt[Int] {
+  if len(s) == 0 { return None }
+  var i = 0
+  if s[0] == "-" {
+    i = 1
+    if len(s) == 1 { return None }
+  }
+  var j = i
+  while j < len(s) {
+    let c = s[j]
+    if not is_digit(c) { return None }
+    j = j + 1
+  }
+  return parse_int(s)
+}
+
+fn parse_csv_records(s: Str) -> Opt[List[List[Str]]] {
+  let out: List[List[Str]] = []
+  var i = 0
+  let n = len(s)
+  while i < n {
+    let rec: List[Str] = []
+    var done_rec = false
+    // parse fields of one record
+    while not done_rec {
+      if i >= n {
+        // end of input right after a comma? That means empty last field.
+        // We handle: if we just consumed a comma and hit EOF, push empty field.
+        // But we need to know whether we are at start of a field.
+        // We structure: parse one field, then check separator.
+        // This branch is reached only if called at EOF; push empty field.
+        push(rec, "")
+        done_rec = true
+        break
+      }
+      let c = s[i]
+      if c == "\"" {
+        // quoted field
+        i = i + 1
+        var buf = ""
+        var closed = false
+        while i < n {
+          let d = s[i]
+          if d == "\"" {
+            if i + 1 < n and s[i + 1] == "\"" {
+              buf = buf + "\""
+              i = i + 2
+            } else {
+              i = i + 1
+              closed = true
+              break
+            }
+          } else {
+            buf = buf + d
+            i = i + 1
+          }
+        }
+        if not closed { return None }
+        push(rec, buf)
+        if i >= n {
+          done_rec = true
+        } else {
+          let sep = s[i]
+          if sep == "," {
+            i = i + 1
+            if i >= n {
+              // trailing comma -> empty field then end
+              push(rec, "")
+              done_rec = true
+            }
+          } else if sep == "\n" {
+            i = i + 1
+            done_rec = true
+          } else {
+            return None
+          }
+        }
+      } else {
+        // unquoted field
+        var buf = ""
+        while i < n {
+          let d = s[i]
+          if d == "," {
+            break
+          } else if d == "\n" {
+            break
+          } else if d == "\"" {
+            return None
+          } else {
+            buf = buf + d
+            i = i + 1
+          }
+        }
+        push(rec, buf)
+        if i >= n {
+          done_rec = true
+        } else {
+          let sep = s[i]
+          if sep == "," {
+            i = i + 1
+            if i >= n {
+              push(rec, "")
+              done_rec = true
+            }
+          } else if sep == "\n" {
+            i = i + 1
+            done_rec = true
+          } else {
+            return None
+          }
+        }
+      }
+    }
+    // skip empty record: a record that is a single empty field
+    if not (len(rec) == 1 and rec[0] == "") {
+      push(out, rec)
+    }
+  }
+  return Some(out)
+}
+
+fn main() io {
+  let input = read_all()
+  // first line: G V
+  let nl = find(input, "\n")
+  var header_line = ""
+  var rest = ""
+  if nl == -1 {
+    header_line = input
+    rest = ""
+  } else {
+    header_line = slice(input, 0, nl)
+    rest = slice(input, nl + 1, len(input))
+  }
+  let parts = words(header_line)
+  if len(parts) != 2 {
+    print("ERR")
+    return
+  }
+  let gname = parts[0]
+  let vname = parts[1]
+  if gname == vname {
+    print("ERR")
+    return
+  }
+  // parse CSV
+  let recs_opt = parse_csv_records(rest)
+  match recs_opt {
+    None => { print("ERR"); return }
+    Some(recs) => {
+      // recs may include header as first record
+      // If no records at all, then header missing -> ERR
+      if len(recs) == 0 {
+        print("ERR")
+        return
+      }
+      let header = recs[0]
+      // check distinct header names
+      let seen: Map[Str, Bool] = {}
+      for h in header {
+        if has(seen, h) {
+          print("ERR")
+          return
+        }
+        seen[h] = true
+      }
+      // find G and V indices
+      var gi = -1
+      var vi = -1
+      for idx in range(0, len(header)) {
+        if header[idx] == gname { gi = idx }
+        if header[idx] == vname { vi = idx }
+      }
+      if gi == -1 or vi == -1 {
+        print("ERR")
+        return
+      }
+      // process data records
+      let sums: Map[Str, Int] = {}
+      for r in range(1, len(recs)) {
+        let rec = recs[r]
+        if len(rec) != len(header) {
+          print("ERR")
+          return
+        }
+        let vstr = rec[vi]
+        let vopt = parse_int_strict(vstr)
+        match vopt {
+          None => { print("ERR"); return }
+          Some(v) => {
+            let g = rec[gi]
+            if has(sums, g) {
+              sums[g] = sums[g] + v
+            } else {
+              sums[g] = v
+            }
+          }
+        }
+      }
+      if len(sums) == 0 {
+        return
+      }
+      let keys_list = keys(sums)
+      let sorted = sort(keys_list)
+      for k in sorted {
+        print(k + "\t" + str(sums[k]))
+      }
+    }
+  }
+}

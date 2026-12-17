@@ -1,0 +1,6 @@
+[
+ {
+  "input": "city amount\ncity,amount\nParis,3\n\"Rome, IT\",4\nParis,-1\n",
+  "output": "Paris\t2\nRome, IT\t4\n"
+ }
+]

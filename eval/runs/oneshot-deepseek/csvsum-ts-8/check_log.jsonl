@@ -1,0 +1,2 @@
+{"ts": 1797465924.5619352, "static_ok": false, "static_s": 0.333, "passed": 0, "total": 1, "src_bytes": 4691, "diag": "TS2694 [ERROR]: Namespace 'Deno' has no exported member 'Reader'.\nasync function readAll(r: Deno.Reader): Promise<Uint8Array> {\n                               ~~~~~~\n    at file:///Users/rhyslindmark/Documents/Code/agent-native-lang/eval/runs/oneshot-deepseek/csvsum-ts-8/solution.ts:4:32\n\nerror: Type checking failed.\n"}
+{"ts": 1797465930.961212, "static_ok": true, "static_s": 0.328, "passed": 1, "total": 1, "src_bytes": 4526}

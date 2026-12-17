@@ -1,0 +1,2 @@
+{"ts": 1797466082.946979, "static_ok": false, "static_s": 0.018, "passed": 0, "total": 2, "src_bytes": 2257, "diag": "error[E260] at solution.vow:87:9: cannot assign to 'best', declared with let\n  fix: declare it with var best = ...\n1 error; nothing was run\n"}
+{"ts": 1797466085.418717, "static_ok": true, "static_s": 0.023, "passed": 2, "total": 2, "src_bytes": 2257}

@@ -1,0 +1,59 @@
+fn main() io {
+  let lines = read_lines()
+  let deps: Map[Str, List[Str]] = {}
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 { continue }
+    let parts = split(t, ":")
+    let name = trim(parts[0])
+    if !has(deps, name) { deps[name] = [] }
+    if len(parts) > 1 {
+      let rest = trim(parts[1])
+      if len(rest) > 0 {
+        for d in words(rest) {
+          push(deps[name], d)
+          if !has(deps, d) { deps[d] = [] }
+        }
+      }
+    }
+  }
+  let names = keys(deps)
+  let sorted_names = sort(names)
+  // indeg[n] = number of dependencies of n that are not yet emitted
+  let indeg: Map[Str, Int] = {}
+  for n in sorted_names { indeg[n] = len(deps[n]) }
+  // reverse edges: for each task, who depends on it
+  let rev: Map[Str, List[Str]] = {}
+  for n in sorted_names { rev[n] = [] }
+  for n in sorted_names {
+    for d in deps[n] {
+      push(rev[d], n)
+    }
+  }
+  let ready: List[Str] = []
+  for n in sorted_names {
+    if indeg[n] == 0 { push(ready, n) }
+  }
+  let order: List[Str] = []
+  while len(ready) > 0 {
+    let cur = ready[0]
+    remove_at(ready, 0)
+    push(order, cur)
+    let newly: List[Str] = []
+    for t in rev[cur] {
+      indeg[t] = indeg[t] - 1
+      if indeg[t] == 0 { push(newly, t) }
+    }
+    if len(newly) > 0 {
+      for x in newly { push(ready, x) }
+      let s = sort(ready)
+      while len(ready) > 0 { remove_at(ready, len(ready) - 1) }
+      for x in s { push(ready, x) }
+    }
+  }
+  if len(order) != len(sorted_names) {
+    print("CYCLE")
+  } else {
+    for n in order { print(n) }
+  }
+}

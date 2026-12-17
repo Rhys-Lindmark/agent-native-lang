@@ -1,0 +1,157 @@
+// Roman numeral conversion (1..3999)
+
+type Pair = {val: Int, sym: Str}
+
+fn to_roman(n: Int) -> Str
+  requires n >= 1
+  requires n <= 3999
+  ensures len(result) > 0
+{
+  let table: List[Pair] = [
+    {val: 1000, sym: "M"},
+    {val: 900, sym: "CM"},
+    {val: 500, sym: "D"},
+    {val: 400, sym: "CD"},
+    {val: 100, sym: "C"},
+    {val: 90, sym: "XC"},
+    {val: 50, sym: "L"},
+    {val: 40, sym: "XL"},
+    {val: 10, sym: "X"},
+    {val: 9, sym: "IX"},
+    {val: 5, sym: "V"},
+    {val: 4, sym: "IV"},
+    {val: 1, sym: "I"}
+  ]
+  var rem = n
+  var out = ""
+  for p in table {
+    while rem >= p.val {
+      out = out + p.sym
+      rem = rem - p.val
+    }
+  }
+  return out
+}
+
+fn digit_val(c: Str) -> Int {
+  if c == "I" { return 1 }
+  if c == "V" { return 5 }
+  if c == "X" { return 10 }
+  if c == "L" { return 50 }
+  if c == "C" { return 100 }
+  if c == "D" { return 500 }
+  if c == "M" { return 1000 }
+  return -1
+}
+
+fn from_roman(s: Str) -> Int {
+  let cs = chars(s)
+  var total = 0
+  var i = 0
+  while i < len(cs) {
+    let d = digit_val(cs[i])
+    if d < 0 { return -1 }
+    if i + 1 < len(cs) {
+      let d2 = digit_val(cs[i + 1])
+      if d2 < 0 { return -1 }
+      if d < d2 {
+        total = total + (d2 - d)
+        i = i + 2
+        continue
+      }
+    }
+    total = total + d
+    i = i + 1
+  }
+  return total
+}
+
+fn valid_roman(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  let v = from_roman(s)
+  if v < 1 { return false }
+  if v > 3999 { return false }
+  return to_roman(v) == s
+}
+
+fn is_digits(s: Str) -> Bool {
+  if len(s) == 0 { return false }
+  for c in chars(s) {
+    if not is_digit(c) { return false }
+  }
+  return true
+}
+
+fn process(line: Str) -> Str {
+  let toks = split(line, " ")
+  // filter empty tokens just in case
+  var parts: List[Str] = []
+  for t in toks {
+    if len(t) > 0 { push(parts, t) }
+  }
+  if len(parts) == 0 { return "" }
+  let cmd = parts[0]
+  if cmd == "toroman" {
+    if len(parts) != 2 { return "ERR" }
+    let a = parts[1]
+    if not is_digits(a) { return "ERR" }
+    let n = unwrap_or(parse_int(a), -1)
+    if n < 1 { return "ERR" }
+    if n > 3999 { return "ERR" }
+    return to_roman(n)
+  }
+  if cmd == "fromroman" {
+    if len(parts) != 2 { return "ERR" }
+    let s = parts[1]
+    if not valid_roman(s) { return "ERR" }
+    return str(from_roman(s))
+  }
+  if cmd == "add" {
+    if len(parts) != 3 { return "ERR" }
+    let a = parts[1]
+    let b = parts[2]
+    if not valid_roman(a) { return "ERR" }
+    if not valid_roman(b) { return "ERR" }
+    let sum = from_roman(a) + from_roman(b)
+    if sum < 1 { return "ERR" }
+    if sum > 3999 { return "ERR" }
+    return to_roman(sum)
+  }
+  return "ERR"
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 { continue }
+    print(process(t))
+  }
+}
+
+example process("toroman 1994") == "MCMXCIV"
+example process("fromroman XIV") == "14"
+example process("fromroman IIII") == "ERR"
+example process("add X V") == "XV"
+example process("toroman 4") == "IV"
+example process("toroman 9") == "IX"
+example process("toroman 40") == "XL"
+example process("toroman 90") == "XC"
+example process("toroman 400") == "CD"
+example process("toroman 900") == "CM"
+example process("toroman 1") == "I"
+example process("toroman 3999") == "MMMCMXCIX"
+example process("toroman 0") == "ERR"
+example process("toroman 4000") == "ERR"
+example process("toroman 007") == "ERR"
+example process("fromroman MMMCMXCIX") == "3999"
+example process("fromroman xiv") == "ERR"
+example process("fromroman IC") == "ERR"
+example process("fromroman VX") == "ERR"
+example process("fromroman MMMM") == "ERR"
+example process("add MMMCMXCIX I") == "ERR"
+example process("add I I") == "II"
+example process("bogus 1") == "ERR"
+
+law to_roman_roundtrip(n: Int) requires n >= 1 requires n <= 3999
+  => from_roman(to_roman(n)) == n

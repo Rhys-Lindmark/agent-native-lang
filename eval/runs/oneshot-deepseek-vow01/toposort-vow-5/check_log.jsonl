@@ -1,0 +1,2 @@
+{"ts": 1797466077.522774, "static_ok": false, "static_s": 0.026, "passed": 0, "total": 2, "src_bytes": 1527, "diag": "error[E260] at solution.vow:43:11: cannot assign to 'found', declared with let\n  fix: declare it with var found = ...\n1 error; nothing was run\n"}
+{"ts": 1797466079.911104, "static_ok": true, "static_s": 0.027, "passed": 2, "total": 2, "src_bytes": 1527}

@@ -1,0 +1,95 @@
+type Cmd = Open(Str) | Deposit(Str, Str) | Withdraw(Str, Str) | Transfer(Str, Str, Str) | Balance(Str) | Bad
+
+fn parse_cmd(line: Str) -> Cmd {
+  let ws = words(line)
+  if len(ws) == 0 { return Bad }
+  let op = ws[0]
+  if op == "OPEN" and len(ws) == 2 { return Open(ws[1]) }
+  if op == "DEPOSIT" and len(ws) == 3 { return Deposit(ws[1], ws[2]) }
+  if op == "WITHDRAW" and len(ws) == 3 { return Withdraw(ws[1], ws[2]) }
+  if op == "TRANSFER" and len(ws) == 4 { return Transfer(ws[1], ws[2], ws[3]) }
+  if op == "BALANCE" and len(ws) == 2 { return Balance(ws[1]) }
+  return Bad
+}
+
+fn parse_amt(s: Str) -> Opt[Int] {
+  match parse_int(s) {
+    Some(n) => if n > 0 { Some(n) } else { None },
+    None => None
+  }
+}
+
+fn apply(bal: Map[Str, Int], cmd: Cmd) -> Str {
+  match cmd {
+    Open(name) => {
+      if has(bal, name) { return "ERR exists" }
+      bal[name] = 0
+      return "OK"
+    },
+    Deposit(name, amt) => {
+      if not has(bal, name) { return "ERR unknown" }
+      match parse_amt(amt) {
+        None => return "ERR amount",
+        Some(n) => {
+          bal[name] = bal[name] + n
+          return "OK"
+        }
+      }
+    },
+    Withdraw(name, amt) => {
+      if not has(bal, name) { return "ERR unknown" }
+      match parse_amt(amt) {
+        None => return "ERR amount",
+        Some(n) => {
+          if n > bal[name] { return "ERR insufficient" }
+          bal[name] = bal[name] - n
+          return "OK"
+        }
+      }
+    },
+    Transfer(from, to, amt) => {
+      if not has(bal, from) or not has(bal, to) { return "ERR unknown" }
+      if from == to { return "ERR self" }
+      match parse_amt(amt) {
+        None => return "ERR amount",
+        Some(n) => {
+          if n > bal[from] { return "ERR insufficient" }
+          bal[from] = bal[from] - n
+          bal[to] = bal[to] + n
+          return "OK"
+        }
+      }
+    },
+    Balance(name) => {
+      if not has(bal, name) { return "ERR unknown" }
+      return str(bal[name])
+    },
+    Bad => return "ERR unknown"
+  }
+}
+
+fn main() io {
+  let lines = read_lines()
+  let bal: Map[Str, Int] = {}
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 { continue }
+    let cmd = parse_cmd(t)
+    print(apply(bal, cmd))
+  }
+  var total = 0
+  for k in keys(bal) {
+    total = total + bal[k]
+  }
+  print("TOTAL " + str(total))
+}
+
+example parse_cmd("OPEN a") == Open("a")
+example parse_cmd("  ") == Bad
+example parse_amt("0") == None
+example parse_amt("-3") == None
+example parse_amt("7") == Some(7)
+law apply_open_twice(x: Str) => {
+  let m: Map[Str, Int] = {}
+  apply(m, Open(x)) == "OK" and apply(m, Open(x)) == "ERR exists"
+}

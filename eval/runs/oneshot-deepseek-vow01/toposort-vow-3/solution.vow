@@ -1,0 +1,112 @@
+fn parse_line(line: Str) -> {name: Str, deps: List[Str]}
+  requires len(trim(line)) > 0
+{
+  let colon = find(line, ":")
+  if colon < 0 {
+    return {name: trim(line), deps: []}
+  }
+  let name = trim(slice(line, 0, colon))
+  let rest = trim(slice(line, colon + 1, len(line)))
+  let deps = if len(rest) == 0 { [] } else { words(rest) }
+  return {name: name, deps: deps}
+}
+
+fn build_graph(lines: List[Str]) -> {tasks: Map[Str, Int], deps: Map[Str, List[Str]]}
+{
+  let tasks: Map[Str, Int] = {}
+  let deps: Map[Str, List[Str]] = {}
+  for line in lines {
+    if len(trim(line)) == 0 {
+      continue
+    }
+    let p = parse_line(line)
+    if !has(tasks, p.name) {
+      tasks[p.name] = 0
+    }
+    if !has(deps, p.name) {
+      deps[p.name] = []
+    }
+    for d in p.deps {
+      if !has(tasks, d) {
+        tasks[d] = 0
+      }
+      if !has(deps, d) {
+        deps[d] = []
+      }
+      if !contains(deps[p.name], d) {
+        push(deps[p.name], d)
+      }
+    }
+  }
+  return {tasks: tasks, deps: deps}
+}
+
+fn topo_sort(tasks: Map[Str, Int], deps: Map[Str, List[Str]]) -> Opt[List[Str]]
+{
+  let indeg: Map[Str, Int] = {}
+  for k in keys(tasks) {
+    indeg[k] = 0
+  }
+  for k in keys(deps) {
+    for d in deps[k] {
+      indeg[d] = indeg[d] + 1
+    }
+  }
+  var ready: List[Str] = []
+  for k in keys(indeg) {
+    if indeg[k] == 0 {
+      push(ready, k)
+    }
+  }
+  let result: List[Str] = []
+  while len(ready) > 0 {
+    let s = sort(ready)
+    let next = s[0]
+    let new_ready: List[Str] = []
+    for i in range(1, len(s)) {
+      push(new_ready, s[i])
+    }
+    ready = new_ready
+    push(result, next)
+    let ds = if has(deps, next) { deps[next] } else { [] }
+    for d in ds {
+      indeg[d] = indeg[d] - 1
+      if indeg[d] == 0 {
+        push(ready, d)
+      }
+    }
+  }
+  if len(result) != len(tasks) {
+    return None
+  }
+  return Some(result)
+}
+
+fn solve(lines: List[Str]) -> List[Str]
+{
+  let g = build_graph(lines)
+  let r = topo_sort(g.tasks, g.deps)
+  match r {
+    None => { return ["CYCLE"] }
+    Some(order) => { return order }
+  }
+}
+
+fn main() io {
+  let lines = read_lines()
+  let out = solve(lines)
+  for x in out {
+    print(x)
+  }
+}
+
+example solve(["build: compile test", "test: compile", "compile:"]) == ["compile", "test", "build"]
+example solve(["a: b", "b: a"]) == ["CYCLE"]
+example solve([]) == []
+example solve(["a:"]) == ["a"]
+example solve(["a: b", "b:"]) == ["b", "a"]
+example solve(["a: b", "c: b"]) == ["b", "a", "c"]
+example solve(["x: x"]) == ["CYCLE"]
+example solve(["a: b c", "b:", "c:"]) == ["b", "c", "a"]
+example solve(["b:", "a:"]) == ["a", "b"]
+example solve(["a: c", "b: c", "c:"]) == ["c", "a", "b"]

@@ -1,0 +1,119 @@
+// Topological sort with lexicographic tie-breaking and cycle detection.
+
+fn parse_lines(lines: List[Str]) -> Map[Str, List[Str]]
+  ensures true
+{
+  var deps: Map[Str, List[Str]] = {}
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 { continue }
+    let parts = split(t, ":")
+    let name = trim(parts[0])
+    if !has(deps, name) {
+      deps[name] = []
+    }
+    if len(parts) > 1 {
+      let rest = trim(parts[1])
+      if len(rest) > 0 {
+        let ws = words(rest)
+        for w in ws {
+          push(deps[name], w)
+          if !has(deps, w) {
+            deps[w] = []
+          }
+        }
+      }
+    }
+  }
+  return deps
+}
+
+fn topo(deps: Map[Str, List[Str]]) -> List[Str]
+  ensures true
+{
+  let all_names = keys(deps)
+  let sorted_names = sort(all_names)
+  var indeg: Map[Str, Int] = {}
+  for n in sorted_names {
+    indeg[n] = 0
+  }
+  // Build reverse edges: for each n, for each d in deps[n], edge d -> n
+  // indeg[n] = number of deps of n
+  for n in sorted_names {
+    let ds = deps[n]
+    indeg[n] = len(ds)
+  }
+  // We need adjacency: for each dep d, list of nodes depending on it.
+  var adj: Map[Str, List[Str]] = {}
+  for n in sorted_names {
+    adj[n] = []
+  }
+  for n in sorted_names {
+    for d in deps[n] {
+      push(adj[d], n)
+    }
+  }
+  // Kahn's algorithm with lexicographic smallest ready first.
+  var ready: List[Str] = []
+  for n in sorted_names {
+    if indeg[n] == 0 {
+      push(ready, n)
+    }
+  }
+  var result: List[Str] = []
+  while len(ready) > 0 {
+    ready = sort(ready)
+    let cur = ready[0]
+    remove_at(ready, 0)
+    push(result, cur)
+    let outs = sort(adj[cur])
+    for m in outs {
+      indeg[m] = indeg[m] - 1
+      if indeg[m] == 0 {
+        push(ready, m)
+      }
+    }
+  }
+  if len(result) != len(sorted_names) {
+    return ["CYCLE"]
+  }
+  return result
+}
+
+fn main() io {
+  let lines = read_lines()
+  let deps = parse_lines(lines)
+  let order = topo(deps)
+  for n in order {
+    print(n)
+  }
+}
+
+example parse_lines(["build: compile test", "test: compile", "compile:"]) == {
+  "build": ["compile", "test"],
+  "test": ["compile"],
+  "compile": []
+}
+
+example topo({"build": ["compile", "test"], "test": ["compile"], "compile": []}) == [
+  "compile", "test", "build"
+]
+
+example topo({"a": ["b"], "b": ["a"]}) == ["CYCLE"]
+
+example topo({"a": ["a"]}) == ["CYCLE"]
+
+example topo({}) == []
+
+example topo({"x": []}) == ["x"]
+
+law topo_covers_all(deps: Map[Str, List[Str]])
+  requires all(keys(deps), fn(k) => all(deps[k], fn(d) => has(deps, d)))
+  => {
+    let r = topo(deps)
+    if r == ["CYCLE"] {
+      true
+    } else {
+      len(r) == len(keys(deps))
+    }
+  }

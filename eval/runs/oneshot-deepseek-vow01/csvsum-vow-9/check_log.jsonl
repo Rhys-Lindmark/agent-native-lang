@@ -1,0 +1,2 @@
+{"ts": 1797465974.7593348, "static_ok": false, "static_s": 0.021, "passed": 0, "total": 1, "src_bytes": 5159, "diag": "error[E260] at solution.vow:18:11: cannot assign to 'cur', declared with let\n  fix: declare it with var cur = ...\n1 error; nothing was run\n"}
+{"ts": 1797465978.1887748, "static_ok": true, "static_s": 0.025, "passed": 1, "total": 1, "src_bytes": 5016}

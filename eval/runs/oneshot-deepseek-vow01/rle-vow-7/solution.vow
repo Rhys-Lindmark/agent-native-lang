@@ -1,0 +1,78 @@
+fn enc(s: Str) -> Str {
+  let cs = chars(s)
+  var out = ""
+  var i = 0
+  while i < len(cs) {
+    var j = i + 1
+    while j < len(cs) and cs[j] == cs[i] {
+      j = j + 1
+    }
+    out = out + str(j - i) + cs[i]
+    i = j
+  }
+  return out
+}
+
+fn is_alpha(c: Str) -> Bool {
+  let o = ord(c)
+  return (o >= ord("A") and o <= ord("Z")) or (o >= ord("a") and o <= ord("z"))
+}
+
+fn dec(s: Str) -> Opt[Str] {
+  let cs = chars(s)
+  var out = ""
+  var i = 0
+  while i < len(cs) {
+    if not is_digit(cs[i]) {
+      return None
+    }
+    if cs[i] == "0" {
+      return None
+    }
+    var count = 0
+    while i < len(cs) and is_digit(cs[i]) {
+      count = count * 10 + (ord(cs[i]) - ord("0"))
+      i = i + 1
+    }
+    if i >= len(cs) {
+      return None
+    }
+    let c = cs[i]
+    if not is_alpha(c) {
+      return None
+    }
+    i = i + 1
+    out = out + repeat(c, count)
+  }
+  return Some(out)
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    if len(line) == 0 {
+      continue
+    }
+    let cmd = slice(line, 0, 1)
+    if len(line) < 2 {
+      if cmd == "E" {
+        print("")
+      } else {
+        print("ERR")
+      }
+      continue
+    }
+    let rest = slice(line, 2, len(line))
+    if cmd == "E" {
+      print(enc(rest))
+    } else if cmd == "D" {
+      let r = dec(rest)
+      match r {
+        Some(d) => print(d),
+        None => print("ERR")
+      }
+    } else {
+      print("ERR")
+    }
+  }
+}

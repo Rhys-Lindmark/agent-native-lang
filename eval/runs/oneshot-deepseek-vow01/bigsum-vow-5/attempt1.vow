@@ -1,0 +1,28 @@
+fn main() io {
+  let lines = read_lines()
+  let xs: List[Int] = []
+  for line in lines {
+    let t = trim(line)
+    if len(t) > 0 {
+      match parse_int(t) {
+        Some(v) => push(xs, v),
+        None => {}
+      }
+    }
+  }
+  let total = sum(xs)
+  var best = 0
+  var cur = 0
+  for x in xs {
+    cur = cur + x
+    if cur > best {
+      best = cur
+    }
+  }
+  print(total)
+  print(best)
+}
+
+example sum([]) == 0
+example sum([3, -10, 4]) == -3
+law sum_add(xs: List[Int], ys: List[Int]) => sum(xs + ys) == sum(xs) + sum(ys)

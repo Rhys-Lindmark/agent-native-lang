@@ -1,0 +1,76 @@
+fn parse_node(s: Str) -> Str {
+  return trim(s)
+}
+
+fn main() io {
+  let lines = read_lines()
+  var deps: Map[Str, List[Str]] = {}
+  var names: Map[Str, Bool] = {}
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 { continue }
+    let colon = find(t, ":")
+    if colon < 0 { continue }
+    let name = trim(slice(t, 0, colon))
+    let rest = trim(slice(t, colon + 1, len(t)))
+    if len(name) == 0 { continue }
+    if !has(names, name) { names[name] = true }
+    if !has(deps, name) { deps[name] = [] }
+    if len(rest) > 0 {
+      let parts = words(rest)
+      for p in parts {
+        if !has(names, p) { names[p] = true }
+        if !has(deps, p) { deps[p] = [] }
+        let cur = deps[name]
+        if !contains(cur, p) {
+          push(cur, p)
+        }
+      }
+    }
+  }
+
+  // Kahn's algorithm: repeatedly pick lexicographically smallest ready node.
+  var indeg: Map[Str, Int] = {}
+  for n in keys(names) {
+    indeg[n] = 0
+  }
+  for n in keys(deps) {
+    for d in deps[n] {
+      indeg[d] = get_or(indeg, d, 0) + 1
+    }
+  }
+
+  var result: List[Str] = []
+  var done: Map[Str, Bool] = {}
+  var remaining = len(names)
+  while len(result) < remaining {
+    // find smallest ready
+    var best: Opt[Str] = None
+    for n in keys(names) {
+      if has(done, n) { continue }
+      if get_or(indeg, n, 0) == 0 {
+        match best {
+          None => { best = Some(n) }
+          Some(b) => { if n < b { best = Some(n) } }
+        }
+      }
+    }
+    match best {
+      None => {
+        print("CYCLE")
+        return
+      }
+      Some(b) => {
+        push(result, b)
+        done[b] = true
+        for d in deps[b] {
+          indeg[d] = get_or(indeg, d, 0) - 1
+        }
+      }
+    }
+  }
+
+  for r in result {
+    print(r)
+  }
+}

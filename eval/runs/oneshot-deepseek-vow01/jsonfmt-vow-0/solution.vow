@@ -1,0 +1,468 @@
+type JVal = JNull | JBool(Bool) | JNum(Str) | JStr(List[Int]) | JArr(List[JVal]) | JObj(List[{key: List[Int], value: JVal}])
+type P = {units: List[Int], pos: Int, ok: Bool}
+
+fn peek(p: P) -> Int {
+  if p.pos < len(p.units) {
+    return p.units[p.pos]
+  }
+  return -1
+}
+
+fn advance(var p: P) {
+  p.pos = p.pos + 1
+}
+
+fn skip_ws(var p: P) {
+  while true {
+    let c = peek(p)
+    if c == 0x20 or c == 0x09 or c == 0x0A or c == 0x0D {
+      p.pos = p.pos + 1
+    } else {
+      break
+    }
+  }
+}
+
+fn hex_val(c: Int) -> Int {
+  if 0x30 <= c and c <= 0x39 {
+    return c - 0x30
+  }
+  if 0x41 <= c and c <= 0x46 {
+    return c - 0x41 + 10
+  }
+  if 0x61 <= c and c <= 0x66 {
+    return c - 0x61 + 10
+  }
+  return -1
+}
+
+fn read_hex4(var p: P) -> Int {
+  var h = 0
+  for i in range(0, 4) {
+    let d = hex_val(peek(p))
+    if d < 0 {
+      p.ok = false
+      return 0
+    }
+    h = h * 16 + d
+    p.pos = p.pos + 1
+  }
+  return h
+}
+
+fn match_str(var p: P, s: Str) -> Bool {
+  let cs = map(chars(s), fn(c) => ord(c))
+  if p.pos + len(cs) > len(p.units) {
+    return false
+  }
+  for i in range(0, len(cs)) {
+    if p.units[p.pos + i] != cs[i] {
+      return false
+    }
+  }
+  p.pos = p.pos + len(cs)
+  return true
+}
+
+fn combine_surrogates(raw: List[Int]) -> List[Int] {
+  let out: List[Int] = []
+  var i = 0
+  while i < len(raw) {
+    let u = raw[i]
+    if 0xD800 <= u and u <= 0xDBFF and i + 1 < len(raw) and 0xDC00 <= raw[i + 1] and raw[i + 1] <= 0xDFFF {
+      let cp = 0x10000 + (u - 0xD800) * 0x400 + (raw[i + 1] - 0xDC00)
+      push(out, cp)
+      i = i + 2
+    } else {
+      push(out, u)
+      i = i + 1
+    }
+  }
+  return out
+}
+
+fn parse_string(var p: P) -> List[Int] {
+  if peek(p) != 0x22 {
+    p.ok = false
+    return []
+  }
+  p.pos = p.pos + 1
+  let raw: List[Int] = []
+  while true {
+    let c = peek(p)
+    if c == -1 {
+      p.ok = false
+      return []
+    }
+    if c == 0x22 {
+      p.pos = p.pos + 1
+      return combine_surrogates(raw)
+    }
+    if c == 0x5C {
+      p.pos = p.pos + 1
+      let e = peek(p)
+      if e == -1 {
+        p.ok = false
+        return []
+      }
+      if e == 0x22 {
+        push(raw, 0x22)
+        p.pos = p.pos + 1
+      } else if e == 0x5C {
+        push(raw, 0x5C)
+        p.pos = p.pos + 1
+      } else if e == 0x2F {
+        push(raw, 0x2F)
+        p.pos = p.pos + 1
+      } else if e == 0x62 {
+        push(raw, 0x08)
+        p.pos = p.pos + 1
+      } else if e == 0x66 {
+        push(raw, 0x0C)
+        p.pos = p.pos + 1
+      } else if e == 0x6E {
+        push(raw, 0x0A)
+        p.pos = p.pos + 1
+      } else if e == 0x72 {
+        push(raw, 0x0D)
+        p.pos = p.pos + 1
+      } else if e == 0x74 {
+        push(raw, 0x09)
+        p.pos = p.pos + 1
+      } else if e == 0x75 {
+        p.pos = p.pos + 1
+        let h = read_hex4(p)
+        if not p.ok {
+          return []
+        }
+        push(raw, h)
+      } else {
+        p.ok = false
+        return []
+      }
+    } else if c < 0x20 {
+      p.ok = false
+      return []
+    } else {
+      push(raw, c)
+      p.pos = p.pos + 1
+    }
+  }
+  return []
+}
+
+fn parse_number(var p: P) -> Str {
+  let start = p.pos
+  if peek(p) == 0x2D {
+    p.pos = p.pos + 1
+  }
+  let c0 = peek(p)
+  if c0 == 0x30 {
+    p.pos = p.pos + 1
+  } else if 0x31 <= c0 and c0 <= 0x39 {
+    p.pos = p.pos + 1
+    while 0x30 <= peek(p) and peek(p) <= 0x39 {
+      p.pos = p.pos + 1
+    }
+  } else {
+    p.ok = false
+    return ""
+  }
+  if peek(p) == 0x2E {
+    p.pos = p.pos + 1
+    if not (0x30 <= peek(p) and peek(p) <= 0x39) {
+      p.ok = false
+      return ""
+    }
+    while 0x30 <= peek(p) and peek(p) <= 0x39 {
+      p.pos = p.pos + 1
+    }
+  }
+  if peek(p) == 0x65 or peek(p) == 0x45 {
+    p.pos = p.pos + 1
+    if peek(p) == 0x2B or peek(p) == 0x2D {
+      p.pos = p.pos + 1
+    }
+    if not (0x30 <= peek(p) and peek(p) <= 0x39) {
+      p.ok = false
+      return ""
+    }
+    while 0x30 <= peek(p) and peek(p) <= 0x39 {
+      p.pos = p.pos + 1
+    }
+  }
+  return join(map(slice(p.units, start, p.pos), fn(u) => chr(u)), "")
+}
+
+fn parse_value(var p: P) -> JVal {
+  skip_ws(p)
+  let c = peek(p)
+  if c == 0x7B {
+    return JObj(parse_object(p))
+  }
+  if c == 0x5B {
+    return JArr(parse_array(p))
+  }
+  if c == 0x22 {
+    return JStr(parse_string(p))
+  }
+  if c == 0x74 {
+    if match_str(p, "true") {
+      return JBool(true)
+    }
+    p.ok = false
+    return JNull
+  }
+  if c == 0x66 {
+    if match_str(p, "false") {
+      return JBool(false)
+    }
+    p.ok = false
+    return JNull
+  }
+  if c == 0x6E {
+    if match_str(p, "null") {
+      return JNull
+    }
+    p.ok = false
+    return JNull
+  }
+  if c == 0x2D or (0x30 <= c and c <= 0x39) {
+    return JNum(parse_number(p))
+  }
+  p.ok = false
+  return JNull
+}
+
+fn parse_object(var p: P) -> List[{key: List[Int], value: JVal}] {
+  p.pos = p.pos + 1
+  let members: List[{key: List[Int], value: JVal}] = []
+  skip_ws(p)
+  if peek(p) == 0x7D {
+    p.pos = p.pos + 1
+    return members
+  }
+  while true {
+    skip_ws(p)
+    if peek(p) != 0x22 {
+      p.ok = false
+      return members
+    }
+    let key = parse_string(p)
+    if not p.ok {
+      return members
+    }
+    skip_ws(p)
+    if peek(p) != 0x3A {
+      p.ok = false
+      return members
+    }
+    p.pos = p.pos + 1
+    let val = parse_value(p)
+    if not p.ok {
+      return members
+    }
+    push(members, {key: key, value: val})
+    skip_ws(p)
+    if peek(p) == 0x2C {
+      p.pos = p.pos + 1
+    } else if peek(p) == 0x7D {
+      p.pos = p.pos + 1
+      return members
+    } else {
+      p.ok = false
+      return members
+    }
+  }
+  return members
+}
+
+fn parse_array(var p: P) -> List[JVal] {
+  p.pos = p.pos + 1
+  let items: List[JVal] = []
+  skip_ws(p)
+  if peek(p) == 0x5D {
+    p.pos = p.pos + 1
+    return items
+  }
+  while true {
+    let v = parse_value(p)
+    if not p.ok {
+      return items
+    }
+    push(items, v)
+    skip_ws(p)
+    if peek(p) == 0x2C {
+      p.pos = p.pos + 1
+    } else if peek(p) == 0x5D {
+      p.pos = p.pos + 1
+      return items
+    } else {
+      p.ok = false
+      return items
+    }
+  }
+  return items
+}
+
+fn dedupe(members: List[{key: List[Int], value: JVal}]) -> List[{key: List[Int], value: JVal}] {
+  let out: List[{key: List[Int], value: JVal}] = []
+  for i in range(0, len(members)) {
+    var later = false
+    for j in range(i + 1, len(members)) {
+      if members[i].key == members[j].key {
+        later = true
+        break
+      }
+    }
+    if not later {
+      push(out, members[i])
+    }
+  }
+  return out
+}
+
+fn to_utf16_units(s: List[Int]) -> List[Int] {
+  let out: List[Int] = []
+  for u in s {
+    if u < 0x10000 {
+      push(out, u)
+    } else {
+      let v = u - 0x10000
+      push(out, 0xD800 + quot(v, 0x400))
+      push(out, 0xDC00 + rem(v, 0x400))
+    }
+  }
+  return out
+}
+
+fn hex4(n: Int) -> Str {
+  let digits = "0123456789abcdef"
+  let a = quot(n, 0x1000)
+  let b = quot(rem(n, 0x1000), 0x100)
+  let c = quot(rem(n, 0x100), 0x10)
+  let d = rem(n, 0x10)
+  let ds = chars(digits)
+  return ds[a] + ds[b] + ds[c] + ds[d]
+}
+
+fn render_string(units: List[Int]) -> Str {
+  let parts: List[Str] = ["\""]
+  for u in units {
+    if u == 0x22 {
+      push(parts, "\\\"")
+    } else if u == 0x5C {
+      push(parts, "\\\\")
+    } else if u == 0x0A {
+      push(parts, "\\n")
+    } else if u == 0x09 {
+      push(parts, "\\t")
+    } else if u == 0x0D {
+      push(parts, "\\r")
+    } else if u < 0x20 {
+      push(parts, "\\u" + hex4(u))
+    } else if 0xD800 <= u and u <= 0xDFFF {
+      push(parts, "\\u" + hex4(u))
+    } else {
+      push(parts, chr(u))
+    }
+  }
+  push(parts, "\"")
+  return join(parts, "")
+}
+
+fn render(v: JVal, indent: Int) -> Str {
+  match v {
+    JNull => {
+      return "null"
+    }
+    JBool(b) => {
+      if b {
+        return "true"
+      }
+      return "false"
+    }
+    JNum(s) => {
+      return s
+    }
+    JStr(units) => {
+      return render_string(units)
+    }
+    JArr(xs) => {
+      return render_array(xs, indent)
+    }
+    JObj(ms) => {
+      return render_object(ms, indent)
+    }
+  }
+  return ""
+}
+
+fn render_array(xs: List[JVal], indent: Int) -> Str {
+  if len(xs) == 0 {
+    return "[]"
+  }
+  let pad = repeat("  ", indent + 1)
+  let parts: List[Str] = ["[\n"]
+  for i in range(0, len(xs)) {
+    push(parts, pad)
+    push(parts, render(xs[i], indent + 1))
+    if i < len(xs) - 1 {
+      push(parts, ",\n")
+    } else {
+      push(parts, "\n")
+    }
+  }
+  push(parts, repeat("  ", indent))
+  push(parts, "]")
+  return join(parts, "")
+}
+
+fn render_object(ms: List[{key: List[Int], value: JVal}], indent: Int) -> Str {
+  if len(ms) == 0 {
+    return "{}"
+  }
+  let sorted = sort_by(ms, fn(m) => to_utf16_units(m.key))
+  let pad = repeat("  ", indent + 1)
+  let parts: List[Str] = ["{\n"]
+  for i in range(0, len(sorted)) {
+    push(parts, pad)
+    push(parts, render_string(sorted[i].key))
+    push(parts, ": ")
+    push(parts, render(sorted[i].value, indent + 1))
+    if i < len(sorted) - 1 {
+      push(parts, ",\n")
+    } else {
+      push(parts, "\n")
+    }
+  }
+  push(parts, repeat("  ", indent))
+  push(parts, "}")
+  return join(parts, "")
+}
+
+fn main() io {
+  let input = read_all()
+  let units = map(chars(input), fn(c) => ord(c))
+  var p: P = {units: units, pos: 0, ok: true}
+  skip_ws(p)
+  if not p.ok {
+    print("ERR")
+    return
+  }
+  if p.pos >= len(units) {
+    print("ERR")
+    return
+  }
+  let v = parse_value(p)
+  if not p.ok {
+    print("ERR")
+    return
+  }
+  skip_ws(p)
+  if p.pos != len(units) {
+    print("ERR")
+    return
+  }
+  print(render(v, 0))
+}

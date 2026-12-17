@@ -1,0 +1,96 @@
+type Account = {balance: Int}
+type Ledger = {accounts: Map[Str, Account]}
+
+fn is_positive_int(s: Str) -> Bool {
+  match parse_int(s) {
+    Some(n) => n > 0,
+    None => false
+  }
+}
+
+fn open_account(var accounts: Map[Str, Account], name: Str) -> Str {
+  if has(accounts, name) {
+    return "ERR exists"
+  }
+  accounts[name] = {balance: 0}
+  return "OK"
+}
+
+fn deposit(var accounts: Map[Str, Account], name: Str, amt: Int) -> Str {
+  if not has(accounts, name) { return "ERR unknown" }
+  if amt <= 0 { return "ERR amount" }
+  accounts[name].balance = accounts[name].balance + amt
+  return "OK"
+}
+
+fn withdraw(var accounts: Map[Str, Account], name: Str, amt: Int) -> Str {
+  if not has(accounts, name) { return "ERR unknown" }
+  if amt <= 0 { return "ERR amount" }
+  if accounts[name].balance < amt { return "ERR insufficient" }
+  accounts[name].balance = accounts[name].balance - amt
+  return "OK"
+}
+
+fn transfer(var accounts: Map[Str, Account], from: Str, to: Str, amt: Int) -> Str {
+  if not has(accounts, from) or not has(accounts, to) { return "ERR unknown" }
+  if from == to { return "ERR self" }
+  if amt <= 0 { return "ERR amount" }
+  if accounts[from].balance < amt { return "ERR insufficient" }
+  accounts[from].balance = accounts[from].balance - amt
+  accounts[to].balance = accounts[to].balance + amt
+  return "OK"
+}
+
+fn process(var accounts: Map[Str, Account], tokens: List[Str]) -> Str {
+  let cmd = tokens[0]
+  if cmd == "OPEN" {
+    if len(tokens) != 2 { return "ERR unknown" }
+    return open_account(accounts, tokens[1])
+  } else if cmd == "DEPOSIT" {
+    if len(tokens) != 3 { return "ERR unknown" }
+    match parse_int(tokens[2]) {
+      Some(amt) => return deposit(accounts, tokens[1], amt),
+      None => return "ERR amount"
+    }
+  } else if cmd == "WITHDRAW" {
+    if len(tokens) != 3 { return "ERR unknown" }
+    match parse_int(tokens[2]) {
+      Some(amt) => return withdraw(accounts, tokens[1], amt),
+      None => return "ERR amount"
+    }
+  } else if cmd == "TRANSFER" {
+    if len(tokens) != 4 { return "ERR unknown" }
+    match parse_int(tokens[3]) {
+      Some(amt) => return transfer(accounts, tokens[1], tokens[2], amt),
+      None => return "ERR amount"
+    }
+  } else if cmd == "BALANCE" {
+    if len(tokens) != 2 { return "ERR unknown" }
+    if not has(accounts, tokens[1]) { return "ERR unknown" }
+    return str(accounts[tokens[1]].balance)
+  } else {
+    return "ERR unknown"
+  }
+}
+
+fn main() io {
+  var accounts: Map[Str, Account] = {}
+  let lines = read_lines()
+  for line in lines {
+    let trimmed = trim(line)
+    if len(trimmed) == 0 { continue }
+    let tokens = words(trimmed)
+    let out = process(accounts, tokens)
+    print(out)
+  }
+  var total = 0
+  for k in keys(accounts) {
+    total = total + accounts[k].balance
+  }
+  print("TOTAL " + str(total))
+}
+
+example is_positive_int("5") == true
+example is_positive_int("0") == false
+example is_positive_int("-3") == false
+example is_positive_int("abc") == false

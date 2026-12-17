@@ -1,0 +1,122 @@
+// Bank ledger simulation in Vow
+
+// Helper: parse a positive integer amount, returning None if not positive
+fn parse_amount(s: Str) -> Opt[Int] {
+  match parse_int(s) {
+    Some(n) => if n > 0 { Some(n) } else { None },
+    None => None
+  }
+}
+
+// Helper: check if all tokens exist in the accounts map
+fn handle_command(
+  line: Str,
+  var accounts: Map[Str, Int]
+) -> Str {
+  let toks = words(line)
+  if len(toks) == 0 {
+    return ""
+  }
+  let cmd = toks[0]
+  if cmd == "OPEN" {
+    if len(toks) < 2 {
+      return "ERR unknown"
+    }
+    let name = toks[1]
+    if has(accounts, name) {
+      return "ERR exists"
+    }
+    accounts[name] = 0
+    return "OK"
+  } else if cmd == "DEPOSIT" {
+    if len(toks) < 3 {
+      return "ERR amount"
+    }
+    let name = toks[1]
+    let amt_str = toks[2]
+    if not has(accounts, name) {
+      return "ERR unknown"
+    }
+    match parse_amount(amt_str) {
+      None => return "ERR amount",
+      Some(amt) => {
+        accounts[name] = accounts[name] + amt
+        return "OK"
+      }
+    }
+  } else if cmd == "WITHDRAW" {
+    if len(toks) < 3 {
+      return "ERR amount"
+    }
+    let name = toks[1]
+    let amt_str = toks[2]
+    if not has(accounts, name) {
+      return "ERR unknown"
+    }
+    match parse_amount(amt_str) {
+      None => return "ERR amount",
+      Some(amt) => {
+        if accounts[name] < amt {
+          return "ERR insufficient"
+        }
+        accounts[name] = accounts[name] - amt
+        return "OK"
+      }
+    }
+  } else if cmd == "TRANSFER" {
+    if len(toks) < 4 {
+      return "ERR amount"
+    }
+    let from = toks[1]
+    let to = toks[2]
+    let amt_str = toks[3]
+    if not has(accounts, from) or not has(accounts, to) {
+      return "ERR unknown"
+    }
+    if from == to {
+      return "ERR self"
+    }
+    match parse_amount(amt_str) {
+      None => return "ERR amount",
+      Some(amt) => {
+        if accounts[from] < amt {
+          return "ERR insufficient"
+        }
+        accounts[from] = accounts[from] - amt
+        accounts[to] = accounts[to] + amt
+        return "OK"
+      }
+    }
+  } else if cmd == "BALANCE" {
+    if len(toks) < 2 {
+      return "ERR unknown"
+    }
+    let name = toks[1]
+    if not has(accounts, name) {
+      return "ERR unknown"
+    }
+    return str(accounts[name])
+  } else {
+    return "ERR unknown"
+  }
+}
+
+fn main() io {
+  let lines = read_lines()
+  var accounts: Map[Str, Int] = {}
+  for line in lines {
+    let trimmed = trim(line)
+    if len(trimmed) == 0 {
+      continue
+    }
+    let result = handle_command(trimmed, accounts)
+    if len(result) > 0 {
+      print(result)
+    }
+  }
+  var total = 0
+  for k in keys(accounts) {
+    total = total + accounts[k]
+  }
+  print("TOTAL " + str(total))
+}

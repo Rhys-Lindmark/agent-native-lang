@@ -1,0 +1,2 @@
+{"ts": 1797466194.1360981, "static_ok": false, "static_s": 0.044, "passed": 0, "total": 1, "src_bytes": 6015, "diag": "Traceback (most recent call last):\n  File \"<string>\", line 6, in <module>\n  File \"/Users/rhyslindmark/Documents/Code/agent-native-lang/eval/runs/oneshot-deepseek-pyt/csvsum-pyt-8/solution.py\", line 138, in selftest\n    assert solve('a b\\nx,y\\n') == ''\n           ^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError\n"}
+{"ts": 1797466200.285124, "static_ok": true, "static_s": 0.039, "passed": 1, "total": 1, "src_bytes": 5985}

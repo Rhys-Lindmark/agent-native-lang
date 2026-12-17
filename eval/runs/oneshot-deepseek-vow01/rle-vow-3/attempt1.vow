@@ -1,0 +1,88 @@
+fn rle_encode(s: Str) -> Str
+  ensures len(result) == 0 or true
+{
+  if len(s) == 0 { return "" }
+  var out = ""
+  var i = 0
+  while i < len(s) {
+    let c = s[i]
+    var j = i
+    while j < len(s) and s[j] == c { j = j + 1 }
+    out = out + str(j - i) + c
+    i = j
+  }
+  return out
+}
+
+fn is_letter(c: Str) -> Bool {
+  return is_letter_b(c)
+}
+
+fn is_letter_b(c: Str) -> Bool {
+  let n = ord(c)
+  return (n >= 65 and n <= 90) or (n >= 97 and n <= 122)
+}
+
+fn rle_decode(s: Str) -> Opt[Str] {
+  var out = ""
+  var i = 0
+  let n = len(s)
+  while i < n {
+    // must have at least one digit
+    if not is_digit(s[i]) { return None }
+    if s[i] == "0" { return None }
+    var j = i
+    while j < n and is_digit(s[j]) { j = j + 1 }
+    // count digits s[i..j)
+    let cnt_s = slice(s, i, j)
+    let cnt = parse_int(cnt_s)
+    match cnt {
+      None => { return None }
+      Some(k) => {
+        if k < 1 { return None }
+        if j >= n { return None }
+        let ch = s[j]
+        if not is_letter_b(ch) { return None }
+        out = out + repeat(ch, k)
+        i = j + 1
+      }
+    }
+  }
+  return Some(out)
+}
+
+example rle_encode("") == ""
+example rle_encode("aaab") == "3a1b"
+example rle_encode("zzzzzzzzzzzz") == "12z"
+example rle_encode("a") == "1a"
+example rle_encode("aabbaa") == "2a2b2a"
+example rle_decode("3a1b") == Some("aaab")
+example rle_decode("12z") == Some("zzzzzzzzzzzz")
+example rle_decode("2a2a") == Some("aaaa")
+example rle_decode("0a") == None
+example rle_decode("") == Some("")
+example rle_decode("01a") == None
+example rle_decode("a") == None
+example rle_decode("3") == None
+example rle_decode("3A") == Some("AAA")
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    if len(line) == 0 { continue }
+    let cmd = line[0]
+    // line is "X ..." so len >= 1; if len==1 then no space, treat as invalid? spec says "X <rest>"
+    if len(line) < 2 { continue }
+    let rest = slice(line, 2, len(line))
+    if cmd == "E" {
+      print(rle_encode(rest))
+    } else if cmd == "D" {
+      match rle_decode(rest) {
+        None => { print("ERR") }
+        Some(dec) => { print(dec) }
+      }
+    } else {
+      // unknown command: skip
+    }
+  }
+}

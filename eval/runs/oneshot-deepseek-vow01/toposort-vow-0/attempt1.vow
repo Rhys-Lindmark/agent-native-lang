@@ -1,0 +1,56 @@
+fn main() io {
+  let lines = read_lines()
+  let deps: Map[Str, List[Str]] = {}
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 { continue }
+    let parts = split(t, ":")
+    let name = trim(parts[0])
+    if !has(deps, name) { deps[name] = [] }
+    if len(parts) > 1 {
+      let rest = trim(parts[1])
+      if len(rest) > 0 {
+        for d in words(rest) {
+          push(deps[name], d)
+          if !has(deps, d) { deps[d] = [] }
+        }
+      }
+    }
+  }
+  let names = keys(deps)
+  let sorted_names = sort(names)
+  let indeg: Map[Str, Int] = {}
+  for n in sorted_names { indeg[n] = 0 }
+  for n in sorted_names {
+    for d in deps[n] {
+      indeg[d] = get_or(indeg, d, 0) + 1
+    }
+  }
+  // Kahn's algorithm with a sorted ready set
+  let ready: List[Str] = []
+  for n in sorted_names {
+    if indeg[n] == 0 { push(ready, n) }
+  }
+  let order: List[Str] = []
+  while len(ready) > 0 {
+    let cur = ready[0]
+    remove_at(ready, 0)
+    push(order, cur)
+    for d in deps[cur] {
+      indeg[d] = indeg[d] - 1
+      if indeg[d] == 0 {
+        push(ready, d)
+        let s = sort(ready)
+        // rebuild ready in sorted order
+        var i = 0
+        while i < len(ready) { remove_at(ready, len(ready) - 1); i = i + 1 }
+        for x in s { push(ready, x) }
+      }
+    }
+  }
+  if len(order) != len(sorted_names) {
+    print("CYCLE")
+  } else {
+    for n in order { print(n) }
+  }
+}

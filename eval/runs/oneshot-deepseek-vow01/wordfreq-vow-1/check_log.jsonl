@@ -1,0 +1,2 @@
+{"ts": 1797466083.960208, "static_ok": false, "static_s": 0.018, "passed": 0, "total": 1, "src_bytes": 1185, "diag": "error[E260] at solution.vow:12:7: cannot assign to 'cur', declared with let\n  fix: declare it with var cur = ...\nerror[E210] at solution.vow:48:50: type mismatch in list element: expected Int, found Str\n  fix: parse with parse_int(s), which returns Opt[Int]\n2 errors; nothing was run\n"}
+{"ts": 1797466085.2347798, "static_ok": true, "static_s": 0.025, "passed": 0, "total": 1, "src_bytes": 1027}

@@ -1,0 +1,178 @@
+// Roman numeral conversion program
+
+fn digit_to_roman(d: Int, one: Str, five: Str, ten: Str) -> Str
+  requires d >= 0 and d <= 9
+{
+  if d == 0 { return "" }
+  if d <= 3 { return repeat(one, d) }
+  if d == 4 { return one + five }
+  if d <= 8 { return five + repeat(one, d - 5) }
+  return one + ten
+}
+
+fn to_roman(n: Int) -> Str
+  requires n >= 1 and n <= 3999
+{
+  let th = quot(n, 1000)
+  let h = quot(rem(n, 1000), 100)
+  let t = quot(rem(n, 100), 10)
+  let u = rem(n, 10)
+  return repeat("M", th)
+    + digit_to_roman(h, "C", "D", "M")
+    + digit_to_roman(t, "X", "L", "C")
+    + digit_to_roman(u, "I", "V", "X")
+}
+
+fn value_of(c: Str) -> Int
+{
+  if c == "I" { return 1 }
+  if c == "V" { return 5 }
+  if c == "X" { return 10 }
+  if c == "L" { return 50 }
+  if c == "C" { return 100 }
+  if c == "D" { return 500 }
+  if c == "M" { return 1000 }
+  return 0
+}
+
+fn is_roman_char(c: Str) -> Bool
+{
+  return c == "I" or c == "V" or c == "X" or c == "L" or c == "C" or c == "D" or c == "M"
+}
+
+// parse a roman numeral; returns None if not a valid canonical numeral
+fn from_roman(s: Str) -> Opt[Int]
+{
+  if len(s) == 0 { return None }
+  let cs = chars(s)
+  // all chars must be roman
+  for c in cs {
+    if not is_roman_char(c) { return None }
+  }
+  // compute raw value
+  var total = 0
+  var i = 0
+  while i < len(cs) {
+    let v = value_of(cs[i])
+    if i + 1 < len(cs) {
+      let w = value_of(cs[i + 1])
+      if v < w {
+        total = total + (w - v)
+        i = i + 2
+      } else {
+        total = total + v
+        i = i + 1
+      }
+    } else {
+      total = total + v
+      i = i + 1
+    }
+  }
+  if total < 1 or total > 3999 { return None }
+  // must be canonical: to_roman(total) == s
+  if to_roman(total) != s { return None }
+  return Some(total)
+}
+
+fn is_decimal(s: Str) -> Bool
+{
+  if len(s) == 0 { return false }
+  let cs = chars(s)
+  for c in cs {
+    if not is_digit(c) { return false }
+  }
+  return true
+}
+
+fn parse_decimal(s: Str) -> Opt[Int]
+{
+  if not is_decimal(s) { return None }
+  // no leading zero unless it's just "0"
+  if len(s) > 1 and chars(s)[0] == "0" { return None }
+  return parse_int(s)
+}
+
+fn process(line: Str) -> Str
+{
+  let toks = split(line, " ")
+  if len(toks) == 0 { return "ERR" }
+  let cmd = toks[0]
+  if cmd == "toroman" {
+    if len(toks) != 2 { return "ERR" }
+    let arg = toks[1]
+    let p = parse_decimal(arg)
+    match p {
+      None => { return "ERR" }
+      Some(n) => {
+        if n < 1 or n > 3999 { return "ERR" }
+        return to_roman(n)
+      }
+    }
+  }
+  if cmd == "fromroman" {
+    if len(toks) != 2 { return "ERR" }
+    let p = from_roman(toks[1])
+    match p {
+      None => { return "ERR" }
+      Some(n) => { return str(n) }
+    }
+  }
+  if cmd == "add" {
+    if len(toks) != 3 { return "ERR" }
+    let a = from_roman(toks[1])
+    let b = from_roman(toks[2])
+    match a {
+      None => { return "ERR" }
+      Some(x) => {
+        match b {
+          None => { return "ERR" }
+          Some(y) => {
+            let s = x + y
+            if s < 1 or s > 3999 { return "ERR" }
+            return to_roman(s)
+          }
+        }
+      }
+    }
+  }
+  return "ERR"
+}
+
+fn main() io {
+  let lines = read_lines()
+  for line in lines {
+    let t = trim(line)
+    if len(t) == 0 { continue }
+    print(process(t))
+  }
+}
+
+// examples
+example to_roman(1) == "I"
+example to_roman(4) == "IV"
+example to_roman(9) == "IX"
+example to_roman(14) == "XIV"
+example to_roman(40) == "XL"
+example to_roman(90) == "XC"
+example to_roman(400) == "CD"
+example to_roman(900) == "CM"
+example to_roman(1994) == "MCMXCIV"
+example to_roman(3999) == "MMMCMXCIX"
+example from_roman("XIV") == Some(14)
+example from_roman("IIII") == None
+example from_roman("IC") == None
+example from_roman("xiv") == None
+example from_roman("MMMM") == None
+example process("toroman 1994") == "MCMXCIV"
+example process("fromroman XIV") == "14"
+example process("fromroman IIII") == "ERR"
+example process("add X V") == "XV"
+example process("add MMM MMM") == "ERR"
+example process("toroman 0") == "ERR"
+example process("toroman 4000") == "ERR"
+example process("toroman 01") == "ERR"
+example process("foo 1") == "ERR"
+
+// laws
+law roundtrip(n: Int) requires n >= 1 and n <= 3999 => from_roman(to_roman(n)) == Some(n)
+law from_roman_canonical(s: Str) requires len(s) > 0 and all(chars(s), fn(c) => is_roman_char(c)) => (is_some(from_roman(s)) == (from_roman(s) == Some(from_roman(s))))
