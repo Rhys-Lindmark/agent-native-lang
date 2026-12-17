@@ -2,7 +2,8 @@ partial def loop (h : IO.FS.Stream) (acc : Int) : IO Int := do
   let line ← h.getLine
   if line.isEmpty then
     return acc
-  match line.trim.toInt? with
+  let digits := (line.toList.filter (fun c => c != '\n' && c != '\r' && c != ' ')).asString
+  match digits.toInt? with
   | some n => loop h (acc + n)
   | none => loop h acc
 
