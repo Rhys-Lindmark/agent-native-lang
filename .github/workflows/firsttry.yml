@@ -1,0 +1,77 @@
+# Grades model-written programs for the cross-language first-try run (firsttry/).
+# The programs are untrusted model output, so this job has read-only repo access,
+# no secrets, and no write-back: results leave only as build artifacts, which are
+# downloaded and committed by hand after review.
+name: firsttry
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "firsttry/runs/**"
+      - "firsttry/grade.py"
+      - "firsttry/langs.py"
+      - "firsttry/smoke/**"
+      - ".github/workflows/firsttry.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firsttry
+  cancel-in-progress: true
+
+jobs:
+  grade:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        lang: [python, go, typescript, javascript, rust, c, cpp, php, perl]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - if: matrix.lang == 'go'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.25"
+          cache: false
+
+      - if: matrix.lang == 'typescript' || matrix.lang == 'javascript'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+
+      - if: matrix.lang == 'typescript'
+        run: npm install --ignore-scripts --no-save --no-audit --no-fund --prefix "$RUNNER_TEMP/tsenv" typescript@5.9.3 @types/node@22.20.7
+
+      - name: Toolchain versions
+        run: |
+          case "${{ matrix.lang }}" in
+            python) python3 --version ;;
+            go) go version ;;
+            typescript) node --version; "$RUNNER_TEMP/tsenv/node_modules/.bin/tsc" --version ;;
+            javascript) node --version ;;
+            rust) rustc --version ;;
+            c) gcc --version | head -1 ;;
+            cpp) g++ --version | head -1 ;;
+            php) php --version | head -1 ;;
+            perl) perl -e 'print "perl $^V\n"' ;;
+          esac
+
+      - name: Grade
+        run: python3 firsttry/grade.py --lang "${{ matrix.lang }}" --out "graded-${{ matrix.lang }}.jsonl" --tsc "$RUNNER_TEMP/tsenv/node_modules/.bin/tsc"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: graded-${{ matrix.lang }}
+          path: graded-${{ matrix.lang }}.jsonl
+          retention-days: 30

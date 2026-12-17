@@ -1667,6 +1667,733 @@ HELDOUT2 = [
 TASKS = TASKS + HELDOUT2
 
 
+# ======================================================= set 3: portable tasks
+# Written 2026-12-16 for the cross-language first-try run (firsttry/). Every task
+# fits in 64-bit integers and needs nothing beyond what the standard libraries of
+# Python, Go, TypeScript/JavaScript, Rust, C and C++ all have. Several test
+# explicit error handling (overflow, malformed input), the axis where languages
+# differ most in how they surface mistakes.
+
+# -------------------------------------------------------------------- stats
+SPEC_STATS = """\
+Read integers, one per line, and print summary statistics.
+
+A line is either empty (skip it) or exactly an optional `-` followed by one or
+more decimal digits (leading zeros are allowed), with no spaces or other
+characters, whose value v satisfies -1000000000 <= v <= 1000000000. The last
+line may lack its newline. At most 100000 lines.
+
+If any line is invalid (anything else, including a line of only spaces, `+5`,
+`1.0`, or a value out of range however many digits it has), print only
+`ERR <n>`, where n is the 1-based number of the first invalid line, counting
+every line including empty ones.
+
+Otherwise, if there are no integers, print `EMPTY`. Otherwise print four lines:
+  sum <s>
+  min <a> max <b>
+  median <m>          the lower median: sort ascending, take the element at
+                      0-based index (count - 1) / 2 (integer division)
+  mean <p>/<q>        the exact mean as a reduced fraction, q >= 1; the sign
+                      goes on p (e.g. `-3/2`, `5/1`, `0/1`)
+"""
+
+
+def ref_stats(inp: str) -> str:
+    lines = inp.split("\n")
+    if lines and lines[-1] == "":
+        lines.pop()
+    xs = []
+    for i, ln in enumerate(lines, 1):
+        if ln == "":
+            continue
+        if not re.fullmatch(r"-?[0-9]+", ln) or abs(int(ln)) > 10**9:
+            return f"ERR {i}\n"
+        xs.append(int(ln))
+    if not xs:
+        return "EMPTY\n"
+    from math import gcd
+    s = sum(xs)
+    n = len(xs)
+    g = gcd(abs(s), n)
+    ys = sorted(xs)
+    return f"sum {s}\nmin {ys[0]} max {ys[-1]}\nmedian {ys[(n - 1) // 2]}\nmean {s // g}/{n // g}\n"
+
+
+def gen_stats(r: random.Random) -> list[str]:
+    out = ["", "\n\n", "7\n", "-0\n", "0007\n-0003\n", "5\n-5\n", "1\n2\n", "1\n2\n3\n4\n",
+           "1000000000\n1000000000\n1000000000\n", "-1000000000\n" * 3, "1000000001\n", "-1000000001\n",
+           "99999999999999999999999\n", "5\n \n6\n", "5\n+5\n", "5\n1.0\n", "3\n\n\nx\n", "4\n-\n", "4\n- 4\n",
+           "1\n2\n3", "10\n-3\n"]
+    for n in [10, 1000, 100000]:
+        out.append("".join(f"{r.choice([10**9, -10**9, r.randint(-10**9, 10**9)])}\n" for _ in range(n)))
+    out.append("".join(f"{r.randint(-5, 5)}\n" for _ in range(999)) + "\n" * 3)
+    out.append("".join(f"{r.randint(-100, 100)}\n" for _ in range(500)) + "12a\n")
+    out.append("\n".join(str(r.randint(-10**9, 10**9)) for _ in range(77)))
+    return out
+
+
+# ----------------------------------------------------------------- brackets
+SPEC_BRACKETS = """\
+Check bracket balance, one line at a time.
+
+Each input line is one string of printable ASCII characters (spaces included).
+Skip completely empty lines. The brackets are the pairs `()`, `[]`, `{}` and
+`<>`; every other character is ignored. For each line print one result:
+
+- `OK <d>` if every bracket is matched by the correct partner in proper nesting
+  order; d is the maximum nesting depth (0 if the line has no brackets).
+- `ERR <c>` otherwise, where c is a 1-based column:
+  - scanning left to right, at the first closing bracket that does not match
+    the most recent unclosed opener (or arrives with nothing open), c is that
+    closing bracket's column;
+  - if the scan ends with openers still unclosed, c is the column of the most
+    recently opened one that is still unclosed.
+"""
+
+_BR_PAIRS = {")": "(", "]": "[", "}": "{", ">": "<"}
+
+
+def ref_brackets(inp: str) -> str:
+    out = []
+    for line in inp.split("\n"):
+        if line == "":
+            continue
+        st: list[tuple[str, int]] = []
+        depth = 0
+        bad = None
+        for i, ch in enumerate(line, 1):
+            if ch in "([{<":
+                st.append((ch, i))
+                depth = max(depth, len(st))
+            elif ch in _BR_PAIRS:
+                if not st or st[-1][0] != _BR_PAIRS[ch]:
+                    bad = i
+                    break
+                st.pop()
+        if bad is None and st:
+            bad = st[-1][1]
+        out.append(f"ERR {bad}" if bad is not None else f"OK {depth}")
+    return "".join(x + "\n" for x in out)
+
+
+def gen_brackets(r: random.Random) -> list[str]:
+    fixed = ["()\n", "([]{<>})\n", "(]\n", "((\n", "a(b)c\n", "no brackets here\n", ")\n", "(()\n", "())\n",
+             "<<>>><\n", "{[()()]}[\n", "  ( x ]  \n", "\n\n(\n\n", "x\n\ny\n", "a<b and c>d\n", "(((((((((())))))))))\n"]
+    out = ["".join(fixed[:8]), "".join(fixed[8:])]
+    for k in range(25):
+        lines = []
+        for _ in range(r.randint(1, 30)):
+            if r.random() < 0.5:  # balanced, maybe corrupted
+                s = ""
+                st = []
+                for _ in range(r.randint(0, 40)):
+                    if st and r.random() < 0.45:
+                        s += {"(": ")", "[": "]", "{": "}", "<": ">"}[st.pop()]
+                    elif r.random() < 0.7:
+                        c = r.choice("([{<")
+                        st.append(c)
+                        s += c
+                    else:
+                        s += r.choice("ab xy=+-")
+                while st:
+                    s += {"(": ")", "[": "]", "{": "}", "<": ">"}[st.pop()]
+                if r.random() < 0.5 and s:
+                    i = r.randrange(len(s))
+                    s = s[:i] + r.choice("()[]{}<>") + s[i + 1:]
+                lines.append(s)
+            else:
+                lines.append("".join(r.choice("()[]{}<> a") for _ in range(r.randint(1, 30))))
+        out.append("".join(x + "\n" for x in lines if x))
+    out.append("(" * 5000 + ")" * 5000 + "\n" + "[" * 3000 + "\n")
+    return out
+
+
+# --------------------------------------------------------------------- grid
+SPEC_GRID = """\
+Find the shortest path through a grid maze.
+
+Input: the first line is `R C`: two decimal integers, 1 <= R, C <= 300,
+separated by one space (this line is always well-formed). Then come R lines, the
+rows of the grid, each meant to be exactly C characters from `.` (open), `#`
+(wall), `S` (start) and `E` (end). The last line may lack its newline; ignore
+anything after the R-th row.
+
+If any of the R rows is missing, has a length other than C, or contains a
+character outside `.#SE`, or the grid does not have exactly one `S` and exactly
+one `E`, print `ERR`.
+
+Otherwise print the minimum number of moves from S to E, where a move goes one
+cell up, down, left or right onto any non-wall cell (S and E are open), or `-1`
+if E cannot be reached.
+"""
+
+
+def ref_grid(inp: str) -> str:
+    lines = inp.split("\n")
+    r_, c_ = map(int, lines[0].split())
+    rows = lines[1:1 + r_]
+    if len(rows) < r_ or any(len(x) != c_ or any(ch not in ".#SE" for ch in x) for x in rows):
+        return "ERR\n"
+    cells = "".join(rows)
+    if cells.count("S") != 1 or cells.count("E") != 1:
+        return "ERR\n"
+    s = cells.index("S")
+    from collections import deque
+    dist = {s: 0}
+    q = deque([s])
+    while q:
+        u = q.popleft()
+        if cells[u] == "E":
+            return f"{dist[u]}\n"
+        y, x = divmod(u, c_)
+        for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            ny, nx = y + dy, x + dx
+            if 0 <= ny < r_ and 0 <= nx < c_:
+                v = ny * c_ + nx
+                if cells[v] != "#" and v not in dist:
+                    dist[v] = dist[u] + 1
+                    q.append(v)
+    return "-1\n"
+
+
+def _grid(r: random.Random, h: int, w: int, wall: float) -> list[list[str]]:
+    g = [["#" if r.random() < wall else "." for _ in range(w)] for _ in range(h)]
+    cells = [(y, x) for y in range(h) for x in range(w)]
+    (sy, sx), (ey, ex) = r.sample(cells, 2) if len(cells) > 1 else (cells[0], cells[0])
+    g[sy][sx] = "S"
+    g[ey][ex] = "E"
+    return g
+
+
+def gen_grid(r: random.Random) -> list[str]:
+    out = ["1 2\nSE\n", "1 3\nS#E\n", "2 2\nS.\n.E", "3 3\nS..\n.#.\n..E\n", "1 1\nS\n", "2 2\nSS\n.E\n",
+           "2 3\nS.E\n..\n", "2 2\nS.\n", "2 2\nS.\n.X\n", "2 2\nS.\n.E\nextra junk\n", "3 4\nS#..\n.#.#\n...E\n",
+           "2 2\nE.\n.S\n", "1 5\nS...E", "2 2\nS \n.E\n", "1 2\nES\n"]
+    for h, w, wall in [(5, 5, 0.2), (10, 30, 0.3), (50, 50, 0.35), (100, 100, 0.4), (300, 300, 0.25), (300, 300, 0.0),
+                       (1, 300, 0.0), (300, 1, 0.0), (20, 20, 0.6)]:
+        g = _grid(r, h, w, wall)
+        out.append(f"{h} {w}\n" + "".join("".join(row) + "\n" for row in g))
+    # a long snake corridor
+    h, w = 41, 41
+    g = [["#"] * w for _ in range(h)]
+    for y in range(0, h, 2):
+        for x in range(w):
+            g[y][x] = "."
+        if y + 1 < h:
+            g[y + 1][w - 1 if (y // 2) % 2 == 0 else 0] = "."
+    g[0][0] = "S"
+    g[h - 1][w - 1 if ((h - 1) // 2) % 2 == 0 else 0] = "E"
+    out.append(f"{h} {w}\n" + "".join("".join(row) + "\n" for row in g))
+    return out
+
+
+# ---------------------------------------------------------------------- ini
+SPEC_INI = """\
+Parse an INI-style config, then answer queries about it.
+
+Input: config lines, then optionally a line that is exactly `---`, then query
+lines. Without a `---` line every line is config and nothing is printed unless
+the config is invalid.
+
+Config lines (whitespace means spaces and tabs; "trim" removes it from both ends):
+- a line that is empty or only whitespace: skip;
+- a comment: after leading whitespace, the first character is `;` or `#`: skip;
+- a section header: the trimmed line is `[name]`; the name inside the brackets is
+  also trimmed;
+- an entry: the trimmed line contains `=`; the key is the text before the first
+  `=`, trimmed; the value is the text after it, trimmed (it may be empty and may
+  contain more `=` characters).
+
+Names (section names and keys) must be one or more characters from A-Z, a-z,
+0-9, `_`, `.` and `-`. The config is invalid at the first line that is none of
+the above, has an invalid name, or is an entry before any section header.
+Then print only `ERR <n>` (n = 1-based line number of that line, counting every
+input line) and nothing else.
+
+A section header that repeats an earlier one continues the same section. A key
+that repeats in a section replaces the earlier value.
+
+Each query line is one of (always well-formed, tokens separated by one space):
+- `GET <section> <key>`: print the value, or `MISSING` if there is no such
+  section or key (print an empty line for an empty value);
+- `KEYS <section>`: print the section's keys sorted by byte value, separated by
+  single spaces, or `MISSING` if there is no such section; a section with no
+  keys prints `(none)`.
+"""
+
+
+def ref_ini(inp: str) -> str:
+    lines = inp.split("\n")
+    if lines and lines[-1] == "":
+        lines.pop()
+    name_ok = re.compile(r"[A-Za-z0-9_.\-]+")
+    secs: dict[str, dict[str, str]] = {}
+    cur = None
+    qstart = None
+    for i, raw in enumerate(lines, 1):
+        if raw == "---":
+            qstart = i
+            break
+        t = raw.strip(" \t")
+        if t == "" or t[0] in ";#":
+            continue
+        if t.startswith("[") and t.endswith("]") and len(t) >= 2:
+            nm = t[1:-1].strip(" \t")
+            if not name_ok.fullmatch(nm):
+                return f"ERR {i}\n"
+            cur = nm
+            secs.setdefault(nm, {})
+            continue
+        if "=" in t:
+            k, v = t.split("=", 1)
+            k = k.strip(" \t")
+            if cur is None or not name_ok.fullmatch(k):
+                return f"ERR {i}\n"
+            secs[cur][k] = v.strip(" \t")
+            continue
+        return f"ERR {i}\n"
+    out = []
+    if qstart is not None:
+        for q in lines[qstart:]:
+            parts = q.split(" ")
+            if parts[0] == "GET":
+                sec = secs.get(parts[1])
+                out.append("MISSING" if sec is None or parts[2] not in sec else sec[parts[2]])
+            elif parts[0] == "KEYS":
+                sec = secs.get(parts[1])
+                out.append("MISSING" if sec is None else (" ".join(sorted(sec)) if sec else "(none)"))
+    return "".join(x + "\n" for x in out)
+
+
+def gen_ini(r: random.Random) -> list[str]:
+    out = [
+        "[a]\nx = 1\n---\nGET a x\nGET a y\nGET b x\nKEYS a\nKEYS b\n",
+        "x = 1\n[a]\n---\nGET a x\n",
+        "[a]\nx=1\nx = 2\n[b]\n[a]\ny = 3=4\n---\nGET a x\nGET a y\nKEYS a\nKEYS b\n",
+        "; c\n  # c\n\n \t\n[  sp  ]\n  k\t=\tv v  \n---\nGET sp k\nKEYS sp\n",
+        "[a]\nempty =\n---\nGET a empty\nKEYS a\n",
+        "[a b]\nx=1\n", "[]\n", "[a]\njunk line\n", "[a]\n=5\n", "[a]\nk!=5\n", "[a]\nk=1\n",
+        "[a]\n[x]y\n", "[ok]\n[ ]\n", "[a]\nk = v\n---\n", "---\nGET a b\n", "[a]\n  [b]  \nk=1\n---\nKEYS b\nKEYS a\n",
+        "[a]\nk = v ; not a comment\n---\nGET a k\n", "[A]\nk=1\n---\nGET a k\nGET A k\n",
+        "[a.b-c_d]\nx.y = z\n---\nGET a.b-c_d x.y\n", "[a]\n#x = 1\n;y=2\n---\nKEYS a\n",
+        "[a]\nk = 1\n---\n---\n", "[a]\nk\n", "[a]\n[b\n", "[a]\nk=1\n\n---\nGET a k\nKEYS zz\n",
+    ]
+    names = ["alpha", "beta", "g", "x.y", "k-1", "K_2", "m"]
+    for _ in range(12):
+        lines = []
+        for _ in range(r.randint(1, 40)):
+            c = r.random()
+            if c < 0.15:
+                lines.append(f"{r.choice(['', ' ', chr(9)])}[{r.choice(['', ' '])}{r.choice(names)}{r.choice(['', ' '])}]")
+            elif c < 0.7:
+                lines.append(f"{r.choice(['', ' '])}{r.choice(names)}{r.choice(['', ' '])}={r.choice(['', ' '])}{r.choice(['1', 'v', 'a=b', '', 'hello world'])}")
+            elif c < 0.8:
+                lines.append(r.choice(["; comment", "# x = y", "", "   "]))
+            elif c < 0.85:
+                lines.append(r.choice(["bad line", "[a b]", "=v", "k$=1"]))
+            else:
+                lines.append(f"{r.choice(names)} = {r.randint(0, 99)}")
+        if not lines[0].strip().startswith("["):
+            lines.insert(0, f"[{r.choice(names)}]")
+        qs = []
+        for _ in range(r.randint(1, 15)):
+            if r.random() < 0.6:
+                qs.append(f"GET {r.choice(names + ['zz'])} {r.choice(names + ['zz'])}")
+            else:
+                qs.append(f"KEYS {r.choice(names + ['zz'])}")
+        out.append("\n".join(lines) + "\n---\n" + "\n".join(qs) + "\n")
+    return out
+
+
+# ------------------------------------------------------------------- tokens
+SPEC_TOKENS = """\
+Tokenize lines of a tiny language. Each input line is tokenized on its own;
+skip lines that are empty or contain only spaces and tabs.
+
+Tokens, scanned left to right (spaces and tabs between tokens are skipped):
+- ID: a letter or `_`, then any letters, digits and `_`.
+- INT: one or more digits. If the digits are immediately followed by a letter or
+  `_`, that is an error at the first digit's column.
+- STR: `"`, then characters up to the closing `"`. Inside, a backslash must be
+  followed by one of `"`, `\\`, `n` or `t` (an escape); any other character after
+  a backslash is an error at the backslash's column. A missing closing quote is
+  an error at the opening quote's column.
+- OP: the longest match among `==` `!=` `<=` `>=` `&&` `||` and the single
+  characters `+ - * / < > = ! ( ) { } ;`.
+- Any other character is an error at its column.
+
+Columns are 1-based. For each line print either the tokens as `KIND:text`
+separated by single spaces, where text is the token's exact source text (for
+STR including its quotes and escapes as written), or `ERR <column>` for the
+first error on the line.
+"""
+
+_TK_OPS2 = ["==", "!=", "<=", ">=", "&&", "||"]
+
+
+def ref_tokens(inp: str) -> str:
+    out = []
+    for line in inp.split("\n"):
+        if line.strip(" \t") == "":
+            continue
+        toks = []
+        i = 0
+        err = None
+        n = len(line)
+        while i < n:
+            ch = line[i]
+            if ch in " \t":
+                i += 1
+            elif ch.isascii() and (ch.isalpha() or ch == "_"):
+                j = i + 1
+                while j < n and line[j].isascii() and (line[j].isalnum() or line[j] == "_"):
+                    j += 1
+                toks.append("ID:" + line[i:j])
+                i = j
+            elif ch in "0123456789":
+                j = i + 1
+                while j < n and line[j] in "0123456789":
+                    j += 1
+                if j < n and line[j].isascii() and (line[j].isalpha() or line[j] == "_"):
+                    err = i + 1
+                    break
+                toks.append("INT:" + line[i:j])
+                i = j
+            elif ch == '"':
+                j = i + 1
+                closed = False
+                while j < n:
+                    if line[j] == "\\":
+                        if j + 1 < n and line[j + 1] in '"\\nt':
+                            j += 2
+                            continue
+                        err = j + 1
+                        break
+                    if line[j] == '"':
+                        closed = True
+                        break
+                    j += 1
+                if err is not None:
+                    break
+                if not closed:
+                    err = i + 1
+                    break
+                toks.append("STR:" + line[i:j + 1])
+                i = j + 1
+            elif line[i:i + 2] in _TK_OPS2:
+                toks.append("OP:" + line[i:i + 2])
+                i += 2
+            elif ch in "+-*/<>=!(){};":
+                toks.append("OP:" + ch)
+                i += 1
+            else:
+                err = i + 1
+                break
+        out.append(f"ERR {err}" if err is not None else " ".join(toks))
+    return "".join(x + "\n" for x in out)
+
+
+def gen_tokens(r: random.Random) -> list[str]:
+    fixed = ['x = 12 + y;', 'if (a<=b && !c) { return "hi\\n"; }', '12ab', '"unterminated', '"bad \\q escape"',
+             'a @ b', '   ', '_x9 == 0', 'x=-1', '"a\\"b" "\\\\"', '<<=>=', '|| | &', '"" ""', '007 x',
+             '\t\tfoo\tbar', 'a.b', '"tab\\t" 3', '!==', 'x$', '9_', 'é']
+    out = ["\n".join(fixed[:10]) + "\n", "\n".join(fixed[10:]) + "\n\n"]
+    pieces = ["foo", "_b2", "x", "42", "0", '"s"', '"a b"', '"e\\n"', "==", "!=", "<=", ">=", "&&", "||", "+", "-",
+              "*", "/", "<", ">", "=", "!", "(", ")", "{", "}", ";"]
+    bad = ["@", "#", "$", "1a", '"oops', '"\\x"', "&", "|", "."]
+    for _ in range(25):
+        lines = []
+        for _ in range(r.randint(1, 15)):
+            toks = [r.choice(pieces) for _ in range(r.randint(1, 15))]
+            if r.random() < 0.3:
+                toks.insert(r.randrange(len(toks) + 1), r.choice(bad))
+            sep = [r.choice(["", " ", "  ", "\t"]) for _ in toks]
+            lines.append("".join(t + s for t, s in zip(toks, sep)))
+        out.append("\n".join(lines) + "\n")
+    return out
+
+
+# -------------------------------------------------------------------- sched
+SPEC_SCHED = """\
+Simulate a priority scheduler. Read commands, one per line (skip empty lines;
+tokens separated by single spaces; always well-formed; at most 20000 commands),
+and print one line per command.
+
+- `ADD name p`: add a waiting task named name with priority p (an integer,
+  |p| <= 10^9). Print `OK`, or `ERR` if a task with that name is already waiting.
+- `RUN`: remove the waiting task with the highest priority and print its name;
+  among equal priorities the one that became eligible earliest wins (see BOOST).
+  Print `IDLE` if nothing is waiting.
+- `PEEK`: print the name RUN would remove, without removing it, or `IDLE`.
+- `BOOST name d`: add d (an integer, |d| <= 2*10^9) to a waiting task's
+  priority. The task then counts as eligible now, i.e. after every task already
+  waiting, for ties. Print `OK`, or `ERR` if no task with that name is waiting.
+- `COUNT`: print the number of waiting tasks.
+
+Priorities can grow well beyond 32-bit range through repeated BOOSTs. A name
+that has been RUN may be ADDed again.
+"""
+
+
+def ref_sched(inp: str) -> str:
+    import heapq
+    heap: list = []
+    live: dict[str, tuple[int, int]] = {}
+    seq = 0
+    out = []
+
+    def top():
+        while heap:
+            p, s, nm = heap[0]
+            if live.get(nm) == (-p, s):
+                return nm
+            heapq.heappop(heap)
+        return None
+
+    for line in inp.split("\n"):
+        if not line:
+            continue
+        t = line.split(" ")
+        if t[0] == "ADD":
+            if t[1] in live:
+                out.append("ERR")
+            else:
+                seq += 1
+                live[t[1]] = (int(t[2]), seq)
+                heapq.heappush(heap, (-int(t[2]), seq, t[1]))
+                out.append("OK")
+        elif t[0] in ("RUN", "PEEK"):
+            nm = top()
+            if nm is None:
+                out.append("IDLE")
+            else:
+                out.append(nm)
+                if t[0] == "RUN":
+                    heapq.heappop(heap)
+                    del live[nm]
+        elif t[0] == "BOOST":
+            if t[1] not in live:
+                out.append("ERR")
+            else:
+                seq += 1
+                p = live[t[1]][0] + int(t[2])
+                live[t[1]] = (p, seq)
+                heapq.heappush(heap, (-p, seq, t[1]))
+                out.append("OK")
+        elif t[0] == "COUNT":
+            out.append(str(len(live)))
+    return "".join(x + "\n" for x in out)
+
+
+def gen_sched(r: random.Random) -> list[str]:
+    out = ["RUN\nPEEK\nCOUNT\n", "ADD a 1\nADD b 1\nRUN\nRUN\nRUN\n", "ADD a 1\nADD a 2\nRUN\nADD a 3\nCOUNT\n",
+           "ADD a 5\nADD b 5\nBOOST a 0\nRUN\n", "ADD a 1\nADD b 2\nBOOST a 1\nPEEK\nBOOST b -2\nRUN\nRUN\n",
+           "BOOST x 1\nADD x -1000000000\nBOOST x -2000000000\nPEEK\nCOUNT\n",
+           "ADD a 1000000000\n" + "BOOST a 2000000000\n" * 5 + "ADD b 1000000000\nRUN\n",
+           "ADD big 2000000000\n", "ADD a 1\n\nRUN\n"]
+    names = [f"t{i}" for i in range(30)]
+    for n in [50, 500, 5000, 20000]:
+        cmds = []
+        for _ in range(n):
+            c = r.random()
+            if c < 0.4:
+                cmds.append(f"ADD {r.choice(names)} {r.choice([r.randint(-10, 10), r.randint(-10**9, 10**9)])}")
+            elif c < 0.6:
+                cmds.append("RUN")
+            elif c < 0.7:
+                cmds.append("PEEK")
+            elif c < 0.95:
+                cmds.append(f"BOOST {r.choice(names)} {r.choice([r.randint(-3, 3), r.randint(-2 * 10**9, 2 * 10**9)])}")
+            else:
+                cmds.append("COUNT")
+        out.append("\n".join(cmds) + "\n")
+    cmds = [f"ADD n{i} 1000000000" for i in range(1000)] + [f"BOOST n{i % 1000} 2000000000" for i in range(5000)]
+    cmds += ["RUN"] * 1001
+    out.append("\n".join(cmds) + "\n")
+    return out
+
+
+# ---------------------------------------------------------------- unionfind
+SPEC_UNIONFIND = """\
+Answer connectivity queries on N elements numbered 1 to N.
+
+Input: the first line is N (1 <= N <= 200000). Each following non-empty line is
+a command (tokens separated by single spaces; the operands are decimal integers
+that fit in 64-bit signed integers):
+- `U a b`: join the groups of a and b. Print nothing.
+- `Q a b`: print `YES` if a and b are in the same group, else `NO`.
+- `S a`: print the size of a's group.
+- `C`: print the number of groups.
+
+If an operand is not between 1 and N, print `ERR` for that command (a `U` with a
+bad operand prints `ERR` and joins nothing) and continue. At most 300000
+commands.
+"""
+
+
+def ref_unionfind(inp: str) -> str:
+    lines = inp.split("\n")
+    n = int(lines[0])
+    par = list(range(n + 1))
+    size = [1] * (n + 1)
+    groups = n
+
+    def find(x):
+        while par[x] != x:
+            par[x] = par[par[x]]
+            x = par[x]
+        return x
+
+    out = []
+    for line in lines[1:]:
+        if not line:
+            continue
+        t = line.split(" ")
+        args = [int(x) for x in t[1:]]
+        if any(a < 1 or a > n for a in args):
+            out.append("ERR")
+            continue
+        if t[0] == "U":
+            a, b = find(args[0]), find(args[1])
+            if a != b:
+                if size[a] < size[b]:
+                    a, b = b, a
+                par[b] = a
+                size[a] += size[b]
+                groups -= 1
+        elif t[0] == "Q":
+            out.append("YES" if find(args[0]) == find(args[1]) else "NO")
+        elif t[0] == "S":
+            out.append(str(size[find(args[0])]))
+        elif t[0] == "C":
+            out.append(str(groups))
+    return "".join(x + "\n" for x in out)
+
+
+def gen_unionfind(r: random.Random) -> list[str]:
+    out = ["1\nC\nS 1\nQ 1 1\n", "3\nU 1 2\nQ 1 2\nQ 1 3\nC\nS 2\n", "2\nU 1 3\nQ 0 1\nS 3\nC\n",
+           "5\nU 1 2\nU 2 1\nU 3 4\nU 4 5\nU 1 5\nC\nS 3\n", "4\nS -1\nQ 1 9223372036854775807\n",
+           "3\n\nU 1 2\n\nC\n"]
+    for n, m in [(10, 30), (100, 300), (1000, 5000), (200000, 300000), (5, 1000)]:
+        cmds = []
+        for _ in range(m):
+            c = r.random()
+            pick = lambda: r.randint(1, n) if r.random() > 0.03 else r.choice([0, n + 1, -5, 10**12])  # noqa: E731
+            if c < 0.5:
+                cmds.append(f"U {pick()} {pick()}")
+            elif c < 0.8:
+                cmds.append(f"Q {pick()} {pick()}")
+            elif c < 0.95:
+                cmds.append(f"S {pick()}")
+            else:
+                cmds.append("C")
+        out.append(f"{n}\n" + "\n".join(cmds) + "\n")
+    # a long chain
+    n = 100000
+    out.append(f"{n}\n" + "\n".join(f"U {i} {i + 1}" for i in range(1, n)) + f"\nC\nS 1\nQ 1 {n}\n")
+    return out
+
+
+# ----------------------------------------------------------------- baseconv
+SPEC_BASECONV = """\
+Convert non-negative integers between bases. Each non-empty input line is
+`F T D` (tokens separated by single spaces): convert D from base F to base T.
+
+- F and T must each be a decimal integer from 2 to 36 written without sign or
+  leading zeros; otherwise print `ERR`.
+- D must be one or more digits valid in base F, using `0`-`9` then letters for
+  10-35 (letters in either case; `a` and `A` both mean 10). Leading zeros are
+  allowed. Otherwise print `ERR`.
+- If the value of D is 2^64 or more, print `OVERFLOW`.
+- Otherwise print the value in base T using `0`-`9` and lowercase letters, with
+  no leading zeros (zero prints `0`).
+
+Check F and T before D. A line that does not have exactly three tokens prints
+`ERR`.
+"""
+
+
+def ref_baseconv(inp: str) -> str:
+    out = []
+    digs = "0123456789abcdefghijklmnopqrstuvwxyz"
+    for line in inp.split("\n"):
+        if line == "":
+            continue
+        t = line.split(" ")
+        if len(t) != 3:
+            out.append("ERR")
+            continue
+        f, to, d = t
+        ok_base = lambda b: re.fullmatch(r"[1-9][0-9]*", b) is not None and 2 <= int(b) <= 36  # noqa: E731
+        if not ok_base(f) or not ok_base(to):
+            out.append("ERR")
+            continue
+        fb, tb = int(f), int(to)
+        if d == "" or any(c.lower() not in digs[:fb] for c in d):
+            out.append("ERR")
+            continue
+        v = int(d, fb)
+        if v >= 2**64:
+            out.append("OVERFLOW")
+            continue
+        if v == 0:
+            out.append("0")
+            continue
+        s = ""
+        while v:
+            v, m = divmod(v, tb)
+            s = digs[m] + s
+        out.append(s)
+    return "".join(x + "\n" for x in out)
+
+
+def gen_baseconv(r: random.Random) -> list[str]:
+    fixed = ["10 2 10", "2 10 1111", "16 10 ff", "16 10 FF", "10 16 255", "36 10 zz", "10 36 1295", "10 10 0",
+             "10 2 000", "10 16 18446744073709551615", "10 16 18446744073709551616", "16 10 ffffffffffffffff",
+             "16 10 10000000000000000", "2 10 " + "1" * 64, "2 10 1" + "0" * 64, "10 10 9007199254740993",
+             "10 2 9007199254740993", "1 10 5", "37 10 5", "10 37 5", "010 2 5", "10 2 12a", "2 10 2", "10 2",
+             "10 2 5 6", "36 2 Z", "8 10 777", "10 8 0008", "16 36 deadbeefcafebabe", "+10 2 5", "10 2 -5",
+             "20 10 j", "20 10 k", "10 10 00000000000000000000000000000000001"]
+    out = ["\n".join(fixed[:12]) + "\n", "\n".join(fixed[12:24]) + "\n", "\n".join(fixed[24:]) + "\n"]
+    digs = "0123456789abcdefghijklmnopqrstuvwxyz"
+    for _ in range(20):
+        lines = []
+        for _ in range(r.randint(1, 20)):
+            fb, tb = r.randint(2, 36), r.randint(2, 36)
+            v = r.choice([r.randint(0, 100), r.randint(0, 2**53), r.randint(2**53, 2**64 - 1), r.randint(2**64, 2**70)])
+            s = ""
+            x = v
+            while True:
+                x, m = divmod(x, fb)
+                s = digs[m] + s
+                if not x:
+                    break
+            s = "".join(c.upper() if r.random() < 0.3 else c for c in s)
+            if r.random() < 0.1:
+                s = s + digs[min(fb, 35)] if fb < 36 else s + "!"
+            lines.append(f"{fb} {tb} {s}")
+        out.append("\n".join(lines) + "\n")
+    return out
+
+
+SET3 = [
+    Task("stats", SPEC_STATS, ref_stats, ["3\n-1\n\n4\n", "1\n2\nx\n"], gen_stats, ["numeric", "validation", "set3"]),
+    Task("brackets", SPEC_BRACKETS, ref_brackets, ["a(b[c]d)e\n([)]\n{<\n"], gen_brackets, ["strings", "set3"]),
+    Task("grid", SPEC_GRID, ref_grid, ["3 4\nS..#\n.#..\n...E\n", "2 2\nS#\n#E\n"], gen_grid, ["graphs", "validation", "set3"]),
+    Task("ini", SPEC_INI, ref_ini, ["[db]\nhost = localhost\nport=5432\n; comment\n[db]\nport = 6543\n---\nGET db port\nKEYS db\nGET web host\n",
+                                    "[a]\nkey value\n"], gen_ini, ["parsing", "validation", "set3"]),
+    Task("tokens", SPEC_TOKENS, ref_tokens, ['x = 12 + y;\nif (a <= b) { s = "hi\\n"; }\nz = 3k\n'], gen_tokens,
+         ["parsing", "set3"]),
+    Task("sched", SPEC_SCHED, ref_sched, ["ADD a 5\nADD b 9\nADD c 9\nPEEK\nBOOST b 0\nRUN\nRUN\nCOUNT\nBOOST zz 1\n"],
+         gen_sched, ["state", "numeric", "set3"]),
+    Task("unionfind", SPEC_UNIONFIND, ref_unionfind, ["4\nU 1 2\nQ 1 2\nQ 1 3\nU 3 9\nS 2\nC\n"], gen_unionfind,
+         ["graphs", "validation", "set3"]),
+    Task("baseconv", SPEC_BASECONV, ref_baseconv, ["10 2 10\n16 10 Ff\n10 16 18446744073709551616\n2 10 102\n"],
+         gen_baseconv, ["numeric", "validation", "set3"]),
+]
+TASKS = TASKS + SET3
+
+
 def build() -> None:
     for t in TASKS:
         d = HERE / "cases" / t.name

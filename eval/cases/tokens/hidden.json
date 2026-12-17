@@ -1,0 +1,110 @@
+[
+ {
+  "input": "x = 12 + y;\nif (a<=b && !c) { return \"hi\\n\"; }\n12ab\n\"unterminated\n\"bad \\q escape\"\na @ b\n   \n_x9 == 0\nx=-1\n\"a\\\"b\" \"\\\\\"\n",
+  "output": "ID:x OP:= INT:12 OP:+ ID:y OP:;\nID:if OP:( ID:a OP:<= ID:b OP:&& OP:! ID:c OP:) OP:{ ID:return STR:\"hi\\n\" OP:; OP:}\nERR 1\nERR 1\nERR 6\nERR 3\nID:_x9 OP:== INT:0\nID:x OP:= OP:- INT:1\nSTR:\"a\\\"b\" STR:\"\\\\\"\n"
+ },
+ {
+  "input": "<<=>=\n|| | &\n\"\" \"\"\n007 x\n\t\tfoo\tbar\na.b\n\"tab\\t\" 3\n!==\nx$\n9_\n\u00e9\n\n",
+  "output": "OP:< OP:<= OP:>=\nERR 4\nSTR:\"\" STR:\"\"\nINT:007 ID:x\nID:foo ID:bar\nERR 2\nSTR:\"tab\\t\" INT:3\nOP:!= OP:=\nERR 2\nERR 1\nERR 1\n"
+ },
+ {
+  "input": "||42\t\"oops \n<=<=\t\"a b\" /\tfoo \n*\t*  ) =+  <= 42== \n;-  <=\"oops/ >  \"e\\n\"42  \n==\t||  x  =\t<=  *\t\n_b2\t;0= -}\t42  || (>=\t;  - \nx\t\"oops  \"s\"\t;  !\t!\tx =\"e\\n\" \nfoo\t!\t<\t_b2  \"a b\"  \"a b\" -\t>x  \"s\"- \n; ==_b2\t/)>\t*0  <=\n(=\t<=  )\tfoo  \n( -\t=  *\t>=  /  +# = foo\t) \n; !=  != ;  {\t>= <\t(0{ \"a b\"  42 ;\t!= 42 \n{ foo  -  foo 0\t&&\t!  =\t=  }/\t} _b2 \n",
+  "output": "ERR 6\nOP:<= OP:<= STR:\"a b\" OP:/ ID:foo\nOP:* OP:* OP:) OP:= OP:+ OP:<= INT:42 OP:==\nERR 19\nOP:== OP:|| ID:x OP:= OP:<= OP:*\nID:_b2 OP:; INT:0 OP:= OP:- OP:} INT:42 OP:|| OP:( OP:>= OP:; OP:-\nERR 26\nID:foo OP:! OP:< ID:_b2 STR:\"a b\" STR:\"a b\" OP:- OP:> ID:x STR:\"s\" OP:-\nOP:; OP:== ID:_b2 OP:/ OP:) OP:> OP:* INT:0 OP:<=\nOP:( OP:= OP:<= OP:) ID:foo\nERR 18\nOP:; OP:!= OP:!= OP:; OP:{ OP:>= OP:< OP:( INT:0 OP:{ STR:\"a b\" INT:42 OP:; OP:!= INT:42\nOP:{ ID:foo OP:- ID:foo INT:0 OP:&& OP:! OP:= OP:= OP:} OP:/ OP:} ID:_b2\n"
+ },
+ {
+  "input": ">=\t+ 42 }&&$\t*\t|| \n>  +  =/\t()  - foo+foo\t&& \"a b\"\t+\t\n/  > \n\"\\x\"\tfoo  ! -\t42\t42 <=\t||\t!=  0\t/  ! &&\t+foo\n",
+  "output": "ERR 12\nOP:> OP:+ OP:= OP:/ OP:( OP:) OP:- ID:foo OP:+ ID:foo OP:&& STR:\"a b\" OP:+\nOP:/ OP:>\nERR 2\n"
+ },
+ {
+  "input": "! 42  42 \n!\t* * .; ;  *\t+\t_b2\t\n{ foo >/ >\t\n0  \"e\\n\"\n\"oops <\t&&\t_b2  >foo  (  foo!=! \n>\t\n0\t( }\t>= \"a b\" foo||&&\n!=x ==  {  !_b2 ==\t\"e\\n\"&  foo{;  \n42\t&& )\t1a>=  \n* 0 !=\t-\t\"s\"  }\t}>=\t!=  != =\t\n}  (\t)  \n",
+  "output": "OP:! INT:42 INT:42\nERR 7\nOP:{ ID:foo OP:> OP:/ OP:>\nINT:0 STR:\"e\\n\"\nERR 1\nOP:>\nINT:0 OP:( OP:} OP:>= STR:\"a b\" ID:foo OP:|| OP:&&\nERR 25\nERR 9\nOP:* INT:0 OP:!= OP:- STR:\"s\" OP:} OP:} OP:>= OP:!= OP:!= OP:=\nOP:} OP:( OP:)\n"
+ },
+ {
+  "input": "=  foo !\t\"a b\"  (\t\"s\"|| ( \n",
+  "output": "OP:= ID:foo OP:! STR:\"a b\" OP:( STR:\"s\" OP:|| OP:(\n"
+ },
+ {
+  "input": ")  ! =  !\"e\\n\"\"e\\n\"\tx 42  &&\t_b2\t( _b2\t)  \"e\\n\"  ! \n-\"s\"  / >=\"s\";\t==  >< \"e\\n\"\t{  !=  {\n0  \"a b\"  &&  { (  +; _b2\t=\t;0 42\t\"a b\"  ;\n42  *42 ;; \"a b\" 42 = _b2 0-  x\t\n}\t{  42 ;\t>=+>  - \n",
+  "output": "OP:) OP:! OP:= OP:! STR:\"e\\n\" STR:\"e\\n\" ID:x INT:42 OP:&& ID:_b2 OP:( ID:_b2 OP:) STR:\"e\\n\" OP:!\nOP:- STR:\"s\" OP:/ OP:>= STR:\"s\" OP:; OP:== OP:> OP:< STR:\"e\\n\" OP:{ OP:!= OP:{\nINT:0 STR:\"a b\" OP:&& OP:{ OP:( OP:+ OP:; ID:_b2 OP:= OP:; INT:0 INT:42 STR:\"a b\" OP:;\nINT:42 OP:* INT:42 OP:; OP:; STR:\"a b\" INT:42 OP:= ID:_b2 INT:0 OP:- ID:x\nOP:} OP:{ INT:42 OP:; OP:>= OP:+ OP:> OP:-\n"
+ },
+ {
+  "input": "}  !=  \n",
+  "output": "OP:} OP:!=\n"
+ },
+ {
+  "input": "/) &&\t\n_b2  &&=_b2\t/&&==\t||\t\"e\\n\"_b2  0&&\t!=foo  \n@ >= *\t(  0\n(\t|| -\n\"e\\n\"  &&  ! }\t{||  \"a b\" foo -42 <=  \n0 !  ||<=== ||\t\nx\t=  _b2 <  !=>= ; +\t/ /  =  <= =(< \n\"s\"\t!\t== / ||  &&  (  \nx\t\"a b\"  \"s\" \"a b\"\"e\\n\"  || 42*- >\t(\t_b2x \n\"s\"&& x _b2  \n\"oops!= \n)x.\t42 0  \n",
+  "output": "OP:/ OP:) OP:&&\nID:_b2 OP:&& OP:= ID:_b2 OP:/ OP:&& OP:== OP:|| STR:\"e\\n\" ID:_b2 INT:0 OP:&& OP:!= ID:foo\nERR 1\nOP:( OP:|| OP:-\nSTR:\"e\\n\" OP:&& OP:! OP:} OP:{ OP:|| STR:\"a b\" ID:foo OP:- INT:42 OP:<=\nINT:0 OP:! OP:|| OP:<= OP:== OP:||\nID:x OP:= ID:_b2 OP:< OP:!= OP:>= OP:; OP:+ OP:/ OP:/ OP:= OP:<= OP:= OP:( OP:<\nSTR:\"s\" OP:! OP:== OP:/ OP:|| OP:&& OP:(\nID:x STR:\"a b\" STR:\"s\" STR:\"a b\" STR:\"e\\n\" OP:|| INT:42 OP:* OP:- OP:> OP:( ID:_b2x\nSTR:\"s\" OP:&& ID:x ID:_b2\nERR 1\nERR 3\n"
+ },
+ {
+  "input": "42 !=}x\t=\"a b\"  \nx ;/  <}\t\n; >=>  {\n;\t)  @  + != - *\t0\t( /foo||  ||  \n>= >= >=\t>\"a b\"0  \n!=42 _b2 {  <= ==  > !}||\n! foo<={  \"s\"\t>={\t\n;  _b2||\t-  0;\t==  * (\n",
+  "output": "INT:42 OP:!= OP:} ID:x OP:= STR:\"a b\"\nID:x OP:; OP:/ OP:< OP:}\nOP:; OP:>= OP:> OP:{\nERR 6\nOP:>= OP:>= OP:>= OP:> STR:\"a b\" INT:0\nOP:!= INT:42 ID:_b2 OP:{ OP:<= OP:== OP:> OP:! OP:} OP:||\nOP:! ID:foo OP:<= OP:{ STR:\"s\" OP:>= OP:{\nOP:; ID:_b2 OP:|| OP:- INT:0 OP:; OP:== OP:* OP:(\n"
+ },
+ {
+  "input": "-\t< \"e\\n\"  foo  ( ) \"a b\"\t)\"a b\"  >=  { =  foo  >=  >=\t\n\"s\"\"e\\n\" \n)42  42+\t<= *||  _b2\t< 0  foo\t!=\t\nfoo  _b2 foo\t&&42\t\"e\\n\"( *  \n}\t&& \"e\\n\" @x\n!= \"a b\"-\tfoo  +(\t= < *\t>\t<\t+\t\n)\t\"s\" <=  <=(\t) {\t\n&&  (/==  == \n",
+  "output": "OP:- OP:< STR:\"e\\n\" ID:foo OP:( OP:) STR:\"a b\" OP:) STR:\"a b\" OP:>= OP:{ OP:= ID:foo OP:>= OP:>=\nSTR:\"s\" STR:\"e\\n\"\nOP:) INT:42 INT:42 OP:+ OP:<= OP:* OP:|| ID:_b2 OP:< INT:0 ID:foo OP:!=\nID:foo ID:_b2 ID:foo OP:&& INT:42 STR:\"e\\n\" OP:( OP:*\nERR 12\nOP:!= STR:\"a b\" OP:- ID:foo OP:+ OP:( OP:= OP:< OP:* OP:> OP:< OP:+\nOP:) STR:\"s\" OP:<= OP:<= OP:( OP:) OP:{\nOP:&& OP:( OP:/ OP:== OP:==\n"
+ },
+ {
+  "input": "\"\\x\"! (\"e\\n\"0  \"e\\n\"\"a b\"  !=\tfoo  >=\tx \n<=  )  +0  \"e\\n\" \n&&*||\t==( )  0_b2  \n*\t&&\t$0 -  -\n==x*!\t\"e\\n\" !  !\"e\\n\"\t/\t||  +  ) \n-  !!=\t/  \"a b\"  @\t* && < ! x ; \n0  \"s\"\t}\"a b\"  !+ \"e\\n\" \"s\"  &&  }  {  0\t\"a b\"\t\"a b\" /\t\n==0\t\"a b\" - x  )\t42\t+ x _b2 42\t>  !  \n42!=>\t==+\"e\\n\"} <=+ (!=  /  =  \n\"s\"  *+  /\t0\t\n&&} ||\n",
+  "output": "ERR 2\nOP:<= OP:) OP:+ INT:0 STR:\"e\\n\"\nERR 14\nERR 6\nOP:== ID:x OP:* OP:! STR:\"e\\n\" OP:! OP:! STR:\"e\\n\" OP:/ OP:|| OP:+ OP:)\nERR 18\nINT:0 STR:\"s\" OP:} STR:\"a b\" OP:! OP:+ STR:\"e\\n\" STR:\"s\" OP:&& OP:} OP:{ INT:0 STR:\"a b\" STR:\"a b\" OP:/\nOP:== INT:0 STR:\"a b\" OP:- ID:x OP:) INT:42 OP:+ ID:x ID:_b2 INT:42 OP:> OP:!\nINT:42 OP:!= OP:> OP:== OP:+ STR:\"e\\n\" OP:} OP:<= OP:+ OP:( OP:!= OP:/ OP:=\nSTR:\"s\" OP:* OP:+ OP:/ INT:0\nOP:&& OP:} OP:||\n"
+ },
+ {
+  "input": "-  <\t-\t*!=_b2==||!=  \n\"a b\"\t{\"e\\n\">\t>\t<= -  \n\"a b\"  \n{\t\n",
+  "output": "OP:- OP:< OP:- OP:* OP:!= ID:_b2 OP:== OP:|| OP:!=\nSTR:\"a b\" OP:{ STR:\"e\\n\" OP:> OP:> OP:<= OP:-\nSTR:\"a b\"\nOP:{\n"
+ },
+ {
+  "input": ")  > 42|| ;42 ;== \"a b\"\"e\\n\";\t+\t42  { \n< x _b2 0  /\t<>  } >> } (\n<\t<=\t==  != x\t42  ==  ;  _b2 }== \n<  42  {  \"s\"\t42\t>= +  -\nx-  \"s\"  \"a b\"  <=\t\"a b\" \"s\"\t*\t!\n<&  _b2||}\n>=  $} x _b2\t\"s\"  _b2!-  \n( &&<  _b2<=  0  >} &&-  x\t( >=  x\t\n0  >=\t(+\t!=\t\n",
+  "output": "OP:) OP:> INT:42 OP:|| OP:; INT:42 OP:; OP:== STR:\"a b\" STR:\"e\\n\" OP:; OP:+ INT:42 OP:{\nOP:< ID:x ID:_b2 INT:0 OP:/ OP:< OP:> OP:} OP:> OP:> OP:} OP:(\nOP:< OP:<= OP:== OP:!= ID:x INT:42 OP:== OP:; ID:_b2 OP:} OP:==\nOP:< INT:42 OP:{ STR:\"s\" INT:42 OP:>= OP:+ OP:-\nID:x OP:- STR:\"s\" STR:\"a b\" OP:<= STR:\"a b\" STR:\"s\" OP:* OP:!\nERR 2\nERR 5\nOP:( OP:&& OP:< ID:_b2 OP:<= INT:0 OP:> OP:} OP:&& OP:- ID:x OP:( OP:>= ID:x\nINT:0 OP:>= OP:( OP:+ OP:!=\n"
+ },
+ {
+  "input": "((}\t42 ||\t\n>=foo\t_b2 + ( 42\t\"e\\n\"  >=\t!>=  \"a b\"  > -  \n42 foo-\t+\t+  ==<=) = <  &&||\t||<=; \nx x  foo\t+\t\"e\\n\"\t) \n) ||\t{\t}\t\"e\\n\"  \nx\t\n\"a b\" \nfoo\t!  -\t!=\t>=\"s\"#>=**  {\t42  - >=  !=\t\n+  < -\t<\t42&&\t\n||  \"e\\n\"\t\n>  \"e\\n\"\t;\t\"e\\n\" - * 42 \n;42 >= \"oops ( = ( ( \n*\"a b\"\t( == +  )>= &&\t)  ||  foo  <==  \n=\"s\"  ;  1a ( * =\t/\t&&x\t(\t\"a b\"\t||  / \n",
+  "output": "OP:( OP:( OP:} INT:42 OP:||\nOP:>= ID:foo ID:_b2 OP:+ OP:( INT:42 STR:\"e\\n\" OP:>= OP:! OP:>= STR:\"a b\" OP:> OP:-\nINT:42 ID:foo OP:- OP:+ OP:+ OP:== OP:<= OP:) OP:= OP:< OP:&& OP:|| OP:|| OP:<= OP:;\nID:x ID:x ID:foo OP:+ STR:\"e\\n\" OP:)\nOP:) OP:|| OP:{ OP:} STR:\"e\\n\"\nID:x\nSTR:\"a b\"\nERR 18\nOP:+ OP:< OP:- OP:< INT:42 OP:&&\nOP:|| STR:\"e\\n\"\nOP:> STR:\"e\\n\" OP:; STR:\"e\\n\" OP:- OP:* INT:42\nERR 8\nOP:* STR:\"a b\" OP:( OP:== OP:+ OP:) OP:>= OP:&& OP:) OP:|| ID:foo OP:<= OP:=\nERR 10\n"
+ },
+ {
+  "input": "foo  .  +  ==  ||\t_b2\"s\"\t\"a b\"\tfoo==\n<=  42\tfoo\t; x\t||\t\"a b\"*\n\"a b\"  * {\t\n> /\t<  @\t*foo\t>  foo\t} && \n<= >=\n>= ||  $ } 42 *  \"e\\n\"\t+\t\"a b\"  > \"a b\" \n&& > >  -<==\t==  \"a b\"  +foo\t}  ==\t\n!\t\"\\x\" _b2 \n|} 0\t=\t-\t\n!= )(\t<=||\t\n/ 1a foo\"a b\"&&|| == \n!=*\t\"a b\"  /> >  \n\"s\" == }\t<= !=!  > =  <=  )  * ; <=\n!  <x>=== \"e\\n\" x /  42  <\n",
+  "output": "ERR 6\nOP:<= INT:42 ID:foo OP:; ID:x OP:|| STR:\"a b\" OP:*\nSTR:\"a b\" OP:* OP:{\nERR 8\nOP:<= OP:>=\nERR 8\nOP:&& OP:> OP:> OP:- OP:<= OP:= OP:== STR:\"a b\" OP:+ ID:foo OP:} OP:==\nERR 4\nERR 1\nOP:!= OP:) OP:( OP:<= OP:||\nERR 3\nOP:!= OP:* STR:\"a b\" OP:/ OP:> OP:>\nSTR:\"s\" OP:== OP:} OP:<= OP:!= OP:! OP:> OP:= OP:<= OP:) OP:* OP:; OP:<=\nOP:! OP:< ID:x OP:>= OP:== STR:\"e\\n\" ID:x OP:/ INT:42 OP:<\n"
+ },
+ {
+  "input": "\"a b\" . \"s\" \n0 \n*  x-\t+\t}\t)* $\t==\t} \n#\t-||\t\n<=\"a b\" \"e\\n\"  \"s\"\t<\"a b\"\t>\t/\t{< \nfoo>=  \"e\\n\" (\t<= &&\t+!=  ==foo\t&& >=\t-\t\nx  }\t*\n;\t!=\t&&  ||= <  0\t(42};\t>\"a b\"_b2\n}\t>-  (>  foo  =-<=  0  \"e\\n\"\t@)  +\t\"s\"  >\n",
+  "output": "ERR 7\nINT:0\nERR 14\nERR 1\nOP:<= STR:\"a b\" STR:\"e\\n\" STR:\"s\" OP:< STR:\"a b\" OP:> OP:/ OP:{ OP:<\nID:foo OP:>= STR:\"e\\n\" OP:( OP:<= OP:&& OP:+ OP:!= OP:== ID:foo OP:&& OP:>= OP:-\nID:x OP:} OP:*\nOP:; OP:!= OP:&& OP:|| OP:= OP:< INT:0 OP:( INT:42 OP:} OP:; OP:> STR:\"a b\" ID:_b2\nERR 31\n"
+ },
+ {
+  "input": "!\t(  foo _b2* x + <=\n",
+  "output": "OP:! OP:( ID:foo ID:_b2 OP:* ID:x OP:+ OP:<=\n"
+ },
+ {
+  "input": "(+ @ !=\t\n{  (  > !  {+\t*  \"s\"  x\t);\t|| !=  ;  \nfoo\t- >=\t>=  ||  >\n< &&  <  42\t\n# _b2 \"a b\"  <\"a b\"  \n{\t==\t-\t||_b2  \n*)(\t+  -\t; ==  ||!=  !  foo  \"e\\n\" \"a b\"\t<= )\n(  \n< \n!  <= +_b2\t! /+  >  \"a b\"  \n!=  ||0  \nfoo\t@ >=  )==!  { \n\"e\\n\" ;) < x  && #0\t*x)42\t* 42\t!= _b2\n\"s\"\t\"e\\n\"\t* * >==  x\t42 !\t!( \n",
+  "output": "ERR 4\nOP:{ OP:( OP:> OP:! OP:{ OP:+ OP:* STR:\"s\" ID:x OP:) OP:; OP:|| OP:!= OP:;\nID:foo OP:- OP:>= OP:>= OP:|| OP:>\nOP:< OP:&& OP:< INT:42\nERR 1\nOP:{ OP:== OP:- OP:|| ID:_b2\nOP:* OP:) OP:( OP:+ OP:- OP:; OP:== OP:|| OP:!= OP:! ID:foo STR:\"e\\n\" STR:\"a b\" OP:<= OP:)\nOP:(\nOP:<\nOP:! OP:<= OP:+ ID:_b2 OP:! OP:/ OP:+ OP:> STR:\"a b\"\nOP:!= OP:|| INT:0\nERR 5\nERR 18\nSTR:\"s\" STR:\"e\\n\" OP:* OP:* OP:>= OP:= ID:x INT:42 OP:! OP:! OP:(\n"
+ },
+ {
+  "input": "\"e\\n\"  == -  / ! ||  ! + 0>=<==_b2  -\t>= \n&& 42> 42 \n=*\t+\"a b\"!||  \n\"s\"foo  +\tx_b2  +\t<=\t\"e\\n\"+  ==42\tfoo } \n{ } . *\t== \n(<=  \n-  == \"s\"x\nx$  *\t>=  ;\t0 \n>=\t-\n",
+  "output": "STR:\"e\\n\" OP:== OP:- OP:/ OP:! OP:|| OP:! OP:+ INT:0 OP:>= OP:<= OP:= ID:_b2 OP:- OP:>=\nOP:&& INT:42 OP:> INT:42\nOP:= OP:* OP:+ STR:\"a b\" OP:! OP:||\nSTR:\"s\" ID:foo OP:+ ID:x_b2 OP:+ OP:<= STR:\"e\\n\" OP:+ OP:== INT:42 ID:foo OP:}\nERR 5\nOP:( OP:<=\nOP:- OP:== STR:\"s\" ID:x\nERR 2\nOP:>= OP:-\n"
+ },
+ {
+  "input": "! != } >=  x  ( -  -\t!=) && \"a b\"  >=  <=  42\t\n\"s\" =+||\t||  <=-\t\"e\\n\" ==\t\n= * ||&&{ <  \n",
+  "output": "OP:! OP:!= OP:} OP:>= ID:x OP:( OP:- OP:- OP:!= OP:) OP:&& STR:\"a b\" OP:>= OP:<= INT:42\nSTR:\"s\" OP:= OP:+ OP:|| OP:|| OP:<= OP:- STR:\"e\\n\" OP:==\nOP:= OP:* OP:|| OP:&& OP:{ OP:<\n"
+ },
+ {
+  "input": "( / <= \"s\" !\t!=  \n+\"s\"  ->=+  == \n=\t!\"e\\n\"\t)  && foo  \"s\" <=!=  ==\"s\"  \"s\" _b2 ;>= \n;  =  42 ! 42 \"a b\"=\t\n{ >=  x  { >42\tx\t</ -\"a b\"_b2 +\t&&\n@0  \n0<=  (  _b2 >}\t{  #\t}==\"s\">  {> foo\t\n||  \"\\x\"  || +\nx  /\t<-< \n{<_b2  && /  \"s\"0  \"s\"*\t<  \n(|  *\t==  _b2 foo\n)\t\"s\" == \"\\x\"+  \"s\" _b2=  \"s\" <=  \nfoo  ; + 42  ><=  *\t+\"e\\n\"  { 0  42\n1a  != \"e\\n\" \"e\\n\" <=  <= <\t<=  * \n",
+  "output": "OP:( OP:/ OP:<= STR:\"s\" OP:! OP:!=\nOP:+ STR:\"s\" OP:- OP:>= OP:+ OP:==\nOP:= OP:! STR:\"e\\n\" OP:) OP:&& ID:foo STR:\"s\" OP:<= OP:!= OP:== STR:\"s\" STR:\"s\" ID:_b2 OP:; OP:>=\nOP:; OP:= INT:42 OP:! INT:42 STR:\"a b\" OP:=\nOP:{ OP:>= ID:x OP:{ OP:> INT:42 ID:x OP:< OP:/ OP:- STR:\"a b\" ID:_b2 OP:+ OP:&&\nERR 1\nERR 19\nERR 6\nID:x OP:/ OP:< OP:- OP:<\nOP:{ OP:< ID:_b2 OP:&& OP:/ STR:\"s\" INT:0 STR:\"s\" OP:* OP:<\nERR 2\nERR 11\nID:foo OP:; OP:+ INT:42 OP:> OP:<= OP:* OP:+ STR:\"e\\n\" OP:{ INT:0 INT:42\nERR 1\n"
+ },
+ {
+  "input": "\"s\"  >  >==  +\t0\t*&&\"s\"  42 !  != <  } 42  \nfoo\t0{  \"s\"\"s\"  !\t<= . !=\t;  ; \n< } || +!= ||  _b2\t- \"oops>=\t)+\t\n{\t)\t> >=-  ==1a\t{;\t0(  \n<=\t||\t+\"a b\"\n0  foo >( } }; ||\t\n>= \"a b\" >\t<=  /\t\n(\t(x \n(\t-  \"a b\"{<= /+(  \n",
+  "output": "STR:\"s\" OP:> OP:>= OP:= OP:+ INT:0 OP:* OP:&& STR:\"s\" INT:42 OP:! OP:!= OP:< OP:} INT:42\nERR 22\nERR 22\nERR 14\nOP:<= OP:|| OP:+ STR:\"a b\"\nINT:0 ID:foo OP:> OP:( OP:} OP:} OP:; OP:||\nOP:>= STR:\"a b\" OP:> OP:<= OP:/\nOP:( OP:( ID:x\nOP:( OP:- STR:\"a b\" OP:{ OP:<= OP:/ OP:+ OP:(\n"
+ },
+ {
+  "input": "}(*x \"a b\"_b2 / ||  <= \n(}  >= \"a b\"\t- >=  !\n=\t- { *\t&&\"e\\n\"{  \"s\"  ==\"a b\"\t;\t})\n\"s\"\"a b\" && *  <|| = \n!  <  ;)  \n}\t0  }  ||  ||\t{||;)\t\"a b\" )\n{||  \"e\\n\"  x  ==  <||  || !=*\t42\t\n0 !=\t+  \"\\x\"<\t0 >= foo \"e\\n\"  x\t;< \n;  ;\t<=>=\t;}  -\t}(\n",
+  "output": "OP:} OP:( OP:* ID:x STR:\"a b\" ID:_b2 OP:/ OP:|| OP:<=\nOP:( OP:} OP:>= STR:\"a b\" OP:- OP:>= OP:!\nOP:= OP:- OP:{ OP:* OP:&& STR:\"e\\n\" OP:{ STR:\"s\" OP:== STR:\"a b\" OP:; OP:} OP:)\nSTR:\"s\" STR:\"a b\" OP:&& OP:* OP:< OP:|| OP:=\nOP:! OP:< OP:; OP:)\nOP:} INT:0 OP:} OP:|| OP:|| OP:{ OP:|| OP:; OP:) STR:\"a b\" OP:)\nOP:{ OP:|| STR:\"e\\n\" ID:x OP:== OP:< OP:|| OP:|| OP:!= OP:* INT:42\nERR 10\nOP:; OP:; OP:<= OP:>= OP:; OP:} OP:- OP:} OP:(\n"
+ },
+ {
+  "input": "!  *  < ==\t|| }\t&&; &&{ x!  x  !=\t0\n@<>=\t- {\n\"s\"\t>=x \n*!=  &&  !=\t== ) \"e\\n\"\t\n>\t\n",
+  "output": "OP:! OP:* OP:< OP:== OP:|| OP:} OP:&& OP:; OP:&& OP:{ ID:x OP:! ID:x OP:!= INT:0\nERR 1\nSTR:\"s\" OP:>= ID:x\nOP:* OP:!= OP:&& OP:!= OP:== OP:) STR:\"e\\n\"\nOP:>\n"
+ },
+ {
+  "input": "\"a b\"  ||  == ) \n<= (; }\t||  \"\\x\"  ; \n-\t*  ){ _b2foo\t+ +; \nfoo +\t420\t_b2  \"s\"  /  foo\t. *=\t\n< \n0\t/ _b2\t&&\t\n\"e\\n\" _b2\t0  /\t\"a b\"}  <  +x42\t<=  && \n{\t()  }  @\t\n",
+  "output": "STR:\"a b\" OP:|| OP:== OP:)\nERR 14\nOP:- OP:* OP:) OP:{ ID:_b2foo OP:+ OP:+ OP:;\nERR 28\nOP:<\nINT:0 OP:/ ID:_b2 OP:&&\nSTR:\"e\\n\" ID:_b2 INT:0 OP:/ STR:\"a b\" OP:} OP:< OP:+ ID:x42 OP:<= OP:&&\nERR 10\n"
+ },
+ {
+  "input": "x _b2 ) \n",
+  "output": "ID:x ID:_b2 OP:)\n"
+ }
+]

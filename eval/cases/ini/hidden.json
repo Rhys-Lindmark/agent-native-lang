@@ -1,0 +1,146 @@
+[
+ {
+  "input": "[a]\nx = 1\n---\nGET a x\nGET a y\nGET b x\nKEYS a\nKEYS b\n",
+  "output": "1\nMISSING\nMISSING\nx\nMISSING\n"
+ },
+ {
+  "input": "x = 1\n[a]\n---\nGET a x\n",
+  "output": "ERR 1\n"
+ },
+ {
+  "input": "[a]\nx=1\nx = 2\n[b]\n[a]\ny = 3=4\n---\nGET a x\nGET a y\nKEYS a\nKEYS b\n",
+  "output": "2\n3=4\nx y\n(none)\n"
+ },
+ {
+  "input": "; c\n  # c\n\n \t\n[  sp  ]\n  k\t=\tv v  \n---\nGET sp k\nKEYS sp\n",
+  "output": "v v\nk\n"
+ },
+ {
+  "input": "[a]\nempty =\n---\nGET a empty\nKEYS a\n",
+  "output": "\nempty\n"
+ },
+ {
+  "input": "[a b]\nx=1\n",
+  "output": "ERR 1\n"
+ },
+ {
+  "input": "[]\n",
+  "output": "ERR 1\n"
+ },
+ {
+  "input": "[a]\njunk line\n",
+  "output": "ERR 2\n"
+ },
+ {
+  "input": "[a]\n=5\n",
+  "output": "ERR 2\n"
+ },
+ {
+  "input": "[a]\nk!=5\n",
+  "output": "ERR 2\n"
+ },
+ {
+  "input": "[a]\nk=1\n",
+  "output": ""
+ },
+ {
+  "input": "[a]\n[x]y\n",
+  "output": "ERR 2\n"
+ },
+ {
+  "input": "[ok]\n[ ]\n",
+  "output": "ERR 2\n"
+ },
+ {
+  "input": "[a]\nk = v\n---\n",
+  "output": ""
+ },
+ {
+  "input": "---\nGET a b\n",
+  "output": "MISSING\n"
+ },
+ {
+  "input": "[a]\n  [b]  \nk=1\n---\nKEYS b\nKEYS a\n",
+  "output": "k\n(none)\n"
+ },
+ {
+  "input": "[a]\nk = v ; not a comment\n---\nGET a k\n",
+  "output": "v ; not a comment\n"
+ },
+ {
+  "input": "[A]\nk=1\n---\nGET a k\nGET A k\n",
+  "output": "MISSING\n1\n"
+ },
+ {
+  "input": "[a.b-c_d]\nx.y = z\n---\nGET a.b-c_d x.y\n",
+  "output": "z\n"
+ },
+ {
+  "input": "[a]\n#x = 1\n;y=2\n---\nKEYS a\n",
+  "output": "(none)\n"
+ },
+ {
+  "input": "[a]\nk = 1\n---\n---\n",
+  "output": ""
+ },
+ {
+  "input": "[a]\nk\n",
+  "output": "ERR 2\n"
+ },
+ {
+  "input": "[a]\n[b\n",
+  "output": "ERR 2\n"
+ },
+ {
+  "input": "[a]\nk=1\n\n---\nGET a k\nKEYS zz\n",
+  "output": "1\nMISSING\n"
+ },
+ {
+  "input": "[k-1]\ng=\nbad line\n[ g ]\n=v\n# x = y\n[k-1]\n=v\n; comment\n   \n m= a=b\nK_2 = 29\nm = 1\n[ g]\nalpha = v\nalpha = 11\n\t[ beta ]\n [ alpha ]\n\t[ x.y]\nbeta = hello world\nx.y = 30\nk-1 = a=b\n[ K_2]\n m=1\n---\nGET zz K_2\nGET g K_2\nGET m beta\n",
+  "output": "ERR 3\n"
+ },
+ {
+  "input": " [alpha]\n x.y= a=b\n m =a=b\n alpha =v\nK_2 = 71\n; comment\nbad line\nalpha=hello world\nalpha = 21\nx.y =hello world\n beta = hello world\n---\nGET alpha K_2\nGET zz m\nKEYS g\nKEYS zz\nKEYS alpha\nGET x.y m\nGET K_2 beta\nKEYS alpha\nKEYS x.y\nGET beta m\n",
+  "output": "ERR 7\n"
+ },
+ {
+  "input": "[K_2]\n k-1= v\n beta= a=b\nbeta = 31\n K_2= hello world\nbad line\n[g]\nm=1\n[ beta]\nalpha= \nk-1 = 69\ng = a=b\nx.y = 80\ng = 8\nalpha = 34\n\t[ x.y]\n m= hello world\n K_2 =a=b\n [ K_2]\nbeta = 7\nK_2 = 33\n---\nGET g alpha\nGET alpha x.y\nGET g g\nGET k-1 zz\nGET x.y beta\nGET alpha k-1\nKEYS m\nGET zz beta\nGET beta beta\nKEYS k-1\nGET k-1 K_2\nGET k-1 zz\nKEYS zz\nGET K_2 k-1\nKEYS m\n",
+  "output": "ERR 6\n"
+ },
+ {
+  "input": "[g]\nx.y = 59\nk-1=\nbeta= a=b\nbeta = 13\nalpha = 67\nbeta =v\n K_2 =v\nbad line\nk-1=1\n m=\n k-1 =hello world\nbeta=hello world\n x.y= a=b\n K_2= \n K_2= v\nalpha = 42\n alpha= hello world\n beta=hello world\nK_2=v\nalpha = 8\nm= hello world\nk-1 =a=b\n k-1 =hello world\n g=hello world\n alpha=\n---\nGET alpha zz\nKEYS k-1\n",
+  "output": "ERR 9\n"
+ },
+ {
+  "input": "[alpha]\nalpha = 94\nm = 29\n\t[ K_2]\ng = 95\nm = 36\n# x = y\n   \n beta=\nbeta= \nx.y= v\n k-1 = 1\nbeta =\n x.y=v\nm =v\nk-1 = \nm= hello world\n K_2=hello world\n# x = y\ng = v\n; comment\nk$=1\n K_2= \n K_2=\n\nx.y =1\n# x = y\nbeta = 39\n k-1=hello world\n m =\nk-1 = 1\nalpha =a=b\nalpha=\n---\nGET x.y k-1\nGET x.y alpha\nKEYS x.y\nGET beta beta\nKEYS k-1\nKEYS K_2\nKEYS K_2\n",
+  "output": "ERR 22\n"
+ },
+ {
+  "input": "[k-1]\nk-1 =\n x.y=hello world\n x.y=hello world\n\t[ beta]\n k-1= 1\n g =\nx.y= hello world\n=v\n---\nGET alpha K_2\nGET K_2 alpha\nGET K_2 beta\nKEYS m\nGET k-1 k-1\nKEYS K_2\nGET alpha x.y\nGET K_2 zz\nKEYS m\n",
+  "output": "ERR 9\n"
+ },
+ {
+  "input": "[alpha]\nm = 4\nx.y = 93\nK_2 = 3\nalpha = 88\nbeta =\n k-1= 1\nK_2 =\n x.y =1\n x.y= hello world\nalpha=hello world\nk-1 = \nx.y =1\n alpha = a=b\n m = hello world\nbeta= a=b\n\t[beta]\nK_2 = a=b\nK_2= hello world\n---\nKEYS beta\nGET g zz\nGET alpha beta\nGET alpha alpha\nKEYS k-1\nGET zz beta\nGET x.y x.y\nGET k-1 alpha\nKEYS K_2\n",
+  "output": "K_2\nMISSING\na=b\na=b\nMISSING\nMISSING\nMISSING\nMISSING\nMISSING\n"
+ },
+ {
+  "input": "[K_2]\nalpha= a=b\n [ m ]\n beta = v\n; comment\nbad line\nK_2=a=b\ng= hello world\nk-1=hello world\n; comment\n alpha = 1\nm= hello world\n m= 1\n g = \n---\nGET K_2 k-1\nGET alpha zz\nKEYS k-1\nGET m zz\nGET zz k-1\nKEYS m\nGET alpha alpha\nGET alpha m\nGET m zz\n",
+  "output": "ERR 6\n"
+ },
+ {
+  "input": "[K_2]\n   \n x.y=a=b\n---\nGET K_2 alpha\nGET x.y zz\nKEYS g\n",
+  "output": "MISSING\nMISSING\nMISSING\n"
+ },
+ {
+  "input": "\t[k-1]\n beta = 1\nK_2= 1\n x.y =1\n k-1=hello world\n[k-1 ]\n K_2 =a=b\nx.y= 1\n\nk-1=hello world\nx.y=\n x.y=a=b\n\t[ g ]\nx.y = 3\nK_2 = 19\n alpha = a=b\nK_2 = 86\n alpha = hello world\nk-1 = 1\ng = 14\nm = 70\ng = 6\n g=v\n [ K_2 ]\n alpha=\nk-1=a=b\n alpha =v\n\n---\nKEYS k-1\nGET zz alpha\nKEYS beta\nKEYS k-1\n",
+  "output": "K_2 beta k-1 x.y\nMISSING\nMISSING\nK_2 beta k-1 x.y\n"
+ },
+ {
+  "input": " [x.y]\n=v\nalpha =v\n K_2 = hello world\n K_2 = \nm = 44\n K_2 =\n[a b]\n[a b]\n---\nGET k-1 zz\nGET K_2 alpha\nGET K_2 zz\nKEYS beta\nKEYS x.y\nGET alpha zz\nKEYS g\nKEYS alpha\nKEYS alpha\nGET m beta\nGET alpha alpha\nGET alpha x.y\n",
+  "output": "ERR 2\n"
+ },
+ {
+  "input": "[K_2]\n x.y =1\n g =hello world\n m =v\nbad line\nk-1= v\nalpha=a=b\nk-1 = 38\n---\nGET K_2 beta\nKEYS m\nKEYS x.y\nGET beta alpha\nGET beta m\nKEYS K_2\nKEYS alpha\nGET beta g\nKEYS K_2\nKEYS k-1\nGET m k-1\nKEYS x.y\nGET beta m\n",
+  "output": "ERR 5\n"
+ }
+]

@@ -1,0 +1,85 @@
+"""Languages for the cross-language first-try run.
+
+Each entry says what the model is told (`name`), how the program is checked
+before running (`build`: a compiler, or a syntax check for interpreted
+languages) and how it is run. Placeholders: {src} source file, {dir} its
+directory, {bin} an output binary path, {tsc} the pinned TypeScript compiler, {types} its
+@types folder.
+
+Toolchains are pinned in .github/workflows/firsttry.yml. Grading happens only in
+GitHub Actions, never on the laptop that generates the programs.
+"""
+from __future__ import annotations
+
+LANGS: dict[str, dict] = {
+    "python": {
+        "ext": "py", "fence": "python",
+        "name": "Python 3.12 (standard library only), run with `python3 solution.py`",
+        "build": ["python3", "-m", "py_compile", "{src}"],
+        "run": ["python3", "{src}"],
+    },
+    "go": {
+        "ext": "go", "fence": "go",
+        "name": "Go 1.25 (one file, `package main`, standard library only), built with `go build`",
+        "build": ["go", "build", "-o", "{bin}", "{src}"],
+        "run": ["{bin}"],
+    },
+    "typescript": {
+        "ext": "ts", "fence": "typescript",
+        "name": "TypeScript 5.9 compiled with `tsc --strict --target es2022 --module nodenext` (Node 22 type "
+                "definitions from @types/node are available; no other npm packages), then run with Node 22",
+        "build": ["{tsc}", "--strict", "--target", "es2022", "--module", "nodenext", "--types", "node",
+                  "--typeRoots", "{types}", "--skipLibCheck", "--outDir", "{dir}/out", "{src}"],
+        "run": ["node", "{dir}/out/solution.js"],
+    },
+    "javascript": {
+        "ext": "js", "fence": "javascript",
+        "name": "JavaScript run with Node 22 as a CommonJS script (`node solution.js`; no npm packages)",
+        "build": ["node", "--check", "{src}"],
+        "run": ["node", "{src}"],
+    },
+    "rust": {
+        "ext": "rs", "fence": "rust",
+        "name": "Rust (edition 2021, one file compiled with `rustc --edition 2021 -O`, standard library only, "
+                "no crates)",
+        "build": ["rustc", "--edition", "2021", "-O", "-o", "{bin}", "{src}"],
+        "run": ["{bin}"],
+    },
+    "c": {
+        "ext": "c", "fence": "c",
+        "name": "C17 compiled with `gcc -std=c17 -O2 solution.c -lm` (standard library only)",
+        "build": ["gcc", "-std=c17", "-O2", "-o", "{bin}", "{src}", "-lm"],
+        "run": ["{bin}"],
+    },
+    "cpp": {
+        "ext": "cpp", "fence": "cpp",
+        "name": "C++20 compiled with `g++ -std=c++20 -O2` (standard library only)",
+        "build": ["g++", "-std=c++20", "-O2", "-o", "{bin}", "{src}"],
+        "run": ["{bin}"],
+    },
+    # "Most dreaded" languages in the model survey: run on one model only, as a probe.
+    "php": {
+        "ext": "php", "fence": "php",
+        "name": "PHP 8.3 CLI script run with `php solution.php` (no Composer packages)",
+        "build": ["php", "-l", "{src}"],
+        "run": ["php", "{src}"],
+    },
+    "perl": {
+        "ext": "pl", "fence": "perl",
+        "name": "Perl 5 script run with `perl solution.pl` (core modules only)",
+        "build": ["perl", "-c", "{src}"],
+        "run": ["perl", "{src}"],
+    },
+}
+
+CORE = ["python", "go", "typescript", "javascript", "rust", "c", "cpp"]
+DREADED = ["php", "perl"]
+
+# Tasks whose numbers exceed 64 bits, where C, C++ and Rust have no big integers in
+# their standard library (Go has math/big, JS has BigInt, Python has int). Results
+# are reported for all 25 tasks and for the 22 portable ones.
+NEEDS_BIGINT = {"bigsum", "calc", "stackvm"}
+
+TASKS = ["intervals", "ledger", "lru", "toposort", "calc", "rle", "bigsum", "wordfreq", "jsonfmt", "dates",
+         "stackvm", "inventory", "roman", "csvsum", "semver", "wrap", "paths",
+         "stats", "brackets", "grid", "ini", "tokens", "sched", "unionfind", "baseconv"]
