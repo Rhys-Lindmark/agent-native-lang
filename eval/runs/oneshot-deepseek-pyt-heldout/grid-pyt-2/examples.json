@@ -1,0 +1,10 @@
+[
+ {
+  "input": "3 4\nS..#\n.#..\n...E\n",
+  "output": "5\n"
+ },
+ {
+  "input": "2 2\nS#\n#E\n",
+  "output": "-1\n"
+ }
+]

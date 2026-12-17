@@ -1,0 +1,6 @@
+[
+ {
+  "input": "ADD a 5\nADD b 9\nADD c 9\nPEEK\nBOOST b 0\nRUN\nRUN\nCOUNT\nBOOST zz 1\n",
+  "output": "OK\nOK\nOK\nb\nOK\nc\nb\n1\nERR\n"
+ }
+]

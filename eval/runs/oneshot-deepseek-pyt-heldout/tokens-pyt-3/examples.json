@@ -1,0 +1,6 @@
+[
+ {
+  "input": "x = 12 + y;\nif (a <= b) { s = \"hi\\n\"; }\nz = 3k\n",
+  "output": "ID:x OP:= INT:12 OP:+ ID:y OP:;\nID:if OP:( ID:a OP:<= ID:b OP:) OP:{ ID:s OP:= STR:\"hi\\n\" OP:; OP:}\nERR 5\n"
+ }
+]

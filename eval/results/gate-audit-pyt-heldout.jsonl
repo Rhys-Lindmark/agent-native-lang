@@ -1,0 +1,11 @@
+{"task": "brackets", "sample": 0, "gate": "selftest", "hidden_without_gate": "28/28", "kind": "false_alarm", "repaired": false}
+{"task": "brackets", "sample": 1, "gate": "selftest", "hidden_without_gate": "28/28", "kind": "false_alarm", "repaired": false}
+{"task": "brackets", "sample": 4, "gate": "selftest", "hidden_without_gate": "28/28", "kind": "false_alarm", "repaired": false}
+{"task": "grid", "sample": 0, "gate": "selftest", "hidden_without_gate": "25/25", "kind": "false_alarm", "repaired": true}
+{"task": "grid", "sample": 1, "gate": "selftest", "hidden_without_gate": "25/25", "kind": "false_alarm", "repaired": true}
+{"task": "tokens", "sample": 2, "gate": "selftest", "hidden_without_gate": "27/27", "kind": "false_alarm", "repaired": true}
+{"task": "sched", "sample": 0, "gate": "selftest", "hidden_without_gate": "2/14", "kind": "real_catch", "repaired": true}
+{"task": "unionfind", "sample": 3, "gate": "selftest", "hidden_without_gate": "12/12", "kind": "false_alarm", "repaired": false}
+{"task": "unionfind", "sample": 4, "gate": "selftest", "hidden_without_gate": "12/12", "kind": "false_alarm", "repaired": false}
+{"task": "baseconv", "sample": 1, "gate": "selftest", "hidden_without_gate": "23/23", "kind": "false_alarm", "repaired": false}
+{"lang": "pyt", "false_alarm": 9, "real_catch": 1}

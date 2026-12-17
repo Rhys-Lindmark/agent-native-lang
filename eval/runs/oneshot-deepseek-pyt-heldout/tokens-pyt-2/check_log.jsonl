@@ -1,0 +1,2 @@
+{"ts": 1797478704.848735, "static_ok": false, "static_s": 0.048, "passed": 0, "total": 1, "src_bytes": 5399, "diag": "Traceback (most recent call last):\n  File \"<string>\", line 6, in <module>\n  File \"/Users/rhyslindmark/Documents/Code/agent-native-lang/eval/runs/oneshot-deepseek-pyt-heldout/tokens-pyt-2/solution.py\", line 125, in selftest\n    assert tokenize_line(\"+-*/<>=!(){};\") == [\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError\n"}
+{"ts": 1797478711.738274, "static_ok": true, "static_s": 0.05, "passed": 1, "total": 1, "src_bytes": 5719}

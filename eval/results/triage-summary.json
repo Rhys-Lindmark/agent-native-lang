@@ -1,0 +1,116 @@
+{
+ "model": "deepseek/deepseek-v4.1-flash-1017",
+ "spend": 0.2717,
+ "splits": {
+  "main": {
+   "n": 110,
+   "false_alarms": 88,
+   "real_catches": 22,
+   "policies": {
+    "trust the check": {
+     "correct": 69,
+     "shipped_bugs": 0,
+     "false_alarms_accepted": 0,
+     "real_bugs_accepted": 0,
+     "accuracy": 0.2,
+     "gap_closed": 0.0
+    },
+    "ignore the check": {
+     "correct": 88,
+     "shipped_bugs": 22,
+     "false_alarms_accepted": 88,
+     "real_bugs_accepted": 22,
+     "accuracy": 0.8,
+     "gap_closed": 0.613
+    },
+    "oracle": {
+     "correct": 100,
+     "shipped_bugs": 0,
+     "false_alarms_accepted": 88,
+     "real_bugs_accepted": 0,
+     "accuracy": 1.0,
+     "gap_closed": 1.0
+    },
+    "triage J1": {
+     "correct": 95,
+     "shipped_bugs": 6,
+     "false_alarms_accepted": 80,
+     "real_bugs_accepted": 6,
+     "accuracy": 0.873,
+     "gap_closed": 0.839
+    },
+    "triage J3": {
+     "correct": 97,
+     "shipped_bugs": 5,
+     "false_alarms_accepted": 82,
+     "real_bugs_accepted": 5,
+     "accuracy": 0.9,
+     "gap_closed": 0.903
+    },
+    "triage JR": {
+     "correct": 94,
+     "shipped_bugs": 6,
+     "false_alarms_accepted": 77,
+     "real_bugs_accepted": 6,
+     "accuracy": 0.845,
+     "gap_closed": 0.806
+    }
+   }
+  },
+  "heldout": {
+   "n": 21,
+   "false_alarms": 19,
+   "real_catches": 2,
+   "policies": {
+    "trust the check": {
+     "correct": 12,
+     "shipped_bugs": 0,
+     "false_alarms_accepted": 0,
+     "real_bugs_accepted": 0,
+     "accuracy": 0.095,
+     "gap_closed": 0.0
+    },
+    "ignore the check": {
+     "correct": 19,
+     "shipped_bugs": 2,
+     "false_alarms_accepted": 19,
+     "real_bugs_accepted": 2,
+     "accuracy": 0.905,
+     "gap_closed": 0.875
+    },
+    "oracle": {
+     "correct": 20,
+     "shipped_bugs": 0,
+     "false_alarms_accepted": 19,
+     "real_bugs_accepted": 0,
+     "accuracy": 1.0,
+     "gap_closed": 1.0
+    },
+    "triage J1": {
+     "correct": 20,
+     "shipped_bugs": 1,
+     "false_alarms_accepted": 19,
+     "real_bugs_accepted": 1,
+     "accuracy": 0.952,
+     "gap_closed": 1.0
+    },
+    "triage J3": {
+     "correct": 20,
+     "shipped_bugs": 1,
+     "false_alarms_accepted": 19,
+     "real_bugs_accepted": 1,
+     "accuracy": 0.952,
+     "gap_closed": 1.0
+    },
+    "triage JR": {
+     "correct": 20,
+     "shipped_bugs": 1,
+     "false_alarms_accepted": 18,
+     "real_bugs_accepted": 1,
+     "accuracy": 0.905,
+     "gap_closed": 1.0
+    }
+   }
+  }
+ }
+}

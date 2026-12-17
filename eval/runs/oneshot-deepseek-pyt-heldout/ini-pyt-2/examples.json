@@ -1,0 +1,10 @@
+[
+ {
+  "input": "[db]\nhost = localhost\nport=5432\n; comment\n[db]\nport = 6543\n---\nGET db port\nKEYS db\nGET web host\n",
+  "output": "6543\nhost port\nMISSING\n"
+ },
+ {
+  "input": "[a]\nkey value\n",
+  "output": "ERR 2\n"
+ }
+]

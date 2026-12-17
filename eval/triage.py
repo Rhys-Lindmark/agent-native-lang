@@ -31,6 +31,9 @@ SETS = {  # set name -> (audit file, run folder, folder language tag, source ext
     "pyt": ("gate-audit-pyt.jsonl", "oneshot-deepseek-pyt", "pyt", "py", "main"),
     "vowt": ("gate-audit-vowt.jsonl", "oneshot-deepseek-vowt", "vowt", "vow", "main"),
     "vow02": ("gate-audit-vow02.jsonl", "oneshot-deepseek-vow02", "vow", "vow", "heldout"),
+    # Added after the first results, because vow02 has only 1 real catch: fresh pyt runs on the 8 tasks
+    # Phase 1 never used (eval/runs/oneshot-deepseek-pyt-heldout). Prompt and rules unchanged.
+    "pyt-heldout": ("gate-audit-pyt-heldout.jsonl", "oneshot-deepseek-pyt-heldout", "pyt", "py", "heldout"),
 }
 
 LANG_NOTE = {

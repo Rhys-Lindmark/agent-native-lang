@@ -1,0 +1,6 @@
+[
+ {
+  "input": "a(b[c]d)e\n([)]\n{<\n",
+  "output": "OK 2\nERR 3\nERR 2\n"
+ }
+]
