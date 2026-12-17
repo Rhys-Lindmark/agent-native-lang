@@ -73,7 +73,9 @@ def chat(model: str, messages: list[dict], budget: float, max_tokens: int = 8000
         if spent > budget:
             raise RuntimeError("budget exhausted")
     body = json.dumps({"model": MODELS[model], "messages": messages, "max_tokens": max_tokens,
-                       "reasoning": {"enabled": False}, "temperature": 0.7, "usage": {"include": True}}).encode()
+                       "reasoning": {"enabled": False}, "temperature": 0.7, "usage": {"include": True},
+                       # cheapest provider first: list prices are per cheapest provider, default routing cost ~2x
+                       "provider": {"sort": "price"}}).encode()
     last = None
     for attempt in range(4):
         try:

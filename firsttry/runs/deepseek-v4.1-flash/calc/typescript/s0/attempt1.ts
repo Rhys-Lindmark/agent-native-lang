@@ -1,0 +1,151 @@
+import * as readline from 'node:readline';
+
+type Token =
+  | { kind: 'num'; value: bigint }
+  | { kind: 'op'; value: string }
+  | { kind: 'lparen' }
+  | { kind: 'rparen' };
+
+function tokenize(line: string): Token[] | null {
+  const tokens: Token[] = [];
+  let i = 0;
+  while (i < line.length) {
+    const c = line[i]!;
+    if (c === ' ' || c === '\t') {
+      i++;
+      continue;
+    }
+    if (c >= '0' && c <= '9') {
+      let j = i;
+      while (j < line.length && line[j]! >= '0' && line[j]! <= '9') j++;
+      tokens.push({ kind: 'num', value: BigInt(line.slice(i, j)) });
+      i = j;
+      continue;
+    }
+    if (c === '+' || c === '-' || c === '*' || c === '/' || c === '%') {
+      tokens.push({ kind: 'op', value: c });
+      i++;
+      continue;
+    }
+    if (c === '(') {
+      tokens.push({ kind: 'lparen' });
+      i++;
+      continue;
+    }
+    if (c === ')') {
+      tokens.push({ kind: 'rparen' });
+      i++;
+      continue;
+    }
+    return null;
+  }
+  return tokens;
+}
+
+class ParseError extends Error {}
+class DivZeroError extends Error {}
+
+class Parser {
+  private tokens: Token[];
+  private pos: number = 0;
+  constructor(tokens: Token[]) {
+    this.tokens = tokens;
+  }
+  private peek(): Token | undefined {
+    return this.tokens[this.pos];
+  }
+  private next(): Token {
+    const t = this.tokens[this.pos];
+    if (!t) throw new ParseError();
+    this.pos++;
+    return t;
+  }
+  parseExpr(): bigint {
+    let left = this.parseTerm();
+    while (true) {
+      const t = this.peek();
+      if (t && t.kind === 'op' && (t.value === '+' || t.value === '-')) {
+        this.pos++;
+        const right = this.parseTerm();
+        left = t.value === '+' ? left + right : left - right;
+      } else break;
+    }
+    return left;
+  }
+  private parseTerm(): bigint {
+    let left = this.parseUnary();
+    while (true) {
+      const t = this.peek();
+      if (t && t.kind === 'op' && (t.value === '*' || t.value === '/' || t.value === '%')) {
+        this.pos++;
+        const right = this.parseUnary();
+        if (t.value === '*') {
+          left = left * right;
+        } else if (t.value === '/') {
+          if (right === 0n) throw new DivZeroError();
+          left = left / right;
+        } else {
+          if (right === 0n) throw new DivZeroError();
+          left = left % right;
+        }
+      } else break;
+    }
+    return left;
+  }
+  private parseUnary(): bigint {
+    const t = this.peek();
+    if (t && t.kind === 'op' && t.value === '-') {
+      this.pos++;
+      const v = this.parseUnary();
+      return -v;
+    }
+    return this.parseAtom();
+  }
+  private parseAtom(): bigint {
+    const t = this.next();
+    if (t.kind === 'num') return t.value;
+    if (t.kind === 'lparen') {
+      const v = this.parseExpr();
+      const close = this.next();
+      if (close.kind !== 'rparen') throw new ParseError();
+      return v;
+    }
+    throw new ParseError();
+  }
+  isAtEnd(): boolean {
+    return this.pos === this.tokens.length;
+  }
+}
+
+function evaluateLine(line: string): string {
+  const tokens = tokenize(line);
+  if (tokens === null || tokens.length === 0) return 'ERR parse';
+  const parser = new Parser(tokens);
+  let result: bigint;
+  try {
+    result = parser.parseExpr();
+  } catch (e) {
+    if (e instanceof ParseError) return 'ERR parse';
+    throw e;
+  }
+  if (!parser.isAtEnd()) return 'ERR parse';
+  try {
+    // Re-parse to detect div0 (syntax already validated above)
+    const parser2 = new Parser(tokens);
+    result = parser2.parseExpr();
+  } catch (e) {
+    if (e instanceof DivZeroError) return 'ERR div0';
+    throw e;
+  }
+  return result.toString();
+}
+
+const rl = readline.createInterface({ input: process.stdin, terminal: false });
+const out: string[] = [];
+rl.on('line', (line: string) => {
+  if (line.trim() === '') return;
+  out.push(evaluateLine(line));
+});
+rl.on('close', () => {
+  process.stdout.write(out.join('\n') + (out.length > 0 ? '\n' : ''));
+});
