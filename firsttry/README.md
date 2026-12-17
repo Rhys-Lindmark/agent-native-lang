@@ -147,14 +147,25 @@ model (portable, n = 42 per cell):
 that only named the kind of failure fixed as many programs as the full error
 text (15 of 19 each). That's too few to tell the two apart.
 
-**Against the survey:**
-- Models in the Agent Developer Survey said Python "works first try" most often
-  (66%), and here Python is top at 74%.
-- They said C++ fails 60% of the time, while here C++ fails a first try 35% of
-  the time (27% after feedback).
-- The language that really struggles is C, which the survey didn't single out.
-- Every survey answer named Rust as the language models most want to write.
-  Here it is 5th on first try, though tied for the top on the strongest model.
+**Against the survey:** the survey asked each model to name the one language
+its code most often works in on the first try, and the one it most often fails
+in. Those are shares of models picking a language, not success rates, so only
+the rankings compare.
+- **Python:** models rank it first for working first try (66% of picks), and
+  the test agrees.
+- **Go:** models rank it second (16% of picks), but tested it is second-lowest
+  (59%).
+- **JavaScript:** 23% of models name it as where their code fails, yet it
+  tests at 72%, about tied with Python. JavaScript − Go is +13 points
+  (95% interval 5 to 21, paired, bootstrap over tasks), and JS ≥ Go on all four
+  models. This comparison was not pre-registered.
+- **C++ and C:** C++, named as failing by 60% of models, tests mid-pack (65%).
+  C is lowest (48%).
+- **In short:** models' self-reports get the top right (Python) and the rest
+  wrong.
+- **Rust:** every survey answer named it as the language models most want to
+  write. It is 5th on first try, though tied for the top on the strongest
+  model.
 
 ## Sensitivity and disclosures
 
