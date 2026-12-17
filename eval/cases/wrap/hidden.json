@@ -1,0 +1,142 @@
+[
+ {
+  "input": "10\nthe quick brown fox jumps over the lazy dog\n",
+  "output": "the quick\nbrown fox\njumps over\nthe lazy\ndog\n"
+ },
+ {
+  "input": "5\nabcdefghijkl mn\n",
+  "output": "abcde\nfghij\nkl mn\n"
+ },
+ {
+  "input": "5\nabcde fghij\n",
+  "output": "abcde\nfghij\n"
+ },
+ {
+  "input": "4\nabcdefgh\n",
+  "output": "abcd\nefgh\n"
+ },
+ {
+  "input": "3\na b c d e f g\n",
+  "output": "a b\nc d\ne f\ng\n"
+ },
+ {
+  "input": "1\nab c\n",
+  "output": "a\nb\nc\n"
+ },
+ {
+  "input": "0\nhello\n",
+  "output": "ERR\n"
+ },
+ {
+  "input": "201\nhello\n",
+  "output": "ERR\n"
+ },
+ {
+  "input": "07\nhello\n",
+  "output": "ERR\n"
+ },
+ {
+  "input": "x\nhello\n",
+  "output": "ERR\n"
+ },
+ {
+  "input": "8\n\n\n  lead   and   trail  \n\n\n\nsecond para\nsame para\n\n",
+  "output": "lead and\ntrail\n\nsecond\npara\nsame\npara\n"
+ },
+ {
+  "input": "6\n",
+  "output": ""
+ },
+ {
+  "input": "6\n\n\n",
+  "output": ""
+ },
+ {
+  "input": "200\nw w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w\n",
+  "output": "w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w\nw w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w\n"
+ },
+ {
+  "input": "12\nexactly12chr next\n",
+  "output": "exactly12chr\nnext\n"
+ },
+ {
+  "input": "13\n\n\n\n",
+  "output": ""
+ },
+ {
+  "input": "10\n zz a ipsum extraordinarily an zz  \nan  tiny\nok extraordinarily dolor supercalifragilistic a\n\n dolor extraordinarily extraordinarily tiny extraordinarily word a x   \n\n",
+  "output": "zz a ipsum\nextraordin\narily an\nzz an tiny\nok\nextraordin\narily\ndolor\nsupercalif\nragilistic\na\n\ndolor\nextraordin\narily\nextraordin\narily tiny\nextraordin\narily word\na x\n"
+ },
+ {
+  "input": "7\nx x longer an\n\n supercalifragilistic  an  tiny  extraordinarily  extraordinarily  supercalifragilistic  an  lorem \n an   an   supercalifragilistic   x   dolor \nok  word  x  dolor  an  word  extraordinarily  ok\n\nipsum x the a tiny dolor x\n\n",
+  "output": "x x\nlonger\nan\n\nsuperca\nlifragi\nlistic\nan tiny\nextraor\ndinaril\ny\nextraor\ndinaril\ny\nsuperca\nlifragi\nlistic\nan\nlorem\nan an\nsuperca\nlifragi\nlistic\nx dolor\nok word\nx dolor\nan word\nextraor\ndinaril\ny ok\n\nipsum x\nthe a\ntiny\ndolor x\n"
+ },
+ {
+  "input": "1\n  supercalifragilistic   lorem   the   ok   ok   extraordinarily   longer   \n\n\nx zz the ipsum\n\n",
+  "output": "s\nu\np\ne\nr\nc\na\nl\ni\nf\nr\na\ng\ni\nl\ni\ns\nt\ni\nc\nl\no\nr\ne\nm\nt\nh\ne\no\nk\no\nk\ne\nx\nt\nr\na\no\nr\nd\ni\nn\na\nr\ni\nl\ny\nl\no\nn\ng\ne\nr\n\nx\nz\nz\nt\nh\ne\ni\np\ns\nu\nm\n"
+ },
+ {
+  "input": "40\n an tiny longer extraordinarily extraordinarily \n extraordinarily  ipsum  a  tiny \n\nok zz a dolor a tiny zz ipsum\nlorem ok the tiny ipsum x dolor\n\n   ok dolor \n\n\n",
+  "output": "an tiny longer extraordinarily\nextraordinarily extraordinarily ipsum a\ntiny\n\nok zz a dolor a tiny zz ipsum lorem ok\nthe tiny ipsum x dolor\n\nok dolor\n"
+ },
+ {
+  "input": "1\nlonger ok supercalifragilistic longer lorem\n\n\nlorem ipsum x\n\nx  extraordinarily  an  dolor\n\nword x lorem tiny tiny\nx longer word a\n\n",
+  "output": "l\no\nn\ng\ne\nr\no\nk\ns\nu\np\ne\nr\nc\na\nl\ni\nf\nr\na\ng\ni\nl\ni\ns\nt\ni\nc\nl\no\nn\ng\ne\nr\nl\no\nr\ne\nm\n\nl\no\nr\ne\nm\ni\np\ns\nu\nm\nx\n\nx\ne\nx\nt\nr\na\no\nr\nd\ni\nn\na\nr\ni\nl\ny\na\nn\nd\no\nl\no\nr\n\nw\no\nr\nd\nx\nl\no\nr\ne\nm\nt\ni\nn\ny\nt\ni\nn\ny\nx\nl\no\nn\ng\ne\nr\nw\no\nr\nd\na\n"
+ },
+ {
+  "input": "3\n\n\n extraordinarily ok an an \n\n\n\nok  the\n\na  a  a  extraordinarily  dolor\nsupercalifragilistic\nthe\n\n\n",
+  "output": "ext\nrao\nrdi\nnar\nily\nok\nan\nan\n\nok\nthe\n\na a\na\next\nrao\nrdi\nnar\nily\ndol\nor\nsup\nerc\nali\nfra\ngil\nist\nic\nthe\n"
+ },
+ {
+  "input": "3\nword an\nok   a\n\n\na extraordinarily an dolor\nx tiny zz supercalifragilistic word ipsum dolor the\n\n\n an  \n\n\n",
+  "output": "wor\nd\nan\nok\na\n\na\next\nrao\nrdi\nnar\nily\nan\ndol\nor\nx\ntin\ny\nzz\nsup\nerc\nali\nfra\ngil\nist\nic\nwor\nd\nips\num\ndol\nor\nthe\n\nan\n"
+ },
+ {
+  "input": "5\nan word the tiny tiny extraordinarily supercalifragilistic x\n\n\nzz longer dolor\n\n\na\nlonger   a   dolor   lorem   word   supercalifragilistic\n\n",
+  "output": "an\nword\nthe\ntiny\ntiny\nextra\nordin\narily\nsuper\ncalif\nragil\nistic\nx\n\nzz\nlonge\nr\ndolor\n\na\nlonge\nr a\ndolor\nlorem\nword\nsuper\ncalif\nragil\nistic\n"
+ },
+ {
+  "input": "1\na\n\n\ndolor   a   an   lorem   ipsum   longer\n x dolor an  \n\n\n\n  lorem zz longer lorem an ipsum lorem dolor  \n\n\n",
+  "output": "a\n\nd\no\nl\no\nr\na\na\nn\nl\no\nr\ne\nm\ni\np\ns\nu\nm\nl\no\nn\ng\ne\nr\nx\nd\no\nl\no\nr\na\nn\n\nl\no\nr\ne\nm\nz\nz\nl\no\nn\ng\ne\nr\nl\no\nr\ne\nm\na\nn\ni\np\ns\nu\nm\nl\no\nr\ne\nm\nd\no\nl\no\nr\n"
+ },
+ {
+  "input": "20\n    \n\ndolor supercalifragilistic extraordinarily\nextraordinarily\n\ntiny   ipsum   zz\nsupercalifragilistic longer an\nx   supercalifragilistic   a\n",
+  "output": "dolor\nsupercalifragilistic\nextraordinarily\nextraordinarily\n\ntiny ipsum zz\nsupercalifragilistic\nlonger an x\nsupercalifragilistic\na\n"
+ },
+ {
+  "input": "40\ndolor   ok   zz   dolor   the\nzz   the   dolor   x   tiny   tiny\n\nword dolor dolor the extraordinarily dolor longer supercalifragilistic\n\n\nipsum   tiny   the   extraordinarily   supercalifragilistic   tiny   the   word\n\nlonger  extraordinarily  zz  lorem  ok  a\n   an  ipsum  zz  supercalifragilistic  tiny  \n an   tiny   zz   ok   ipsum   tiny   word  \n\n",
+  "output": "dolor ok zz dolor the zz the dolor x\ntiny tiny\n\nword dolor dolor the extraordinarily\ndolor longer supercalifragilistic\n\nipsum tiny the extraordinarily\nsupercalifragilistic tiny the word\n\nlonger extraordinarily zz lorem ok a an\nipsum zz supercalifragilistic tiny an\ntiny zz ok ipsum tiny word\n"
+ },
+ {
+  "input": "7\n   word   the   ok   longer   x   word \ndolor lorem word lorem\nword a\n\n\ndolor extraordinarily ipsum extraordinarily extraordinarily a longer\n\na the extraordinarily tiny lorem lorem\nlonger   ok   word   ok   zz   tiny\na word\n\n word extraordinarily longer extraordinarily x \n dolor  zz  extraordinarily  an  a  supercalifragilistic \n\n",
+  "output": "word\nthe ok\nlonger\nx word\ndolor\nlorem\nword\nlorem\nword a\n\ndolor\nextraor\ndinaril\ny ipsum\nextraor\ndinaril\ny\nextraor\ndinaril\ny a\nlonger\n\na the\nextraor\ndinaril\ny tiny\nlorem\nlorem\nlonger\nok word\nok zz\ntiny a\nword\n\nword\nextraor\ndinaril\ny\nlonger\nextraor\ndinaril\ny x\ndolor\nzz\nextraor\ndinaril\ny an a\nsuperca\nlifragi\nlistic\n"
+ },
+ {
+  "input": "2\nipsum   a   dolor   x   ipsum   an\nextraordinarily word ipsum the supercalifragilistic extraordinarily tiny\n   tiny  \n\nlorem ok ok longer a x\n\n\n",
+  "output": "ip\nsu\nm\na\ndo\nlo\nr\nx\nip\nsu\nm\nan\nex\ntr\nao\nrd\nin\nar\nil\ny\nwo\nrd\nip\nsu\nm\nth\ne\nsu\npe\nrc\nal\nif\nra\ngi\nli\nst\nic\nex\ntr\nao\nrd\nin\nar\nil\ny\nti\nny\nti\nny\n\nlo\nre\nm\nok\nok\nlo\nng\ner\na\nx\n"
+ },
+ {
+  "input": "2\ndolor   tiny   dolor   lorem   lorem   tiny   extraordinarily   supercalifragilistic\nthe zz ipsum ipsum supercalifragilistic\nzz word extraordinarily zz the tiny\n\n",
+  "output": "do\nlo\nr\nti\nny\ndo\nlo\nr\nlo\nre\nm\nlo\nre\nm\nti\nny\nex\ntr\nao\nrd\nin\nar\nil\ny\nsu\npe\nrc\nal\nif\nra\ngi\nli\nst\nic\nth\ne\nzz\nip\nsu\nm\nip\nsu\nm\nsu\npe\nrc\nal\nif\nra\ngi\nli\nst\nic\nzz\nwo\nrd\nex\ntr\nao\nrd\nin\nar\nil\ny\nzz\nth\ne\nti\nny\n"
+ },
+ {
+  "input": "7\nan dolor ipsum tiny lorem zz\nthe  the  a  a  longer  dolor  zz  the\n\n ipsum  supercalifragilistic  supercalifragilistic  longer  \n  longer ipsum the a zz \n tiny ok dolor tiny extraordinarily an   \n\n\nlorem zz word dolor a dolor longer\ndolor a lorem ipsum\nextraordinarily\n\n",
+  "output": "an\ndolor\nipsum\ntiny\nlorem\nzz the\nthe a a\nlonger\ndolor\nzz the\n\nipsum\nsuperca\nlifragi\nlistic\nsuperca\nlifragi\nlistic\nlonger\nlonger\nipsum\nthe a\nzz tiny\nok\ndolor\ntiny\nextraor\ndinaril\ny an\n\nlorem\nzz word\ndolor a\ndolor\nlonger\ndolor a\nlorem\nipsum\nextraor\ndinaril\ny\n"
+ },
+ {
+  "input": "2\n word   the   the   extraordinarily \n\n",
+  "output": "wo\nrd\nth\ne\nth\ne\nex\ntr\nao\nrd\nin\nar\nil\ny\n"
+ },
+ {
+  "input": "2\n\nextraordinarily extraordinarily word a ok longer\nipsum ok an ok longer\n\ntiny x lorem ok ok x lorem\n\n",
+  "output": "ex\ntr\nao\nrd\nin\nar\nil\ny\nex\ntr\nao\nrd\nin\nar\nil\ny\nwo\nrd\na\nok\nlo\nng\ner\nip\nsu\nm\nok\nan\nok\nlo\nng\ner\n\nti\nny\nx\nlo\nre\nm\nok\nok\nx\nlo\nre\nm\n"
+ },
+ {
+  "input": "2\nipsum  extraordinarily  ok  extraordinarily  an  lorem\n\nlonger extraordinarily\n\n",
+  "output": "ip\nsu\nm\nex\ntr\nao\nrd\nin\nar\nil\ny\nok\nex\ntr\nao\nrd\nin\nar\nil\ny\nan\nlo\nre\nm\n\nlo\nng\ner\nex\ntr\nao\nrd\nin\nar\nil\ny\n"
+ },
+ {
+  "input": "2\n tiny supercalifragilistic   \n\nlorem\n\n\ntiny  dolor  lorem  x  dolor\n\na word an zz ok\nsupercalifragilistic a an extraordinarily\nzz\n\nipsum x word lorem tiny extraordinarily tiny supercalifragilistic\n dolor   tiny   tiny   extraordinarily   zz   extraordinarily   \nok extraordinarily lorem ipsum tiny a tiny the\n\n",
+  "output": "ti\nny\nsu\npe\nrc\nal\nif\nra\ngi\nli\nst\nic\n\nlo\nre\nm\n\nti\nny\ndo\nlo\nr\nlo\nre\nm\nx\ndo\nlo\nr\n\na\nwo\nrd\nan\nzz\nok\nsu\npe\nrc\nal\nif\nra\ngi\nli\nst\nic\na\nan\nex\ntr\nao\nrd\nin\nar\nil\ny\nzz\n\nip\nsu\nm\nx\nwo\nrd\nlo\nre\nm\nti\nny\nex\ntr\nao\nrd\nin\nar\nil\ny\nti\nny\nsu\npe\nrc\nal\nif\nra\ngi\nli\nst\nic\ndo\nlo\nr\nti\nny\nti\nny\nex\ntr\nao\nrd\nin\nar\nil\ny\nzz\nex\ntr\nao\nrd\nin\nar\nil\ny\nok\nex\ntr\nao\nrd\nin\nar\nil\ny\nlo\nre\nm\nip\nsu\nm\nti\nny\na\nti\nny\nth\ne\n"
+ }
+]

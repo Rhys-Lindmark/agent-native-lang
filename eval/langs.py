@@ -48,7 +48,7 @@ def static_check(lang: str, src: Path, build_dir: Path) -> Static:
         rc, out, err, s = _run(["python3", "-m", "py_compile", str(src)])
         if rc == 0:
             code = ("import importlib.util,sys\n"
-                    f"spec=importlib.util.spec_from_file_location('solution',{str(src)!r})\n"
+                    f"spec=importlib.util.spec_from_file_location('solution',{str(src.resolve())!r})\n"
                     "m=importlib.util.module_from_spec(spec); spec.loader.exec_module(m)\n"
                     "f=getattr(m,'selftest',None)\n"
                     "if f is None: sys.exit('no selftest() function defined')\n"

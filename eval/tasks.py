@@ -1366,6 +1366,306 @@ HELDOUT = [
 ]
 TASKS = TASKS + HELDOUT
 
+# ======================================================= held-out set 2
+# Written 2026-12-16 after Vow v0.1 was evaluated and BEFORE any Vow v0.2
+# change, so v0.2 is scored on tasks nobody tuned it against.
+
+# ------------------------------------------------------------------- semver
+_SV_ID = re.compile(r"[0-9A-Za-z-]+")
+
+
+def _sv_parse(s: str):
+    m = re.fullmatch(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([^+]*))?(?:\+(.*))?", s)
+    if not m:
+        return None
+    pre = m.group(4)
+    build = m.group(5)
+    pids = []
+    if pre is not None:
+        for x in pre.split("."):
+            if not _SV_ID.fullmatch(x):
+                return None
+            if x.isdigit() and len(x) > 1 and x[0] == "0":
+                return None
+            pids.append(x)
+    if build is not None:
+        for x in build.split("."):
+            if not _SV_ID.fullmatch(x):
+                return None
+    return (int(m.group(1)), int(m.group(2)), int(m.group(3)), pids)
+
+
+def _sv_key(v):
+    major, minor, patch, pids = v
+    ids = [(0, int(x), "") if x.isdigit() else (1, 0, x) for x in pids]
+    # a version without pre-release sorts after any pre-release of the same core
+    return (major, minor, patch, 1 if not pids else 0, ids)
+
+
+def ref_semver(inp: str) -> str:
+    good, bad = [], 0
+    for line in inp.split("\n"):
+        if line == "":
+            continue
+        v = _sv_parse(line)
+        if v is None:
+            bad += 1
+        else:
+            good.append((_sv_key(v), line))
+    good.sort(key=lambda t: t[0])  # stable: equal precedence keeps input order
+    return "".join(l + "\n" for _, l in good) + f"invalid {bad}\n"
+
+
+def gen_semver(r: random.Random) -> list[str]:
+    fixed = ["1.0.0", "1.0.0-alpha", "1.0.0-alpha.1", "1.0.0-alpha.beta", "1.0.0-beta", "1.0.0-beta.2",
+             "1.0.0-beta.11", "1.0.0-rc.1", "1.0.0+build", "1.0.0+001", "01.0.0", "1.0", "1.0.0-", "1.0.0-01",
+             "1.0.0-0A", "1.0.0+", "1.0.0-a..b", "1.0.0+x..y", "v1.0.0", " 1.0.0", "1.0.0-x_y", "2.0.0",
+             "10.0.0", "9.0.0", "1.10.0", "1.9.0", "123456789012345678901234567890.0.0",
+             "123456789012345678901234567889.0.0", "0.0.0", "1.0.0-alpha.-1", "1.0.0-alpha.1a",
+             "1.0.0-1.2", "1.0.0-1.10", "1.0.0-a+b+c", "1.0.0-a-b", "1.0.0-000", "1.0.0-0"]
+    cases = ["\n".join(r.sample(fixed, 8)) + "\n" for _ in range(6)]
+    cases.append("\n".join(fixed) + "\n")
+    cases.append("1.0.0+a\n1.0.0+b\n1.0.0\n1.0.0+a\n")
+    cases.append("\n\n")
+    cases.append("1.2.3")  # no trailing newline
+
+    def ident(numeric_ok=True):
+        k = r.random()
+        if k < 0.4 and numeric_ok:
+            return str(r.randint(0, 20))
+        return "".join(r.choice("abcxyz-09") for _ in range(r.randint(1, 4)))
+
+    for _ in range(20):
+        lines = []
+        for _ in range(r.randint(1, 10)):
+            core = ".".join(str(r.choice([0, 1, 2, 10, r.randint(0, 99)])) for _ in range(3))
+            v = core
+            if r.random() < 0.5:
+                v += "-" + ".".join(ident() for _ in range(r.randint(1, 3)))
+            if r.random() < 0.25:
+                v += "+" + ".".join(ident() for _ in range(r.randint(1, 2)))
+            if r.random() < 0.15:
+                i = r.randrange(len(v))
+                v = v[:i] + r.choice([".", "", "0", "+", "-", "_"]) + v[i + 1:]
+            lines.append(v)
+        cases.append("\n".join(lines) + "\n")
+    return cases
+
+
+SPEC_SEMVER = """\
+Sort Semantic Versions. Each input line is one candidate version; empty lines
+are skipped. A line is valid if it is exactly (no other characters, no spaces):
+
+    MAJOR.MINOR.PATCH[-PRERELEASE][+BUILD]
+
+- MAJOR, MINOR and PATCH are decimal integers with no leading zero (`0` itself
+  is fine). They can have up to 30 digits.
+- PRERELEASE is one or more identifiers separated by `.`. Each identifier is a
+  non-empty run of `[0-9A-Za-z-]`; an identifier made only of digits must not
+  have a leading zero (`0` is fine, `01` is invalid).
+- BUILD is one or more identifiers separated by `.`, each a non-empty run of
+  `[0-9A-Za-z-]` (leading zeros allowed).
+
+Precedence: compare MAJOR, MINOR, PATCH numerically. If they are equal, a version
+with a PRERELEASE is lower than one without. Two PRERELEASEs compare identifier by
+identifier from the left: numeric identifiers compare numerically, other
+identifiers compare by ASCII order, a numeric identifier is lower than a
+non-numeric one, and if all shared identifiers are equal the one with fewer
+identifiers is lower. BUILD is ignored for precedence.
+
+Print the valid lines, exactly as written, from lowest to highest precedence.
+Lines with equal precedence keep their input order. Then print `invalid K`,
+where K is the number of invalid lines.
+"""
+
+# --------------------------------------------------------------------- wrap
+
+
+def ref_wrap(inp: str) -> str:
+    lines = inp.split("\n")
+    if not re.fullmatch(r"[1-9]\d*", lines[0]) or int(lines[0]) > 200:
+        return "ERR\n"
+    w = int(lines[0])
+    paras, cur = [], []
+    for line in lines[1:]:
+        words = [x for x in line.split(" ") if x]
+        if not words:
+            if cur:
+                paras.append(cur)
+                cur = []
+        else:
+            cur.extend(words)
+    if cur:
+        paras.append(cur)
+    out_paras = []
+    for words in paras:
+        out, line = [], ""
+        for word in words:
+            if line and len(line) + 1 + len(word) <= w:
+                line += " " + word
+                continue
+            if line:
+                out.append(line)
+                line = ""
+            while len(word) > w:
+                out.append(word[:w])
+                word = word[w:]
+            line = word
+        if line:
+            out.append(line)
+        out_paras.append("\n".join(out))
+    return "".join(p + "\n" for p in "\n\n".join(out_paras).split("\n")) if out_paras else ""
+
+
+def gen_wrap(r: random.Random) -> list[str]:
+    cases = [
+        "10\nthe quick brown fox jumps over the lazy dog\n",
+        "5\nabcdefghijkl mn\n",
+        "5\nabcde fghij\n",
+        "4\nabcdefgh\n",
+        "3\na b c d e f g\n",
+        "1\nab c\n",
+        "0\nhello\n",
+        "201\nhello\n",
+        "07\nhello\n",
+        "x\nhello\n",
+        "8\n\n\n  lead   and   trail  \n\n\n\nsecond para\nsame para\n\n",
+        "6\n",
+        "6\n\n\n",
+        "200\n" + " ".join(["w"] * 150) + "\n",
+        "12\nexactly12chr next\n",
+    ]
+    vocab = ["a", "an", "the", "word", "longer", "tiny", "extraordinarily", "x", "lorem", "ipsum", "dolor",
+             "supercalifragilistic", "ok", "zz"]
+    for _ in range(20):
+        w = r.choice([1, 2, 3, 5, 7, 10, 13, 20, 40])
+        parts = [str(w)]
+        for _ in range(r.randint(1, 4)):
+            for _ in range(r.randint(1, 3)):
+                ws = [r.choice(vocab) for _ in range(r.randint(0, 8))]
+                sep = lambda: " " * r.choice([1, 1, 1, 2, 3])
+                parts.append(sep().join(ws) if r.random() < 0.8 else sep() + sep().join(ws) + sep())
+            parts.extend([""] * r.choice([1, 1, 2]))
+        cases.append("\n".join(parts) + ("\n" if r.random() < 0.8 else ""))
+    return cases
+
+
+SPEC_WRAP = """\
+Word-wrap text to a width.
+
+Input: the first line is the width W, a decimal integer from 1 to 200 with no
+sign and no leading zero; otherwise print only `ERR`. The rest of the input is
+text. A word is a maximal run of characters other than space and newline. A
+paragraph is a run of lines that contain at least one word; paragraphs are
+separated by one or more lines with no words (empty or only spaces).
+
+Wrap each paragraph greedily: put each word on the current output line, after a
+single space, if the line then stays at most W characters long; otherwise start a
+new line with it. A word longer than W starts a new line (unless the current line
+is empty) and is cut into pieces of exactly W characters, each on its own line;
+the remainder (if any, shorter than W) begins the next line, and later words may
+follow it on that line as usual.
+
+Print the wrapped paragraphs with exactly one empty line between consecutive
+paragraphs. Every printed line ends with a newline. If there are no words, print
+nothing.
+"""
+
+# -------------------------------------------------------------------- paths
+_MOD = 1_000_000_007
+
+
+def ref_paths(inp: str) -> str:
+    import heapq
+    toks = inp.split()
+    it = iter(toks)
+    n, m = int(next(it)), int(next(it))
+    adj = [[] for _ in range(n + 1)]
+    for _ in range(m):
+        u, v, w = int(next(it)), int(next(it)), int(next(it))
+        adj[u].append((v, w))
+    q = int(next(it))
+    out = []
+    for _ in range(q):
+        s, t = int(next(it)), int(next(it))
+        dist = [None] * (n + 1)
+        cnt = [0] * (n + 1)
+        dist[s], cnt[s] = 0, 1
+        done = [False] * (n + 1)
+        h = [(0, s)]
+        while h:
+            d, u = heapq.heappop(h)
+            if done[u]:
+                continue
+            done[u] = True
+            for v, w in adj[u]:
+                nd = d + w
+                if dist[v] is None or nd < dist[v]:
+                    dist[v], cnt[v] = nd, cnt[u]
+                    heapq.heappush(h, (nd, v))
+                elif nd == dist[v]:
+                    cnt[v] = (cnt[v] + cnt[u]) % _MOD
+        out.append(f"{dist[t]} {cnt[t] % _MOD}" if dist[t] is not None else "-1 0")
+    return "".join(x + "\n" for x in out)
+
+
+def gen_paths(r: random.Random) -> list[str]:
+    def fmt(n, edges, qs):
+        return f"{n} {len(edges)}\n" + "".join(f"{u} {v} {w}\n" for u, v, w in edges) + \
+            f"{len(qs)}\n" + "".join(f"{s} {t}\n" for s, t in qs)
+
+    cases = [
+        fmt(1, [], [(1, 1)]),
+        fmt(2, [(1, 2, 5)], [(1, 2), (2, 1), (2, 2)]),
+        fmt(3, [(1, 2, 1), (1, 2, 1), (2, 3, 1), (1, 3, 2)], [(1, 3)]),
+        fmt(2, [(1, 1, 3), (1, 2, 1000000000), (1, 2, 1000000000)], [(1, 2)]),
+    ]
+    # ladder: 2^k shortest paths, exceeds the modulus
+    k = 40
+    edges = []
+    for i in range(k):
+        a, b = 2 * i + 1, 2 * i + 3
+        edges += [(a, a + 1, 1), (a, b, 2), (a + 1, b, 1)]
+    cases.append(fmt(2 * k + 1, edges, [(1, 2 * k + 1), (2 * k + 1, 1), (3, 2 * k + 1)]))
+    # long heavy chain: distance exceeds 2^32
+    n = 3000
+    cases.append(fmt(n, [(i, i + 1, 1000000000) for i in range(1, n)], [(1, n), (n, 1), (1500, 1501)]))
+    for _ in range(24):
+        n = r.choice([3, 5, 8, 20, 60, 300])
+        m = r.randint(0, n * 3)
+        ws = r.choice([(1, 3), (1, 10), (1, 1000000000), (5, 5)])
+        edges = [(r.randint(1, n), r.randint(1, n), r.randint(*ws)) for _ in range(m)]
+        qs = [(r.randint(1, n), r.randint(1, n)) for _ in range(r.randint(1, 8))]
+        cases.append(fmt(n, edges, qs))
+    return cases
+
+
+SPEC_PATHS = """\
+Shortest paths with path counts in a weighted directed graph.
+
+Input (whitespace-separated integers, always well-formed): `N M`, then M edges
+`u v w` (a directed edge from u to v of weight w; 1 <= u, v <= N; 1 <= w <=
+1000000000; there may be parallel edges and self-loops), then `Q`, then Q
+queries `s t`. N is at most 3000, M at most 10000, Q at most 10.
+
+For each query print one line: the length of the shortest path from s to t and
+the number of distinct shortest paths from s to t modulo 1000000007, separated by
+a space. Paths are sequences of edges, so parallel edges give different paths.
+The path from s to itself with no edges has length 0 (count 1). If t is not
+reachable from s, print `-1 0`.
+"""
+
+HELDOUT2 = [
+    Task("semver", SPEC_SEMVER, ref_semver,
+         ["1.0.0\n1.0.0-alpha\n1.0.0-alpha.1\n1.0.0-beta.11\n1.0.0-beta.2\n01.0.0\n2.0.0+build.5\n"],
+         gen_semver, ["parsing", "heldout2"]),
+    Task("wrap", SPEC_WRAP, ref_wrap,
+         ["10\nthe quick brown fox jumps over the lazy dog\n\nsecond paragraph\n"], gen_wrap, ["text", "heldout2"]),
+    Task("paths", SPEC_PATHS, ref_paths,
+         ["4 5\n1 2 1\n1 3 1\n2 4 1\n3 4 1\n1 4 3\n2\n1 4\n4 1\n"], gen_paths, ["algorithm", "heldout2"]),
+]
+TASKS = TASKS + HELDOUT2
+
 
 def build() -> None:
     for t in TASKS:
