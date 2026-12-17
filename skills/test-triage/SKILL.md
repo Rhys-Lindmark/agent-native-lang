@@ -7,8 +7,8 @@ description: When a test or self-check you wrote fails, decide whether the test 
 
 When an agent's own new check fails, the check is often the thing that's wrong.
 In our measurements with a cheap model, the failing self-check was wrong in 88
-of 110 cases. When the code was "fixed" to satisfy the check, one repair round
-left 31 of those 88 correct programs still failing.
+of 110 cases. When the code was "fixed" to satisfy the check, 31 of those 88
+correct programs still failed their own wrong checks after one repair round.
 
 Before you change code because your own check failed, triage it.
 
@@ -44,6 +44,11 @@ Before you change code because your own check failed, triage it.
 - **Where it's weakest:** properties and contracts in an unfamiliar language
   (5 of 10 let through). In every let-through the check really was wrong, but
   the code had another bug.
-- **When to use it:** only when your checks are usually wrong (about 70% or
-  more of failures), as with fresh self-written tests. When checks are usually
-  right, trust them.
+- **When to use it:** only when your checks are usually wrong, as with fresh
+  self-written tests. Per 100 failed checks, compared with trusting the check:
+  - at an 80% false-alarm rate (measured): +24 correct programs, +2.7 shipped
+    bugs;
+  - at 70%: +20 correct, +4.1 bugs;
+  - at 50%: +13 correct, +6.8 bugs;
+  - at 30%: +6 correct, +9.5 bugs.
+  When checks are usually right, trust them.

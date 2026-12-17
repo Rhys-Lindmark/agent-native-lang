@@ -27,6 +27,10 @@ catches. A "real catch" means the program fails hidden tests.
 | triage JR (reasoning on) | 94 | 6 | 10 |
 | oracle (accept exactly the false alarms) | 100 | 3 | 7 |
 
+- **What trusting the check costs:** its 69 correct programs are 57 of the 88
+  false alarms plus 12 of the 22 real catches. The other 31 false alarms were
+  correct programs that still failed their own wrong checks after one repair
+  round, so they ended as flagged failures.
 - **Against trusting the check:** triage closes 84% of the gap between trusting
   the check and a perfect judge. It gives 26 more correct programs for 3 more
   shipped bugs. The 95% interval for gap closed is 67–95%, from a bootstrap
