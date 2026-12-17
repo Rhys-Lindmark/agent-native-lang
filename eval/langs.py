@@ -18,6 +18,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TIMEOUT = 10
+# VOW_HOME points at another Vow checkout (e.g. an older tagged version) for comparisons
+VOW = Path(os.environ.get("VOW_HOME", str(ROOT / "vow")))
 
 EXT = {"py": "py", "ts": "ts", "rs": "rs", "vow": "vow", "pyt": "py"}
 
@@ -63,7 +65,7 @@ def static_check(lang: str, src: Path, build_dir: Path) -> Static:
                                 "-C", "overflow-checks=on", "-o", str(exe), str(src)])
     elif lang == "vow":
         rc, out, err, s = _run(["deno", "run", "--quiet", "--allow-read", "--allow-write",
-                                str(ROOT / "vow" / "vow.ts"), "check", str(src)])
+                                str(VOW / "vow.ts"), "check", str(src)])
     else:
         raise ValueError(lang)
     return Static(rc == 0, (out + err)[-4000:], s)
@@ -98,7 +100,7 @@ def build(lang: str, src: Path, build_dir: Path) -> tuple[bool, str]:
     """Build step after a passing static check (rustc already built the binary)."""
     if lang == "vow":
         rc, out, err, _ = _run(["deno", "run", "--quiet", "--allow-read", "--allow-write",
-                                str(ROOT / "vow" / "vow.ts"), "build", str(src),
+                                str(VOW / "vow.ts"), "build", str(src),
                                 "-o", str(build_dir / "prog.js")])
         return rc == 0, out + err
     return True, ""

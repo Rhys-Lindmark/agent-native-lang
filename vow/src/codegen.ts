@@ -13,6 +13,7 @@ export function typeDesc(t: Type): unknown {
     case "Named": return { k: "Named", name: t.name };
     case "Var": return { k: "Int" }; // unconstrained: any type works; pick Int
     case "Fn": return { k: "Fn" };
+    case "Tuple": return { k: "Tuple", ts: t.ts.map(typeDesc) };
     default: return { k: t.k };
   }
 }
@@ -44,6 +45,13 @@ export function generate(prog: Program, src: string, mode: "run" | "check"): str
         return t.k === "Named" ? "{}" : "new Map()";
       }
       case "record": return `{${x.fields.map(([f, v]) => `${JSON.stringify(f)}: ${expr(v, locals)}`).join(", ")}}`;
+      case "maplit": return `new Map([${x.entries.map(([k, v]) => `[${expr(k, locals)}, ${expr(v, locals)}]`).join(", ")}])`;
+      case "tuple": return `[${x.items.map((i) => expr(i, locals)).join(", ")}]`;
+      case "tupidx": return `${expr(x.obj, locals)}[${x.i}]`;
+      case "block": {
+        noEscape(x.body);
+        return `(() => {\n${valueBlock(x.body, locals)}})()`;
+      }
       case "field": return `${expr(x.obj, locals)}[${JSON.stringify(x.name)}]`;
       case "index": {
         const ot = T(x.obj);
@@ -164,8 +172,12 @@ export function generate(prog: Program, src: string, mode: "run" | "check"): str
     const pad = "  ".repeat(ind);
     switch (s.s) {
       case "let": {
-        const code = `${pad}let ${local(s.name)} = ${expr(s.init, locals)};\n`;
+        if (s.rec) locals.add(s.name);
+        let code = `${pad}let ${local(s.name)} = ${expr(s.init, locals)};\n`;
         locals.add(s.name);
+        if (s.names) {
+          s.names.forEach((n, i) => { code += `${pad}let ${local(n)} = ${local(s.name)}[${i}];\n`; locals.add(n); });
+        }
         return code;
       }
       case "assign": {
@@ -204,7 +216,9 @@ export function generate(prog: Program, src: string, mode: "run" | "check"): str
         }
         const t = prune(prog.exprTypes.get(it)!);
         const src = t.k === "Map" ? `[...${expr(it, locals)}.keys()]` : t.k === "List" ? `[...${expr(it, locals)}]` : expr(it, locals);
-        return `${pad}for (const ${local(s.name)} of ${src}) {\n${pad}  R.tick(${s.pos.line});\n${block(s.body, inner, ind + 1)}${pad}}\n`;
+        let unpack = "";
+        if (s.names) s.names.forEach((n, i) => { unpack += `${pad}  let ${local(n)} = ${local(s.name)}[${i}];\n`; inner.add(n); });
+        return `${pad}for (const ${local(s.name)} of ${src}) {\n${pad}  R.tick(${s.pos.line});\n${unpack}${block(s.body, inner, ind + 1)}${pad}}\n`;
       }
       case "return": return `${pad}return${s.x ? " " + expr(s.x, locals) : ""};\n`;
       case "break": return `${pad}break;\n`;

@@ -1,1 +1,2 @@
-{"ts": 1797466180.923955, "static_ok": true, "static_s": 0.039, "passed": 1, "total": 1, "src_bytes": 5105}
+{"ts": 1797466260.2318962, "static_ok": false, "static_s": 0.081, "passed": 0, "total": 1, "src_bytes": 4642, "diag": "Traceback (most recent call last):\n  File \"<string>\", line 6, in <module>\n  File \"/Users/rhyslindmark/Documents/Code/agent-native-lang/eval/runs/oneshot-deepseek-pyt/calc-pyt-2/solution.py\", line 143, in selftest\n    assert evaluate('1/0+') == 'ERR parse'\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError\n"}
+{"ts": 1797466264.3643048, "static_ok": true, "static_s": 0.101, "passed": 1, "total": 1, "src_bytes": 5937}

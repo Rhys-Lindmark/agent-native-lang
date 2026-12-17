@@ -54,6 +54,19 @@ def strip_mask(src: str, lang: str) -> list[bool]:
     for m in re.finditer(r"^\s*(import|use|from)\b[^\n]*", src, re.M):
         for i in range(m.start(), m.end()):
             mask[i] = True
+    # never mutate the solution's own tests or contracts: a mutated test that fails is not a
+    # caught bug. Vow: example/law items and requires/ensures clauses; pyt: def selftest().
+    if lang == "vow":
+        for m in re.finditer(r"^(example|law)\b[\s\S]*?(?=^(?!\s|=>|requires)\S|\Z)", src, re.M):
+            for i in range(m.start(), m.end()):
+                mask[i] = True
+        for m in re.finditer(r"^\s+(requires|ensures)\b[^\n]*", src, re.M):
+            for i in range(m.start(), m.end()):
+                mask[i] = True
+    if lang == "pyt":
+        for m in re.finditer(r"^def selftest\b[\s\S]*?(?=^\S|\Z)", src, re.M):
+            for i in range(m.start(), m.end()):
+                mask[i] = True
     for m in re.finditer(r"->|=>|::<", src):
         for i in range(m.start(), m.end()):
             mask[i] = True

@@ -1,0 +1,2 @@
+{"ts": 1797466373.335287, "static_ok": false, "static_s": 0.062, "passed": 0, "total": 1, "src_bytes": 16456, "diag": "Traceback (most recent call last):\n  File \"<string>\", line 6, in <module>\n  File \"/Users/rhyslindmark/Documents/Code/agent-native-lang/eval/runs/oneshot-deepseek-pyt/stackvm-pyt-5/solution.py\", line 504, in selftest\n    assert out == [] and err is None\n           ^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError\n"}
+{"ts": 1797466381.427742, "static_ok": true, "static_s": 0.067, "passed": 1, "total": 1, "src_bytes": 14240}

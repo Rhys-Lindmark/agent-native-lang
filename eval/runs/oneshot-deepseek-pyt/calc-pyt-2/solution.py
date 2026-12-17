@@ -8,19 +8,22 @@ def tokenize(s):
         c = s[i]
         if c in ' \t':
             i += 1
-        elif c in '+-*/%()':
-            tokens.append(c)
-            i += 1
         elif c.isdigit():
             j = i
             while j < n and s[j].isdigit():
                 j += 1
-            tokens.append(s[i:j])
+            tokens.append(('num', int(s[i:j])))
             i = j
+        elif c in '+-*/%()':
+            tokens.append((c, c))
+            i += 1
         else:
-            raise ValueError("bad char")
+            tokens.append(('bad', c))
+            i += 1
     return tokens
 
+class ParseError(Exception):
+    pass
 
 class Parser:
     def __init__(self, tokens):
@@ -30,159 +33,192 @@ class Parser:
     def peek(self):
         if self.pos < len(self.tokens):
             return self.tokens[self.pos]
-        return None
+        return (None, None)
 
-    def parse_expr(self):
-        node = self.parse_term()
-        while self.peek() in ('+', '-'):
-            op = self.tokens[self.pos]
-            self.pos += 1
-            right = self.parse_term()
-            node = (op, node, right)
-        return node
+    def advance(self):
+        tok = self.peek()
+        self.pos += 1
+        return tok
 
-    def parse_term(self):
-        node = self.parse_unary()
-        while self.peek() in ('*', '/', '%'):
-            op = self.tokens[self.pos]
-            self.pos += 1
-            right = self.parse_unary()
-            node = (op, node, right)
-        return node
+    # ---- syntax-only parsing (no evaluation, no division) ----
 
-    def parse_unary(self):
-        if self.peek() == '-':
-            self.pos += 1
-            operand = self.parse_unary()
-            return ('neg', operand)
-        return self.parse_atom()
+    def parse_syntax(self):
+        self.expr_syntax()
+        if self.pos != len(self.tokens):
+            raise ParseError()
 
-    def parse_atom(self):
-        t = self.peek()
-        if t is None:
-            raise ValueError("unexpected end")
+    def expr_syntax(self):
+        self.term_syntax()
+        while True:
+            t = self.peek()[0]
+            if t in ('+', '-'):
+                self.advance()
+                self.term_syntax()
+            else:
+                break
+
+    def term_syntax(self):
+        self.unary_syntax()
+        while True:
+            t = self.peek()[0]
+            if t in ('*', '/', '%'):
+                self.advance()
+                self.unary_syntax()
+            else:
+                break
+
+    def unary_syntax(self):
+        t = self.peek()[0]
+        if t == '-':
+            self.advance()
+            self.unary_syntax()
+            return
+        self.atom_syntax()
+
+    def atom_syntax(self):
+        t, v = self.peek()
+        if t == 'num':
+            self.advance()
+            return
         if t == '(':
-            self.pos += 1
-            node = self.parse_expr()
-            if self.peek() != ')':
-                raise ValueError("expected )")
-            self.pos += 1
-            return node
-        if t.isdigit():
-            self.pos += 1
-            return ('num', int(t))
-        raise ValueError("unexpected token")
+            self.advance()
+            self.expr_syntax()
+            if self.peek()[0] != ')':
+                raise ParseError()
+            self.advance()
+            return
+        raise ParseError()
 
+    # ---- evaluation (assumes syntax already validated) ----
 
-def parse(tokens):
+    def expr(self):
+        val = self.term()
+        while True:
+            t = self.peek()[0]
+            if t == '+':
+                self.advance()
+                val = val + self.term()
+            elif t == '-':
+                self.advance()
+                val = val - self.term()
+            else:
+                break
+        return val
+
+    def term(self):
+        val = self.unary()
+        while True:
+            t = self.peek()[0]
+            if t == '*':
+                self.advance()
+                val = val * self.unary()
+            elif t == '/':
+                self.advance()
+                rhs = self.unary()
+                if rhs == 0:
+                    raise ZeroDivisionError()
+                val = trunc_div(val, rhs)
+            elif t == '%':
+                self.advance()
+                rhs = self.unary()
+                if rhs == 0:
+                    raise ZeroDivisionError()
+                val = trunc_mod(val, rhs)
+            else:
+                break
+        return val
+
+    def unary(self):
+        t = self.peek()[0]
+        if t == '-':
+            self.advance()
+            return -self.unary()
+        return self.atom()
+
+    def atom(self):
+        t, v = self.peek()
+        if t == 'num':
+            self.advance()
+            return v
+        if t == '(':
+            self.advance()
+            val = self.expr()
+            self.advance()  # skip ')'
+            return val
+        raise ParseError()
+
+def trunc_div(a, b):
+    q = abs(a) // abs(b)
+    if (a < 0) != (b < 0):
+        q = -q
+    return q
+
+def trunc_mod(a, b):
+    return a - trunc_div(a, b) * b
+
+def evaluate(line):
+    tokens = tokenize(line)
+    if any(t[0] == 'bad' for t in tokens):
+        return 'ERR parse'
+    # Phase 1: full syntax check
     p = Parser(tokens)
-    node = p.parse_expr()
-    if p.pos != len(tokens):
-        raise ValueError("trailing tokens")
-    return node
-
-
-def evaluate(node):
-    tag = node[0]
-    if tag == 'num':
-        return node[1]
-    if tag == 'neg':
-        return -evaluate(node[1])
-    op, left, right = node
-    a = evaluate(left)
-    b = evaluate(right)
-    if op == '+':
-        return a + b
-    if op == '-':
-        return a - b
-    if op == '*':
-        return a * b
-    if op == '/':
-        if b == 0:
-            raise ZeroDivisionError()
-        # truncate toward zero
-        q = abs(a) // abs(b)
-        if (a < 0) != (b < 0):
-            q = -q
-        return q
-    if op == '%':
-        if b == 0:
-            raise ZeroDivisionError()
-        q = abs(a) // abs(b)
-        if (a < 0) != (b < 0):
-            q = -q
-        return a - q * b
-    raise ValueError("bad op")
-
-
-def process_line(line):
     try:
-        tokens = tokenize(line)
-        node = parse(tokens)
-    except ValueError:
-        return "ERR parse"
+        p.parse_syntax()
+    except ParseError:
+        return 'ERR parse'
+    # Phase 2: evaluation
+    p2 = Parser(tokens)
     try:
-        return str(evaluate(node))
+        return str(p2.expr())
     except ZeroDivisionError:
-        return "ERR div0"
-
+        return 'ERR div0'
 
 def selftest():
-    # grammar basics
-    assert process_line("1+2*3") == "7"
-    assert process_line("(1+2)*3") == "9"
-    assert process_line("-7/2") == "-3"
-    assert process_line("7/-2") == "-3"
-    assert process_line("-7%3") == "-1"
-    assert process_line("7%-3") == "1"
-    assert process_line("1/0") == "ERR div0"
-    assert process_line("1%0") == "ERR div0"
-    assert process_line("2*(3") == "ERR parse"
-    # whole-line syntax before evaluation
-    assert process_line("1/0+") == "ERR parse"
-    assert process_line("1/0)") == "ERR parse"
-    # division identity
+    assert evaluate('1+2*3') == '7'
+    assert evaluate('(1+2)*3') == '9'
+    assert evaluate('-7/2') == '-3'
+    assert evaluate('7/-2') == '-3'
+    assert evaluate('-7%3') == '-1'
+    assert evaluate('7%-3') == '1'
+    assert evaluate('1/0') == 'ERR div0'
+    assert evaluate('1%0') == 'ERR div0'
+    assert evaluate('2*(3') == 'ERR parse'
+    assert evaluate('1/0+') == 'ERR parse'
+    assert evaluate('') == 'ERR parse'
+    assert evaluate('1 + 2 * 3') == '7'
+    assert evaluate('---5') == '-5'
+    assert evaluate('2-3-4') == '-5'
+    assert evaluate('8/2/2') == '2'
+    assert evaluate('100000000000000000000000*100000000000000000000000') == str(10**46)
+    assert evaluate('1+') == 'ERR parse'
+    assert evaluate('(1)') == '1'
+    assert evaluate('((1+2))') == '3'
+    assert evaluate('-(-(-3))') == '-3'
+    assert evaluate('10%3') == '1'
+    assert evaluate('-10%3') == '-1'
+    assert evaluate('10%-3') == '1'
+    assert evaluate('0/5') == '0'
+    assert evaluate('5/1') == '5'
     for a in range(-10, 11):
-        for b in range(-5, 6):
-            if b == 0:
-                continue
-            q = int(a / b)  # Python int() truncates toward zero for float; use exact below
-            # exact truncation
-            q = abs(a) // abs(b)
-            if (a < 0) != (b < 0):
-                q = -q
-            r = a - q * b
-            assert q * b + r == a
-            assert (r == 0) or ((r < 0) == (a < 0))
-    # unary chains
-    assert process_line("--5") == "5"
-    assert process_line("---5") == "-5"
-    assert process_line("-(-5)") == "5"
-    # left associativity
-    assert process_line("10-3-2") == "5"
-    assert process_line("100/10/2") == "5"
-    assert process_line("100%30%7") == "3"
-    # spaces
-    assert process_line("  1 +  2 * 3  ") == "7"
-    # big integers
-    assert process_line("123456789012345678901234567890*2") == "246913578024691357802469135780"
-    # empty / invalid
-    assert process_line("") == "ERR parse"
-    assert process_line("   ") == "ERR parse"
-    assert process_line("1 2") == "ERR parse"
-    assert process_line("()") == "ERR parse"
-    assert process_line("1+") == "ERR parse"
-    assert process_line("*1") == "ERR parse"
-    assert process_line("1++2") == "ERR parse"
+        for b in list(range(-5, 0)) + list(range(1, 6)):
+            assert trunc_div(a, b) * b + trunc_mod(a, b) == a
+    assert evaluate('1 2') == 'ERR parse'
+    assert evaluate('abc') == 'ERR parse'
+    assert evaluate('()') == 'ERR parse'
+    assert evaluate('( 1 + 2 ) * 3') == '9'
+    assert evaluate('1/0*') == 'ERR parse'
+    assert evaluate('(1/0') == 'ERR parse'
+    assert evaluate('1/(0)') == 'ERR div0'
+    assert evaluate('1/(1-1)') == 'ERR div0'
 
-
-if __name__ == "__main__":
+def main():
     out = []
     for line in sys.stdin:
-        line = line.rstrip("\n")
-        if line.strip() == "":
+        line = line.rstrip('\n')
+        if line.strip() == '':
             continue
-        out.append(process_line(line))
-    sys.stdout.write("\n".join(out))
-    if out:
-        sys.stdout.write("\n")
+        out.append(evaluate(line))
+    sys.stdout.write('\n'.join(out) + ('\n' if out else ''))
+
+if __name__ == '__main__':
+    main()

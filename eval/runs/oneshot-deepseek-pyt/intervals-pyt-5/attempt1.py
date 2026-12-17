@@ -4,93 +4,95 @@ import sys
 def merge_intervals(intervals):
     """Merge overlapping or adjacent closed integer intervals.
 
-    intervals: list of (a, b) tuples with a <= b.
-    Returns list of merged (a, b) tuples sorted by start.
+    intervals: iterable of (a, b) tuples with a <= b.
+    Returns a list of merged (a, b) tuples sorted by start.
     """
     if not intervals:
         return []
-    sorted_ivs = sorted(intervals, key=lambda x: (x[0], x[1]))
-    merged = []
-    cur_a, cur_b = sorted_ivs[0]
-    for a, b in sorted_ivs[1:]:
-        if a <= cur_b + 1:  # overlap or adjacent
-            if b > cur_b:
-                cur_b = b
+    ordered = sorted(intervals)
+    merged = [list(ordered[0])]
+    for a, b in ordered[1:]:
+        last = merged[-1]
+        # Merge if overlapping or adjacent: next start <= last end + 1
+        if a <= last[1] + 1:
+            if b > last[1]:
+                last[1] = b
         else:
-            merged.append((cur_a, cur_b))
-            cur_a, cur_b = a, b
-    merged.append((cur_a, cur_b))
-    return merged
+            merged.append([a, b])
+    return [(a, b) for a, b in merged]
+
+
+def solve(data: str) -> str:
+    lines = data.splitlines()
+    # Find first line (skip possible blank leading lines? keep simple)
+    idx = 0
+    while idx < len(lines) and lines[idx].strip() == "":
+        idx += 1
+    if idx >= len(lines):
+        return ""
+    n = int(lines[idx].strip())
+    idx += 1
+    intervals = []
+    for _ in range(n):
+        while idx < len(lines) and lines[idx].strip() == "":
+            idx += 1
+        if idx >= len(lines):
+            break
+        a_str, b_str = lines[idx].split()
+        idx += 1
+        a, b = int(a_str), int(b_str)
+        intervals.append((a, b))
+    merged = merge_intervals(intervals)
+    return "".join(f"{a} {b}\n" for a, b in merged)
 
 
 def selftest():
-    # Empty input -> empty output
+    # Rule: n = 0 prints nothing
+    assert solve("0\n") == ""
     assert merge_intervals([]) == []
 
-    # Single interval
-    assert merge_intervals([(5, 7)]) == [(5, 7)]
-
-    # Overlapping intervals
+    # Rule: overlapping intervals merge
     assert merge_intervals([(1, 3), (2, 6)]) == [(1, 6)]
 
-    # Adjacent intervals merge ([1,2] and [3,4] -> [1,4])
+    # Rule: adjacent intervals merge ([1,2] and [3,4] -> [1,4])
     assert merge_intervals([(1, 2), (3, 4)]) == [(1, 4)]
 
-    # Non-adjacent do not merge ([1,2] and [4,5])
+    # Rule: non-adjacent, non-overlapping intervals do not merge
     assert merge_intervals([(1, 2), (4, 5)]) == [(1, 2), (4, 5)]
 
-    # Unsorted input gets sorted by start
+    # Rule: output sorted by start
     assert merge_intervals([(8, 10), (1, 3)]) == [(1, 3), (8, 10)]
 
-    # Contained interval
-    assert merge_intervals([(1, 10), (3, 5)]) == [(1, 10)]
+    # Rule: contained interval absorbed
+    assert merge_intervals([(1, 10), (2, 3)]) == [(1, 10)]
 
-    # Touching at a single point
-    assert merge_intervals([(1, 5), (5, 9)]) == [(1, 9)]
-
-    # Negative values
+    # Rule: negative values handled
     assert merge_intervals([(-5, -3), (-2, 0)]) == [(-5, 0)]
     assert merge_intervals([(-5, -3), (-1, 0)]) == [(-5, -3), (-1, 0)]
 
-    # Chain of merges
-    assert merge_intervals([(1, 2), (2, 3), (3, 4), (10, 11)]) == [(1, 4), (10, 11)]
+    # Rule: single interval
+    assert merge_intervals([(5, 5)]) == [(5, 5)]
 
-    # Duplicate intervals
-    assert merge_intervals([(1, 2), (1, 2)]) == [(1, 2)]
+    # Rule: chain of merges
+    assert merge_intervals([(1, 2), (3, 4), (5, 6)]) == [(1, 6)]
+
+    # Rule: exact adjacency at single points
+    assert merge_intervals([(1, 1), (2, 2)]) == [(1, 2)]
 
     # Example 1
-    assert merge_intervals([(1, 3), (2, 6), (8, 10)]) == [(1, 6), (8, 10)]
+    assert solve("3\n1 3\n2 6\n8 10\n") == "1 6\n8 10\n"
 
     # Example 2
-    assert merge_intervals([(1, 2), (3, 4)]) == [(1, 4)]
+    assert solve("2\n1 2\n3 4\n") == "1 4\n"
 
-    # Large 32-bit boundary values
-    assert merge_intervals([(-2147483648, -2147483647), (2147483646, 2147483647)]) == [
-        (-2147483648, -2147483647),
-        (2147483646, 2147483647),
-    ]
+    # Edge: 32-bit extremes
+    assert merge_intervals([(-2147483648, -2147483648),
+                            (-2147483647, 2147483647)]) == [(-2147483648, 2147483647)]
 
-
-def main():
-    data = sys.stdin.buffer.read().split()
-    if not data:
-        return
-    n = int(data[0])
-    intervals = []
-    idx = 1
-    for _ in range(n):
-        a = int(data[idx])
-        b = int(data[idx + 1])
-        idx += 2
-        intervals.append((a, b))
-    merged = merge_intervals(intervals)
-    out = []
-    for a, b in merged:
-        out.append(f"{a} {b}")
-    sys.stdout.write("\n".join(out))
-    if out:
-        sys.stdout.write("\n")
+    # Sorting stability / multiple groups
+    assert merge_intervals([(10, 20), (1, 2), (3, 4), (15, 25)]) == [(1, 4), (10, 25)]
 
 
 if __name__ == "__main__":
-    main()
+    data = sys.stdin.read()
+    sys.stdout.write(solve(data))

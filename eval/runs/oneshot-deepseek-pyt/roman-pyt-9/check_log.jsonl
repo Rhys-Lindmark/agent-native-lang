@@ -1,0 +1,2 @@
+{"ts": 1797466367.526106, "static_ok": false, "static_s": 0.039, "passed": 0, "total": 1, "src_bytes": 5063, "diag": "Traceback (most recent call last):\n  File \"<string>\", line 6, in <module>\n  File \"/Users/rhyslindmark/Documents/Code/agent-native-lang/eval/runs/oneshot-deepseek-pyt/roman-pyt-9/solution.py\", line 162, in selftest\n    assert process_line(\"\") == \"ERR\"\n           ^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError\n"}
+{"ts": 1797466374.226471, "static_ok": true, "static_s": 0.04, "passed": 1, "total": 1, "src_bytes": 4867}

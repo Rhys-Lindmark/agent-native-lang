@@ -7,6 +7,7 @@ export type Type =
   | { k: "List"; t: Type } | { k: "Map"; key: Type; val: Type } | { k: "Opt"; t: Type }
   | { k: "Named"; name: string }
   | { k: "Fn"; params: Type[]; ret: Type }
+  | { k: "Tuple"; ts: Type[] }
   | { k: "Var"; id: number; ref: Type | null; cls?: string };
 
 const INT: Type = { k: "Int" }, BOOL: Type = { k: "Bool" }, STR: Type = { k: "Str" }, UNIT: Type = { k: "Unit" };
@@ -31,6 +32,7 @@ export function show(t: Type): string {
     case "Opt": return `Opt[${show(t.t)}]`;
     case "Named": return t.name;
     case "Fn": return `fn(${t.params.map(show).join(", ")}) -> ${show(t.ret)}`;
+    case "Tuple": return `(${t.ts.map(show).join(", ")})`;
     case "Var": return "?";
     default: return t.k;
   }
@@ -39,10 +41,10 @@ export function show(t: Type): string {
 // Classes for overloaded built-ins, checked when a variable is resolved.
 const CLASSES: Record<string, (t: Type) => boolean> = {
   Addable: (t) => ["Int", "Str", "List"].includes(t.k),
-  Ordered: (t) => ["Int", "Str"].includes(t.k),
+  Ordered: (t) => ["Int", "Str", "Tuple"].includes(t.k),
   Sized: (t) => ["List", "Str", "Map"].includes(t.k),
   Key: (t) => ["Int", "Str"].includes(t.k),
-  SortKey: (t) => ["Int", "Str"].includes(t.k) || (t.k === "List"),
+  SortKey: (t) => ["Int", "Str", "Tuple"].includes(t.k) || (t.k === "List"),
   Showable: (t) => ["Int", "Str", "Bool"].includes(t.k),
   Iterable: (t) => ["List", "Str", "Map"].includes(t.k),
 };
@@ -148,8 +150,12 @@ export function check(decls: Decl[]): Program {
     prog.types.set(d.name, d);
   }
   const anonRecords = new Set<string>();
+  const aliases = new Map<string, TypeExpr>();
+  for (const [n, d] of [...prog.types]) if (d.alias) { aliases.set(n, d.alias); prog.types.delete(n); }
+  const resolving = new Set<string>();
   const resolveType = (te: TypeExpr): Type => {
     if (te.t === "fn") return Fn(te.params.map(resolveType), resolveType(te.ret));
+    if (te.t === "tuple") return { k: "Tuple", ts: te.ts.map(resolveType) };
     if (te.t === "record") {
       const fs = te.fields.map(([f, ft]) => [f, resolveType(ft)] as [string, Type]);
       const key = fs.map(([f]) => f).sort().join(",");
@@ -173,6 +179,7 @@ export function check(decls: Decl[]): Program {
       case "Int": arity(0); return INT;
       case "Bool": arity(0); return BOOL;
       case "Str": arity(0); return STR;
+      case "Unit": arity(0); return UNIT;
       case "List": arity(1); return List(resolveType(args[0]));
       case "Opt": arity(1); return Opt(resolveType(args[0]));
       case "Map": {
@@ -183,6 +190,12 @@ export function check(decls: Decl[]): Program {
       }
     }
     if (prog.types.has(n)) { arity(0); return { k: "Named", name: n }; }
+    if (aliases.has(n)) {
+      arity(0);
+      if (resolving.has(n)) throw new VowError("E208", te.pos, `type alias '${n}' refers to itself`, "use a union or record type for recursive data");
+      resolving.add(n);
+      try { return resolveType(aliases.get(n)!); } finally { resolving.delete(n); }
+    }
     const alias: Record<string, string> = { int: "Int", i64: "Int", i32: "Int", string: "Str", String: "Str", str: "Str",
       bool: "Bool", Vec: "List", Array: "List", HashMap: "Map", Dict: "Map", Option: "Opt", Optional: "Opt" };
     throw new VowError("E204", te.pos, `unknown type '${n}'`, alias[n] ? `did you mean ${alias[n]}?` : "built-in types: Int Bool Str List[T] Map[K, V] Opt[T]");
@@ -225,6 +238,7 @@ export function check(decls: Decl[]): Program {
       case "List": case "Opt": return occurs(v, t.t);
       case "Map": return occurs(v, t.key) || occurs(v, t.val);
       case "Fn": return t.params.some((p) => occurs(v, p)) || occurs(v, t.ret);
+      case "Tuple": return t.ts.some((p) => occurs(v, p));
     }
     return false;
   };
@@ -259,6 +273,12 @@ export function check(decls: Decl[]): Program {
       case "List": case "Opt": unify(a.t, (b as typeof a).t, pos, ctx); return;
       case "Map": unify(a.key, (b as typeof a).key, pos, ctx); unify(a.val, (b as typeof a).val, pos, ctx); return;
       case "Named": if (a.name !== (b as typeof a).name) fail(); return;
+      case "Tuple": {
+        const bt = b as typeof a;
+        if (a.ts.length !== bt.ts.length) fail();
+        a.ts.forEach((p, i) => unify(p, bt.ts[i], pos, ctx));
+        return;
+      }
       case "Fn": {
         const bf = b as typeof a;
         if (a.params.length !== bf.params.length) fail();
@@ -273,12 +293,15 @@ export function check(decls: Decl[]): Program {
     if (expected.k === "Int" && found.k === "Str") return "parse with parse_int(s), which returns Opt[Int]";
     if (found.k === "Opt") return "unwrap the Opt with match, unwrap_or(o, default) or is_some(o)";
     if (expected.k === "Opt") return "wrap the value as Some(x)";
+    if (["Int", "Str", "Bool"].includes(expected.k) && ["Int", "Str", "Bool"].includes(found.k)) {
+      return "a List holds one type; for mixed values such as a sort key use a tuple: (a, b)";
+    }
     return undefined;
   };
   const classHint = (cls: string) => ({
-    Addable: "`+` works on Int, Str and List", Ordered: "comparison works on Int and Str",
+    Addable: "`+` works on Int, Str and List", Ordered: "comparison works on Int, Str and tuples of them",
     Sized: "len/slice work on List, Str and Map", Key: "Map keys are Int or Str",
-    SortKey: "sort keys are Int, Str or a List of them", Showable: "str/print take Int, Str or Bool; build text for other values",
+    SortKey: "sort keys are Int, Str, a tuple or a List of them", Showable: "str/print take Int, Str or Bool; build text for other values",
     Iterable: "for loops iterate over a List, Str or Map",
   } as Record<string, string>)[cls];
   let deferred: { t: Type; cls: string; pos: Pos }[] = [];
@@ -341,6 +364,35 @@ export function check(decls: Decl[]): Program {
         const e = expected ? prune(expected) : null;
         if (e && e.k === "Named" && recordFields.get(e.name)?.size === 0) return record(x, e);
         const t = e && e.k === "Map" ? e : MapT(fresh("Key"), fresh());
+        return record(x, t);
+      }
+      case "maplit": {
+        const e = expected ? prune(expected) : null;
+        const t = (e && e.k === "Map" ? e : MapT(fresh("Key"), fresh())) as Type & { k: "Map" };
+        for (const [k, v] of x.entries) {
+          unify(expr(k, ctx, t.key), t.key, k.pos, "map key");
+          unify(expr(v, ctx, t.val), t.val, v.pos, "map value");
+        }
+        requireClass(t.key, "Key", x.pos, "map key");
+        return record(x, t);
+      }
+      case "tuple": {
+        const e = expected ? prune(expected) : null;
+        const ts = x.items.map((it, i) => expr(it, ctx, e && e.k === "Tuple" ? e.ts[i] : undefined));
+        return record(x, { k: "Tuple", ts });
+      }
+      case "tupidx": {
+        const ot = prune(expr(x.obj, ctx));
+        if (ot.k === "Tuple") {
+          if (x.i >= ot.ts.length) throw new VowError("E228", x.pos, `tuple ${show(ot)} has no element .${x.i}`, `elements are .0 to .${ot.ts.length - 1}`);
+          return record(x, ot.ts[x.i]);
+        }
+        if (ot.k === "Var") throw new VowError("E226", x.pos, `cannot infer the type before '.${x.i}'`, "annotate the variable's type");
+        throw new VowError("E228", x.pos, `.${x.i} needs a tuple, found ${show(ot)}`);
+      }
+      case "block": {
+        const t = expected ?? fresh();
+        branchValue(x.body, ctx, t, x.pos);
         return record(x, t);
       }
       case "record": {
@@ -583,10 +635,16 @@ export function check(decls: Decl[]): Program {
         if (lookup(ctx.scope, s.name) && ctx.scope.vars.has(s.name)) {
           throw new VowError("E280", s.pos, `'${s.name}' is already declared in this block`, `assign with ${s.name} = ... (declare it with var) or pick a new name`);
         }
-        const ann = s.type ? resolveType(s.type) : undefined;
+        let ann = s.type ? resolveType(s.type) : undefined;
+        if (s.rec && s.init.e === "lambda") {
+          const lam = s.init;
+          ann = Fn(lam.params.map((pp) => pp.type ? resolveType(pp.type) : fresh()), lam.ret ? resolveType(lam.ret) : fresh());
+          ctx.scope.vars.set(s.name, { t: ann, mut: false });
+        }
         const t = expr(s.init, ctx, ann);
         if (ann) unify(t, ann, s.init.pos, `let ${s.name}`);
         ctx.scope.vars.set(s.name, { t: ann ?? t, mut: s.mut });
+        if (s.names) bindTuple(s.names, ann ?? t, ctx.scope, s.pos);
         return;
       }
       case "assign": {
@@ -635,6 +693,7 @@ export function check(decls: Decl[]): Program {
         else if (it.k === "Var") throw new VowError("E226", s.iter.pos, "cannot infer what this loop iterates over", "annotate the variable's type");
         else throw new VowError("E211", s.iter.pos, `cannot iterate over ${show(it)}`, "for loops iterate over a List, Str, Map or range(a, b)");
         const scope: Scope = { vars: new Map([[s.name, { t: el, mut: false }]]), parent: ctx.scope };
+        if (s.names) bindTuple(s.names, el, scope, s.pos);
         block(s.body, { ...ctx, inLoop: true, scope });
         return;
       }
@@ -651,6 +710,13 @@ export function check(decls: Decl[]): Program {
         matchCheck(s.subj, s.arms, ctx, (body, scope) => block(body, { ...ctx, scope }), s.pos);
         return;
     }
+  }
+
+  function bindTuple(names: string[], t: Type, scope: Scope, pos: Pos) {
+    const r = prune(t);
+    if (r.k !== "Tuple") throw new VowError("E229", pos, `cannot unpack ${show(r)} into (${names.join(", ")})`, "only tuples can be unpacked");
+    if (r.ts.length !== names.length) throw new VowError("E229", pos, `tuple has ${r.ts.length} elements but ${names.length} names are given`);
+    names.forEach((n, i) => scope.vars.set(n, { t: r.ts[i], mut: true }));
   }
 
   // A final expression statement in a function with a result type is its return value.

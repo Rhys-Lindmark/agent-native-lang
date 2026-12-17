@@ -1,4 +1,4 @@
-# Vow language reference (v0.1)
+# Vow language reference (v0.2)
 
 Vow is a small, statically typed language for programs written by agents and
 checked by machines. `vow check` type-checks the program, checks effects, then
@@ -11,6 +11,7 @@ checked by machines. `vow check` type-checks the program, checks effects, then
 // comments start with //
 type Interval = {lo: Int, hi: Int}           // record
 type Tok = Num(Int) | Op(Str) | End          // tagged union
+type Counts = Map[Str, Int]                  // alias
 
 fn merge(xs: List[Interval]) -> List[Interval]
   requires all(xs, fn(i) => i.lo <= i.hi)
@@ -34,27 +35,30 @@ an argument (push to a list, set a field) only if that parameter is declared
 `var` in its signature: `fn advance(var p: Parser)`. Lists, maps and records are
 shared references (like Python), so the caller sees the change. A user function
 may reuse a built-in's name; yours wins. Top-level items:
-`type`, `fn`, `example`, `law`. Blocks use `{ }`; newlines (or `;`) end
-statements. Indentation is free.
+`type`, `fn`, `example`, `law`; a `fn` may also be declared inside another `fn`.
+Blocks use `{ }`; newlines (or `;`) end statements. Indentation is free. A line
+that starts with `==`, `and`, `or`, `+` etc. continues the previous line.
 
 ## Types
 
 `Int` (exact, unbounded integer), `Bool`, `Str` (Unicode text), `List[T]`,
 `Map[K, V]` (K is Int or Str; iteration is in insertion order), `Opt[T]`
-(values `Some(x)` / `None`), records and unions declared with `type`, and
-inline record types like `List[{lo: Int, hi: Int}]`. Function parameters and results need types; locals are inferred.
+(values `Some(x)` / `None`), tuples `(Int, Str)` (values `(1, "a")`, elements
+`t.0`, `t.1`; unpack with `let (a, b) = t` or `for (k, v) in pairs`), records
+and unions declared with `type`, and inline record types like
+`List[{lo: Int, hi: Int}]`. Function parameters and results need types; locals are inferred.
 An empty literal needs a type from context: `let xs: List[Int] = []`,
-`let m: Map[Str, Int] = {}`. There is no null, no implicit conversion and no
+`let m: Map[Str, Int] = {}`. Map literal: `{"a": 1, "b": 2}`. There is no null, no implicit conversion and no
 floating point.
 
 ## Statements
 
 ```
-let x = 1                // binding can't be reassigned (a let list can still be pushed to)
-var n = 0                // reassignable binding
+let n = 0                // local binding (`var n = 0` is the same)
 n = n + 1                // assignment (also xs[i] = v, m[k] = v, r.f = v)
+let (q, r) = (7, 2)      // unpack a tuple; `let _ = e` discards
 if c { ... } else if d { ... } else { ... }
-while c { ... }
+while c { ... }          // loop { ... } is while true
 for x in xs { ... }      // List (elements), Map (keys), Str (characters)
 for i in range(a, b) { ... }   // a, a+1, ..., b-1
 break  continue  return e
@@ -62,14 +66,15 @@ match e { Some(x) => ..., None => ... }    // must cover every case; `_` matches
 ```
 
 `if` and `match` are also expressions when every branch is an expression:
-`let s = if x > 0 { "pos" } else { "neg" }`.
+`let s = if x > 0 { "pos" } else { "neg" }`. A block `{ stmts; e }` is an
+expression whose value is its last line.
 
 ## Expressions and operators
 
 Precedence, low to high: `or` (also `||`), `and` (`&&`), `not` (`!`), comparisons `== != < <= > >=`,
 `+ -`, `*`, unary `-`, call/index/field. `+` adds Ints, joins Strs and joins
 Lists. `==` compares structurally (lists, maps, records, unions).
-`<` etc. work on Int and Str (Str compares by Unicode code point).
+`<` etc. work on Int, Str (by Unicode code point) and tuples (left to right).
 
 **There is no `/` or `%` on Int**: write `quot(a, b)` (truncates toward zero) and
 `rem(a, b)` (sign of a), or `fdiv(a, b)` (floors) and `fmod(a, b)` (sign of b).
@@ -102,7 +107,7 @@ Pure (callable anywhere):
 | `insert(xs, i, v)`, `remove_at(xs, i) -> T` | in place |
 | `has(m, k)`, `get(m, k) -> Opt[V]`, `get_or(m, k, d)`, `keys(m) -> List[K]`, `values(m)`, `delete(m, k)` | Map |
 | `sort(xs)` | sorted copy (Int or Str elements) |
-| `sort_by(xs, key)` | stable sorted copy by `key(x)`; key may return Int, Str or a List of them (lexicographic) |
+| `sort_by(xs, key)` | stable sorted copy by `key(x)`; key may return Int, Str or a tuple of them, e.g. `fn(w) => (0 - count[w], w)` |
 | `reverse(xs)`, `contains(xs, v)`, `index_of(xs, v) -> Int` | |
 | `map(xs, f)`, `filter(xs, f)`, `fold(xs, init, f)`, `all(xs, f)`, `any(xs, f)`, `sum(xs)` | |
 | `min(a, b)`, `max(a, b)`, `abs(a)`, `quot`, `rem`, `fdiv`, `fmod`, `pow(a, n)` | Int |

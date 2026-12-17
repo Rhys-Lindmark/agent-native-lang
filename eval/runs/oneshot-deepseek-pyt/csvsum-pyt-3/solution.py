@@ -1,227 +1,197 @@
 import sys
-import re
 
 
-def parse_csv(text):
+class CSVError(Exception):
+    pass
+
+
+def parse_csv(text: str):
+    """Parse CSV text into a list of records (each a list of field strings).
+
+    Records are separated by newlines. A record that is a single empty field
+    (an empty line) is skipped. Quoted fields may contain commas and newlines;
+    "" inside quotes is a literal quote.
+    """
     records = []
     i = 0
     n = len(text)
+
     while i < n:
-        record_start = i
+        # If the record is an empty line, skip it.
+        if text[i] == "\n":
+            i += 1
+            continue
         fields = []
         while True:
+            # Parse one field.
             if i < n and text[i] == '"':
+                # Quoted field.
                 i += 1
-                field_chars = []
-                while True:
-                    if i >= n:
-                        raise ValueError("Unclosed quote")
-                    if text[i] == '"':
+                buf = []
+                closed = False
+                while i < n:
+                    c = text[i]
+                    if c == '"':
                         if i + 1 < n and text[i + 1] == '"':
-                            field_chars.append('"')
+                            buf.append('"')
                             i += 2
                         else:
                             i += 1
-                            if i < n and text[i] not in (',', '\n'):
-                                raise ValueError("Invalid character after closing quote")
+                            closed = True
                             break
                     else:
-                        field_chars.append(text[i])
+                        buf.append(c)
                         i += 1
-                field = ''.join(field_chars)
+                if not closed:
+                    raise CSVError("unclosed quote")
+                # After closing quote, must be comma, newline, or end of input.
+                if i < n and text[i] not in (",", "\n"):
+                    raise CSVError("bad char after closing quote")
+                fields.append("".join(buf))
             else:
-                field_chars = []
-                while i < n and text[i] not in (',', '\n'):
+                # Unquoted field.
+                buf = []
+                while i < n and text[i] not in (",", "\n"):
                     if text[i] == '"':
-                        raise ValueError("Quote in unquoted field")
-                    field_chars.append(text[i])
+                        raise CSVError("quote in unquoted field")
+                    buf.append(text[i])
                     i += 1
-                field = ''.join(field_chars)
-            fields.append(field)
-            if i < n and text[i] == ',':
+                fields.append("".join(buf))
+            # Now at comma, newline, or end.
+            if i < n and text[i] == ",":
                 i += 1
                 continue
-            elif i < n and text[i] == '\n':
+            elif i < n and text[i] == "\n":
                 i += 1
                 break
-            elif i >= n:
-                break
             else:
-                raise ValueError("Unexpected character")
-        record_end = i
-        raw_record = text[record_start:record_end]
-        if raw_record == '' or raw_record == '\n':
-            continue
+                break
         records.append(fields)
     return records
 
 
-def solve(input_text):
-    lines = input_text.split('\n', 1)
-    if len(lines) < 2:
+def parse_int(s: str) -> int:
+    if not s:
+        raise ValueError("empty")
+    j = 0
+    if s[0] == "-":
+        j = 1
+        if len(s) == 1:
+            raise ValueError("just minus")
+    if j >= len(s):
+        raise ValueError("no digits")
+    for ch in s[j:]:
+        if not ("0" <= ch <= "9"):
+            raise ValueError("non digit")
+    return int(s)
+
+
+def solve(text: str) -> str:
+    nl = text.find("\n")
+    if nl == -1:
+        first_line = text
+        rest = ""
+    else:
+        first_line = text[:nl]
+        rest = text[nl + 1:]
+
+    parts = first_line.split(" ")
+    if len(parts) != 2 or parts[0] == "" or parts[1] == "":
         return "ERR"
-    first_line = lines[0]
-    csv_text = lines[1]
-    parts = first_line.split(' ')
-    if len(parts) != 2 or parts[0] == '' or parts[1] == '':
-        return "ERR"
-    G, V = parts
+    G, V = parts[0], parts[1]
+
     try:
-        records = parse_csv(csv_text)
-    except ValueError:
+        records = parse_csv(rest)
+    except CSVError:
         return "ERR"
+
     if not records:
         return "ERR"
+
     header = records[0]
     if len(set(header)) != len(header):
         return "ERR"
     if G not in header or V not in header:
         return "ERR"
-    g_idx = header.index(G)
-    v_idx = header.index(V)
+
+    gi = header.index(G)
+    vi = header.index(V)
+
     sums = {}
     for rec in records[1:]:
         if len(rec) != len(header):
             return "ERR"
-        v_str = rec[v_idx]
-        if not re.fullmatch(r'-?\d+', v_str):
+        try:
+            val = parse_int(rec[vi])
+        except ValueError:
             return "ERR"
-        v_val = int(v_str)
-        g_val = rec[g_idx]
-        sums[g_val] = sums.get(g_val, 0) + v_val
+        key = rec[gi]
+        sums[key] = sums.get(key, 0) + val
+
     if not sums:
         return ""
-    sorted_groups = sorted(sums.keys(), key=lambda s: s.encode('utf-8'))
-    out_lines = []
-    for g in sorted_groups:
-        out_lines.append(f"{g}\t{sums[g]}")
-    return "\n".join(out_lines)
+
+    keys = sorted(sums.keys(), key=lambda s: s.encode("utf-8"))
+    lines = [f"{k}\t{sums[k]}" for k in keys]
+    return "\n".join(lines) + "\n"
 
 
 def selftest():
-    # parse_csv tests
-    assert parse_csv("\n") == []
-    assert parse_csv("a,b\n\nc,d\n") == [["a", "b"], ["c", "d"]]
-    assert parse_csv('"a,b",c\n') == [["a,b", "c"]]
-    assert parse_csv('"a\nb",c\n') == [["a\nb", "c"]]
-    assert parse_csv('"a""b",c\n') == [['a"b', "c"]]
-    assert parse_csv('"a",b\n') == [["a", "b"]]
-    assert parse_csv('"a"\n') == [["a"]]
-    assert parse_csv('"a"') == [["a"]]
-    assert parse_csv('a,\n') == [["a", ""]]
-    assert parse_csv(',a\n') == [["", "a"]]
-    assert parse_csv('a,,b\n') == [["a", "", "b"]]
-    assert parse_csv(',\n') == [["", ""]]
-    assert parse_csv(',') == [["", ""]]
-    assert parse_csv('""\n') == [[""]]
-    assert parse_csv('""') == [[""]]
-    assert parse_csv('"",""\n') == [["", ""]]
-    assert parse_csv('","\n') == [[","]]
-    assert parse_csv('"\n"\n') == [["\n"]]
-    assert parse_csv('""""\n') == [['"']]
-    assert parse_csv('"a\nb",c\n"d\ne",f\n') == [["a\nb", "c"], ["d\ne", "f"]]
+    # Basic example
+    ex = 'city amount\ncity,amount\nParis,3\n"Rome, IT",4\nParis,-1\n'
+    assert solve(ex) == "Paris\t2\nRome, IT\t4\n"
 
-    # parse_csv invalid cases
-    for bad in ['a"b,c\n', '"a,b\n', '"a"b,c\n']:
-        try:
-            parse_csv(bad)
-            assert False, "should have raised: " + repr(bad)
-        except ValueError:
-            pass
-
-    # solve: example
-    inp = "city amount\ncity,amount\nParis,3\n\"Rome, IT\",4\nParis,-1\n"
-    assert solve(inp) == "Paris\t2\nRome, IT\t4"
-
-    # no data records
-    assert solve("city amount\ncity,amount\n") == ""
-
-    # invalid header
-    assert solve("city amount\ncity,other\nParis,3\n") == "ERR"
-    assert solve("city city\ncity,city\nParis,3\n") == "ERR"
-    assert solve("x x\nx,x\n1,2\n") == "ERR"
-
-    # invalid V
-    assert solve("city amount\ncity,amount\nParis,3.5\n") == "ERR"
-    assert solve("city amount\ncity,amount\nParis,\n") == "ERR"
-    assert solve("g v\ng,v\na,+5\n") == "ERR"
-    assert solve("g v\ng,v\na, 5\n") == "ERR"
-    assert solve("g v\ng,v\na,-\n") == "ERR"
-
-    # wrong field count
-    assert solve("city amount\ncity,amount\nParis,3,extra\n") == "ERR"
-
-    # negative sums
-    assert solve("g v\ng,v\na,-5\na,-3\nb,10\n") == "a\t-8\nb\t10"
-
-    # byte-order sort (non-ASCII)
-    assert solve("g v\ng,v\né,1\nz,2\n") == "z\t2\né\t1"
-
-    # first line format
-    assert solve("city  amount\ncity,amount\nParis,3\n") == "ERR"
-    assert solve("cityamount\ncity,amount\nParis,3\n") == "ERR"
-    assert solve("\ncity,amount\nParis,3\n") == "ERR"
-    assert solve("g\tv\ng,v\na,1\n") == "ERR"
-    assert solve("g v \ng,v\na,1\n") == "ERR"
-    assert solve(" g v\ng,v\na,1\n") == "ERR"
-
-    # empty line in middle skipped
-    assert solve("g v\ng,v\na,1\n\nb,2\n") == "a\t1\nb\t2"
-
-    # quoted empty group value
-    assert solve('g v\ng,v\n"",1\n') == "\t1"
-    assert solve("g v\ng,v\n,1\n") == "\t1"
-
-    # quoted group values
-    assert solve('g v\ng,v\n"a\nb",5\n') == "a\nb\t5"
-    assert solve('g v\ng,v\n"a,b",5\n') == "a,b\t5"
-    assert solve('g v\ng,v\n"a""b",5\n') == 'a"b\t5'
-
-    # invalid CSV in solve
-    assert solve('g v\ng,v\na"b,5\n') == "ERR"
-    assert solve('g v\ng,v\n"a,5\n') == "ERR"
-    assert solve('g v\ng,v\n"a"b,5\n') == "ERR"
-
-    # header with duplicate
-    assert solve("g v\ng,g,v\n1,2,3\n") == "ERR"
-    assert solve("g v\ng,v,,\na,1,2,3\n") == "ERR"
-
-    # G and V different columns
-    assert solve("g v\ng,v\na,1\nb,2\na,3\n") == "a\t4\nb\t2"
-
-    # last record without newline
-    assert solve("g v\ng,v\na,1\nb,2") == "a\t1\nb\t2"
-
-    # no header record
-    assert solve("g v\n") == "ERR"
-    assert solve("g v\n\n\n") == "ERR"
-
-    # header only
+    # No data records -> print nothing
     assert solve("g v\ng,v\n") == ""
+    assert solve("g v\ng,v") == ""
 
-    # quoted header names
-    assert solve('g v\n"g","v"\na,1\n') == "a\t1"
+    # Empty line skipped
+    assert solve("g v\ng,v\n\na,1\n\nb,2\n") == "a\t1\nb\t2\n"
 
-    # leading zeros
-    assert solve("g v\ng,v\na,007\n") == "a\t7"
+    # Quoted with comma and newline
+    assert solve('g v\ng,v\n"a,b",1\n"c\nd",2\n') == "a,b\t1\nc\nd\t2\n"
 
-    # multiple groups sorted
-    assert solve("g v\ng,v\nb,1\na,2\nc,3\n") == "a\t2\nb\t1\nc\t3"
+    # Escaped quotes
+    assert solve('g v\ng,v\n"a""b",5\n') == 'a"b\t5\n'
 
-    # large integer
-    assert solve("g v\ng,v\na,1000000000000000000000\n") == "a\t1000000000000000000000"
+    # Negative numbers and zero
+    assert solve("g v\ng,v\nx,-3\ny,0\nx,3\n") == "x\t0\ny\t0\n"
 
-    # negative zero
-    assert solve("g v\ng,v\na,-0\n") == "a\t0"
+    # Byte order sorting: uppercase before lowercase
+    assert solve("g v\ng,v\nb,1\nA,2\na,3\nB,4\n") == "A\t2\nB\t4\na\t3\nb\t1\n"
 
-    # extra empty-named column in header
-    assert solve("g v\ng,v,\na,1,2\n") == "a\t1"
+    # Invalid: header missing V
+    assert solve("g x\ng,x\n") == "ERR"
+
+    # Invalid: duplicate header
+    assert solve("g g\ng,g\n") == "ERR"
+
+    # Invalid: wrong field count
+    assert solve("g v\ng,v\na,1,2\n") == "ERR"
+
+    # Invalid: non-integer value
+    assert solve("g v\ng,v\na,1.5\n") == "ERR"
+    assert solve("g v\ng,v\na,\n") == "ERR"
+    assert solve("g v\ng,v\na,+\n") == "ERR"
+    assert solve("g v\ng,v\na,-x\n") == "ERR"
+
+    # Invalid: quote in unquoted field
+    assert solve('g v\ng,v\na"b,1\n') == "ERR"
+
+    # Invalid: unclosed quote
+    assert solve('g v\ng,v\n"abc,1\n') == "ERR"
+
+    # Invalid: junk after closing quote
+    assert solve('g v\ng,v\n"abc"x,1\n') == "ERR"
+
+    # Invalid: bad first line
+    assert solve("g\n") == "ERR"
+    assert solve("g v w\n") == "ERR"
+
+    # Valid: quoted header names
+    assert solve('"g,1" v\n"g,1",v\nx,7\n') == "x\t7\n"
 
 
 if __name__ == "__main__":
     data = sys.stdin.read()
-    result = solve(data)
-    if result:
-        sys.stdout.write(result)
-        if not result.endswith("\n"):
-            sys.stdout.write("\n")
+    sys.stdout.write(solve(data))

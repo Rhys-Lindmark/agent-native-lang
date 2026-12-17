@@ -1,40 +1,41 @@
 import sys
+import re
 
 
 class ParseError(Exception):
     pass
 
 
-class DivZero(Exception):
+class DivZeroError(Exception):
     pass
 
 
 class Parser:
-    def __init__(self, text):
-        self.text = text
+    def __init__(self, tokens):
+        self.tokens = tokens
         self.pos = 0
-        self.n = len(text)
-
-    def skip_spaces(self):
-        while self.pos < self.n and self.text[self.pos] == ' ':
-            self.pos += 1
 
     def peek(self):
-        self.skip_spaces()
-        if self.pos < self.n:
-            return self.text[self.pos]
+        if self.pos < len(self.tokens):
+            return self.tokens[self.pos]
         return None
+
+    def next(self):
+        tok = self.peek()
+        if tok is not None:
+            self.pos += 1
+        return tok
 
     def parse_expr(self):
         value = self.parse_term()
         while True:
-            c = self.peek()
-            if c == '+':
-                self.pos += 1
+            tok = self.peek()
+            if tok == '+':
+                self.next()
                 rhs = self.parse_term()
                 value = value + rhs
-            elif c == '-':
-                self.pos += 1
+            elif tok == '-':
+                self.next()
                 rhs = self.parse_term()
                 value = value - rhs
             else:
@@ -44,159 +45,164 @@ class Parser:
     def parse_term(self):
         value = self.parse_unary()
         while True:
-            c = self.peek()
-            if c == '*':
-                self.pos += 1
+            tok = self.peek()
+            if tok == '*':
+                self.next()
                 rhs = self.parse_unary()
                 value = value * rhs
-            elif c == '/':
-                self.pos += 1
+            elif tok == '/':
+                self.next()
                 rhs = self.parse_unary()
                 if rhs == 0:
-                    raise DivZero()
-                value = trunc_div(value, rhs)
-            elif c == '%':
-                self.pos += 1
+                    raise DivZeroError()
+                # truncate toward zero
+                q = abs(value) // abs(rhs)
+                if (value < 0) ^ (rhs < 0):
+                    q = -q
+                value = q
+            elif tok == '%':
+                self.next()
                 rhs = self.parse_unary()
                 if rhs == 0:
-                    raise DivZero()
-                value = trunc_mod(value, rhs)
+                    raise DivZeroError()
+                # remainder with sign of left operand
+                q = abs(value) // abs(rhs)
+                if (value < 0) ^ (rhs < 0):
+                    q = -q
+                value = value - q * rhs
             else:
                 break
         return value
 
     def parse_unary(self):
-        c = self.peek()
-        if c == '-':
-            self.pos += 1
+        tok = self.peek()
+        if tok == '-':
+            self.next()
             return -self.parse_unary()
         return self.parse_atom()
 
     def parse_atom(self):
-        c = self.peek()
-        if c is None:
+        tok = self.peek()
+        if tok is None:
             raise ParseError()
-        if c == '(':
-            self.pos += 1
+        if tok == '(':
+            self.next()
             value = self.parse_expr()
             if self.peek() != ')':
                 raise ParseError()
-            self.pos += 1
+            self.next()
             return value
-        if c.isdigit():
-            start = self.pos
-            while self.pos < self.n and self.text[self.pos].isdigit():
-                self.pos += 1
-            return int(self.text[start:self.pos])
+        if tok.isdigit():
+            self.next()
+            return int(tok)
         raise ParseError()
 
-    def parse_full(self):
-        value = self.parse_expr()
-        self.skip_spaces()
-        if self.pos != self.n:
+
+def tokenize(line):
+    tokens = []
+    i = 0
+    n = len(line)
+    while i < n:
+        c = line[i]
+        if c in ' \t\r\n':
+            i += 1
+            continue
+        if c in '+-*/%()':
+            tokens.append(c)
+            i += 1
+        elif c.isdigit():
+            j = i
+            while j < n and line[j].isdigit():
+                j += 1
+            tokens.append(line[i:j])
+            i = j
+        else:
             raise ParseError()
-        return value
+    return tokens
 
 
-def trunc_div(a, b):
-    q = abs(a) // abs(b)
-    if (a < 0) != (b < 0):
-        q = -q
-    return q
+def evaluate_line(line):
+    tokens = tokenize(line)
+    parser = Parser(tokens)
+    value = parser.parse_expr()
+    if parser.peek() is not None:
+        raise ParseError()
+    return value
 
 
-def trunc_mod(a, b):
-    return a - trunc_div(a, b) * b
-
-
-def evaluate(text):
+def process_line(line):
     try:
-        return Parser(text).parse_full()
+        value = evaluate_line(line)
+        return str(value)
     except ParseError:
         return "ERR parse"
-    except DivZero:
+    except DivZeroError:
         return "ERR div0"
 
 
 def selftest():
-    # Basic arithmetic and precedence
-    assert evaluate("1+2*3") == 7
-    assert evaluate("(1+2)*3") == 9
-    assert evaluate("2-3-4") == -5  # left assoc for -
-    assert evaluate("2*3*4") == 24
-    assert evaluate("100/10/2") == 5  # left assoc for /
-    assert evaluate("10%7%3") == 0
-
-    # Unary minus
-    assert evaluate("-5") == -5
-    assert evaluate("--5") == 5
-    assert evaluate("---5") == -5
-    assert evaluate("-(3+4)") == -7
-    assert evaluate("-2*-3") == 6
-
-    # Truncating division toward zero
-    assert evaluate("-7/2") == -3
-    assert evaluate("7/-2") == -3
-    assert evaluate("-7/-2") == 3
-    assert evaluate("7/2") == 3
-
-    # Remainder with sign of left operand
-    assert evaluate("-7%3") == -1
-    assert evaluate("7%-3") == 1
-    assert evaluate("-7%-3") == -1
-    assert evaluate("7%3") == 1
-
-    # Identity (a/b)*b + a%b == a
+    # basic arithmetic and precedence
+    assert process_line("1+2*3") == "7"
+    assert process_line("(1+2)*3") == "9"
+    assert process_line("2-3-4") == "-5"  # left assoc
+    assert process_line("8/2/2") == "2"   # left assoc
+    assert process_line("10%4%3") == "2"  # left assoc: (10%4)=2, 2%3=2
+    # unary minus
+    assert process_line("-5") == "-5"
+    assert process_line("--5") == "5"
+    assert process_line("---5") == "-5"
+    assert process_line("-2*-3") == "6"
+    assert process_line("-(2+3)") == "-5"
+    # integer division truncation toward zero
+    assert process_line("-7/2") == "-3"
+    assert process_line("7/-2") == "-3"
+    assert process_line("-7/-2") == "3"
+    assert process_line("7/2") == "3"
+    # remainder sign of left operand
+    assert process_line("-7%3") == "-1"
+    assert process_line("7%-3") == "1"
+    assert process_line("-7%-3") == "-1"
+    assert process_line("7%3") == "1"
+    # identity (a/b)*b + a%b == a
     for a in range(-10, 11):
-        for b in range(-5, 6):
-            if b == 0:
-                continue
-            q = trunc_div(a, b)
-            r = trunc_mod(a, b)
-            assert q * b + r == a
-
-    # Spaces allowed between tokens
-    assert evaluate(" 1 + 2 * 3 ") == 7
-    assert evaluate("( 1 + 2 ) * 3") == 9
-    assert evaluate("- 5") == -5
-
-    # Division by zero
-    assert evaluate("1/0") == "ERR div0"
-    assert evaluate("1%0") == "ERR div0"
-    assert evaluate("1/(2-2)") == "ERR div0"
-    assert evaluate("1%(2-2)") == "ERR div0"
-
-    # Parse errors - syntax checked before evaluation
-    assert evaluate("1/0+") == "ERR parse"
-    assert evaluate("2*(3") == "ERR parse"
-    assert evaluate("") == "ERR parse"
-    assert evaluate("   ") == "ERR parse"
-    assert evaluate("1+") == "ERR parse"
-    assert evaluate("+1") == "ERR parse"
-    assert evaluate("1 2") == "ERR parse"
-    assert evaluate("()") == "ERR parse"
-    assert evaluate("1)") == "ERR parse"
-    assert evaluate("(1") == "ERR parse"
-    assert evaluate("a+1") == "ERR parse"
-    assert evaluate("1..2") == "ERR parse"
-
-    # Big integers
-    big = "9" * 50
-    assert evaluate(big) == int(big)
-    assert evaluate(big + "*" + big) == int(big) * int(big)
+        for b in (1, 2, 3, -1, -2, -3, 5, -5):
+            q = process_line(f"{a}/{b}")
+            r = process_line(f"{a}%{b}")
+            assert int(q) * b + int(r) == a, (a, b, q, r)
+    # spaces
+    assert process_line("  1 + 2 * 3  ") == "7"
+    assert process_line("( 1 + 2 ) * 3") == "9"
+    # big integers
+    big = "9" * 100
+    assert process_line(f"{big}*{big}") == str(int(big) * int(big))
+    # div by zero
+    assert process_line("1/0") == "ERR div0"
+    assert process_line("1%0") == "ERR div0"
+    assert process_line("5/(2-2)") == "ERR div0"
+    # parse errors, whole-line syntax checked before evaluation
+    assert process_line("1/0+") == "ERR parse"
+    assert process_line("2*(3") == "ERR parse"
+    assert process_line("1 2") == "ERR parse"
+    assert process_line("") == "ERR parse"
+    assert process_line("1+") == "ERR parse"
+    assert process_line("(1+2") == "ERR parse"
+    assert process_line("1+2)") == "ERR parse"
+    assert process_line("abc") == "ERR parse"
+    assert process_line("1..2") == "ERR parse"
+    assert process_line("()") == "ERR parse"
+    assert process_line("1*/2") == "ERR parse"
+    # leading zeros are fine as decimal integer
+    assert process_line("007") == "7"
+    assert process_line("0") == "0"
 
 
 def main():
-    out = []
     for line in sys.stdin:
-        stripped = line.strip()
-        if stripped == "":
+        # strip trailing newline only for blank check
+        stripped = line.rstrip('\r\n')
+        if stripped.strip() == "":
             continue
-        result = evaluate(stripped)
-        out.append(str(result))
-    sys.stdout.write("\n".join(out))
-    if out:
-        sys.stdout.write("\n")
+        print(process_line(stripped))
 
 
 if __name__ == "__main__":

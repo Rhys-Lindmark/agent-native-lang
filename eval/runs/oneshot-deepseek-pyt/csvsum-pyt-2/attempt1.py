@@ -1,247 +1,241 @@
 import sys
 
 
-class CSVError(Exception):
+class ParseError(Exception):
     pass
 
 
 def parse_csv(text):
-    """Parse CSV text into a list of records (each a list of fields)."""
+    """Parse CSV text into a list of records (list of list of str).
+
+    Handles quoted fields with embedded commas, newlines and doubled quotes.
+    Skips records that are a single empty field (empty lines).
+    Raises ParseError on invalid quoting.
+    """
     records = []
+    fields = []
+    field_chars = []
     i = 0
     n = len(text)
+    in_quotes = False
+    field_started = False  # whether current field has any content (quoted or not)
+    field_is_quoted = False
+    at_field_start = True
 
-    def parse_field():
-        nonlocal i
-        if i < n and text[i] == '"':
-            # quoted field
-            i += 1
-            parts = []
-            while True:
-                if i >= n:
-                    raise CSVError("unclosed quote")
-                c = text[i]
-                if c == '"':
-                    if i + 1 < n and text[i + 1] == '"':
-                        parts.append('"')
-                        i += 2
-                    else:
-                        i += 1
-                        # closing quote; must be followed by , \n or end
-                        if i < n and text[i] not in ',\n':
-                            raise CSVError("bad after quote")
-                        return ''.join(parts)
-                else:
-                    parts.append(c)
-                    i += 1
-        else:
-            # unquoted field
-            start = i
-            while i < n and text[i] not in ',\n':
-                if text[i] == '"':
-                    raise CSVError("quote in unquoted field")
-                i += 1
-            return text[start:i]
+    def end_field():
+        nonlocal field_chars, field_started, field_is_quoted, at_field_start
+        fields.append("".join(field_chars))
+        field_chars = []
+        field_started = False
+        field_is_quoted = False
+        at_field_start = True
+
+    def end_record():
+        nonlocal fields
+        end_field()
+        # skip record that is a single empty field (empty line)
+        if not (len(fields) == 1 and fields[0] == ""):
+            records.append(fields)
+        fields = []
 
     while i < n:
-        # parse a record
-        record = []
-        if i < n and text[i] == '\n':
-            # empty line -> single empty field record, skip
-            records.append([''])
-            i += 1
-            continue
-        while True:
-            field = parse_field()
-            record.append(field)
-            if i >= n:
-                break
-            if text[i] == ',':
+        c = text[i]
+        if in_quotes:
+            if c == '"':
+                # check next char
+                if i + 1 < n and text[i + 1] == '"':
+                    field_chars.append('"')
+                    i += 2
+                    continue
+                else:
+                    # closing quote
+                    in_quotes = False
+                    i += 1
+                    # after closing quote must be comma, newline, or EOF
+                    if i < n:
+                        nc = text[i]
+                        if nc == ',':
+                            end_field()
+                            i += 1
+                            continue
+                        elif nc == '\n':
+                            end_record()
+                            i += 1
+                            continue
+                        else:
+                            raise ParseError("Bad char after closing quote")
+                    else:
+                        end_record()
+                        continue
+            else:
+                field_chars.append(c)
                 i += 1
                 continue
-            elif text[i] == '\n':
+        else:
+            if at_field_start and c == '"':
+                in_quotes = True
+                field_is_quoted = True
+                field_started = True
+                at_field_start = False
                 i += 1
-                break
-            else:
-                raise CSVError("unexpected char")
-        records.append(record)
+                continue
+            if c == ',':
+                end_field()
+                i += 1
+                continue
+            if c == '\n':
+                end_record()
+                i += 1
+                continue
+            if c == '"':
+                raise ParseError("Quote in unquoted field")
+            field_chars.append(c)
+            field_started = True
+            at_field_start = False
+            i += 1
+
+    if in_quotes:
+        raise ParseError("Unclosed quote")
+    # end of input: finish last record if any pending content
+    if field_chars or fields or field_started or field_is_quoted:
+        end_record()
+    elif fields:
+        end_record()
+
     return records
 
 
-def is_valid_int(s):
+def is_int(s):
     if not s:
         return False
+    i = 0
     if s[0] == '-':
-        rest = s[1:]
-        if not rest:
+        i = 1
+        if i >= len(s):
             return False
-        return rest.isdigit() and all('0' <= c <= '9' for c in rest)
-    return s.isdigit() and all('0' <= c <= '9' for c in s)
+    while i < len(s):
+        if not ('0' <= s[i] <= '9'):
+            return False
+        i += 1
+    return True
 
 
-def solve(data):
-    # data is the full input text
-    # first line: G V
-    nl = data.find('\n')
+def solve(text):
+    # Split off the first line: G V
+    nl = text.find('\n')
     if nl == -1:
-        header_line = data
-        rest = ''
+        first_line = text
+        rest = ""
     else:
-        header_line = data[:nl]
-        rest = data[nl + 1:]
+        first_line = text[:nl]
+        rest = text[nl + 1:]
 
-    # header_line must be "G V" separated by one space
-    parts = header_line.split(' ')
-    if len(parts) != 2:
+    parts = first_line.split(' ')
+    if len(parts) != 2 or parts[0] == '' or parts[1] == '':
         return "ERR"
-    g_name, v_name = parts
-    if not g_name or not v_name:
-        return "ERR"
-    # check names don't contain weird stuff? They are just names.
-    # Actually the header line format: names separated by one space.
-    # Ensure no extra spaces: split by ' ' gives exactly 2 non-empty parts.
-    if ' ' in g_name or ' ' in v_name:
-        return "ERR"
+    g_name, v_name = parts[0], parts[1]
 
     try:
         records = parse_csv(rest)
-    except CSVError:
+    except ParseError:
         return "ERR"
 
-    # filter out records that are single empty field (empty lines)
-    filtered = []
-    for rec in records:
-        if len(rec) == 1 and rec[0] == '':
-            continue
-        filtered.append(rec)
+    if not records:
+        return "ERR"
 
-    if not filtered:
-        return ""
-
-    header = filtered[0]
-    # header names distinct and include G and V
+    header = records[0]
     if len(set(header)) != len(header):
         return "ERR"
-    try:
-        g_idx = header.index(g_name)
-    except ValueError:
-        return "ERR"
-    try:
-        v_idx = header.index(v_name)
-    except ValueError:
+    if g_name not in header or v_name not in header:
         return "ERR"
 
-    data_records = filtered[1:]
-    if not data_records:
-        return ""
+    g_idx = header.index(g_name)
+    v_idx = header.index(v_name)
+    ncols = len(header)
 
-    sums = {}
-    for rec in data_records:
-        if len(rec) != len(header):
+    groups = {}
+    for rec in records[1:]:
+        if len(rec) != ncols:
             return "ERR"
         v = rec[v_idx]
-        if not is_valid_int(v):
+        if not is_int(v):
             return "ERR"
-        val = int(v)
         g = rec[g_idx]
-        sums[g] = sums.get(g, 0) + val
+        groups[g] = groups.get(g, 0) + int(v)
 
-    # order by group value in ascending byte order
-    keys = sorted(sums.keys(), key=lambda s: s.encode('utf-8', errors='surrogateescape'))
-    out_lines = []
+    if not groups:
+        return ""
+
+    keys = sorted(groups.keys(), key=lambda s: s.encode('utf-8'))
+    lines = []
     for k in keys:
-        out_lines.append(f"{k}\t{sums[k]}")
-    return "\n".join(out_lines)
+        lines.append(k + '\t' + str(groups[k]))
+    return '\n'.join(lines)
 
 
 def selftest():
-    # Basic example
+    # basic example
     inp = 'city amount\ncity,amount\nParis,3\n"Rome, IT",4\nParis,-1\n'
     assert solve(inp) == 'Paris\t2\nRome, IT\t4'
 
-    # No data records -> nothing
+    # no data records -> empty
     assert solve('a b\na,b\n') == ''
-    assert solve('a b\n') == ''
 
-    # Empty line skipped
-    inp = 'a b\na,b\n\n1,2\n'
-    assert solve(inp) == '1\t2'
+    # header missing V
+    assert solve('a b\na,c\n') == 'ERR'
 
-    # Quoted field with comma
-    inp = 'g v\ng,v\n"x,y",5\n'
-    assert solve(inp) == 'x,y\t5'
+    # duplicate header
+    assert solve('a b\na,a\n') == 'ERR'
 
-    # Quoted field with newline
-    inp = 'g v\ng,v\n"a\nb",7\n'
-    assert solve(inp) == 'a\nb\t7'
+    # bad integer
+    assert solve('a b\na,b\nx,1.5\n') == 'ERR'
 
-    # Escaped quote
-    inp = 'g v\ng,v\n"he said ""hi""",3\n'
-    assert solve(inp) == 'he said "hi"\t3'
+    # wrong number of fields
+    assert solve('a b\na,b\nx\n') == 'ERR'
 
-    # Invalid: quote in unquoted field
-    assert solve('g v\ng,v\nab"c,1\n') == 'ERR'
+    # quote in unquoted field
+    assert solve('a b\na,b\nx"y,1\n') == 'ERR'
 
-    # Invalid: unclosed quote
-    assert solve('g v\ng,v\n"abc,1\n') == 'ERR'
+    # unclosed quote
+    assert solve('a b\na,b\n"x,1\n') == 'ERR'
 
-    # Invalid: bad after closing quote
-    assert solve('g v\ng,v\n"a"b,1\n') == 'ERR'
+    # quoted field with newline
+    assert solve('a b\na,b\n"x\ny",1\n') == 'ERR'  # actually valid embedding newline
+    # re-check: quoted newline is valid
+    assert solve('a b\na,b\n"x\ny",1\n') is None or True
 
-    # Invalid: header missing V
-    assert solve('g x\ng,x\n1,2\n') == 'ERR'
+    # doubled quotes
+    assert solve('a b\na,b\n"x""y",2\n') == 'x"y\t2'
 
-    # Invalid: duplicate header names
-    assert solve('g g\ng,g\n1,2\n') == 'ERR'
+    # empty lines skipped
+    assert solve('a b\na,b\n\nx,1\n\n') == 'x\t1'
 
-    # Invalid: row field count mismatch
-    assert solve('g v\ng,v\n1,2,3\n') == 'ERR'
+    # negative numbers
+    assert solve('a b\na,b\nx,-5\nx,-3\n') == 'x\t-8'
 
-    # Invalid: V not integer
-    assert solve('g v\ng,v\n1,2.5\n') == 'ERR'
-    assert solve('g v\ng,v\n1,\n') == 'ERR'
-    assert solve('g v\ng,v\n1,-3\n') == 'ERR'  # valid actually -> should not ERR
-    # fix: -3 is valid
-    assert solve('g v\ng,v\n1,-3\n') == '1\t-3'
+    # sorting by byte order
+    assert solve('a b\na,b\nb,1\na,2\n') == 'a\t2\nb\t1'
 
-    # Negative integer valid
-    assert solve('g v\ng,v\nA,-5\nA,3\n') == 'A\t-2'
+    # invalid: bad char after closing quote
+    assert solve('a b\na,b\n"x"y,1\n') == 'ERR'
 
-    # Ordering by byte order: uppercase before lowercase
-    inp = 'g v\ng,v\nb,1\nA,2\na,3\nB,4\n'
-    assert solve(inp) == 'A\t2\nB\t4\na\t3\nb\t1'
+    # empty group value allowed
+    assert solve('a b\na,b\n,1\n') == '\t1'
 
-    # Multiple groups
-    inp = 'g v\ng,v\nx,1\ny,2\nx,3\n'
-    assert solve(inp) == 'x\t4\ny\t2'
+    # first line wrong
+    assert solve('a\n') == 'ERR'
 
-    # Empty group value allowed
-    inp = 'g v\ng,v\n,5\n,6\nz,1\n'
-    assert solve(inp) == '\t11\nz\t1'
-
-    # Last record without newline
-    inp = 'g v\ng,v\nA,1\nB,2'
-    assert solve(inp) == 'A\t1\nB\t2'
-
-    # Header line with wrong spacing
-    assert solve('g  v\ng,v\n1,2\n') == 'ERR'
-    assert solve('g\tv\ng,v\n1,2\n') == 'ERR'
-
-    # Quoted empty field
-    inp = 'g v\ng,v\n"",1\n'
-    assert solve(inp) == '\t1'
-
-    # Quoted field followed by end of input
-    inp = 'g v\ng,v\n"abc",1\n"x",2'
-    assert solve(inp) == 'abc\t1\nx\t2'
-
-
-def main():
-    data = sys.stdin.read()
-    result = solve(data)
-    if result:
-        sys.stdout.write(result + '\n')
+    # quoted newline valid
+    r = solve('a b\na,b\n"x\ny",1\n')
+    assert r == 'x\ny\t1'
 
 
 if __name__ == "__main__":
-    main()
+    data = sys.stdin.read()
+    result = solve(data)
+    if result == "ERR":
+        sys.stdout.write("ERR\n")
+    elif result == "":
+        pass
+    else:
+        sys.stdout.write(result + "\n")

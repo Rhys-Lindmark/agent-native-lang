@@ -1,0 +1,2 @@
+{"ts": 1797466351.1572108, "static_ok": false, "static_s": 0.039, "passed": 0, "total": 1, "src_bytes": 3102, "diag": "Traceback (most recent call last):\n  File \"<string>\", line 6, in <module>\n  File \"/Users/rhyslindmark/Documents/Code/agent-native-lang/eval/runs/oneshot-deepseek-pyt/lru-pyt-7/solution.py\", line 34, in selftest\n    assert c.get('b') == '-1'\n           ^^^^^^^^^^^^^^^^^^\nAssertionError\n"}
+{"ts": 1797466356.324513, "static_ok": true, "static_s": 0.039, "passed": 1, "total": 1, "src_bytes": 3044}

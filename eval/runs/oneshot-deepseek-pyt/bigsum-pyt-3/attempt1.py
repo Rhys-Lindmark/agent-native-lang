@@ -2,24 +2,23 @@ import sys
 
 
 def parse_ints(text):
-    """Parse integers from text, one per line, ignoring blank lines."""
+    """Parse integers, one per line, ignoring blank lines."""
     result = []
     for line in text.splitlines():
         line = line.strip()
-        if line == "":
-            continue
-        result.append(int(line))
+        if line:
+            result.append(int(line))
     return result
 
 
 def compute(values):
-    """Return (total_sum, max_prefix_sum) with empty prefix counting."""
+    """Return (total_sum, max_prefix_sum) where empty prefix counts (>= 0)."""
     total = 0
     running = 0
-    best = 0  # empty prefix
-    for v in values:
-        total += v
-        running += v
+    best = 0
+    for x in values:
+        total += x
+        running += x
         if running > best:
             best = running
     return total, best
@@ -35,48 +34,48 @@ def selftest():
     # Rule: empty input prints 0 and 0.
     assert compute([]) == (0, 0)
     assert solve("") == "0\n0\n"
+    assert solve("\n\n  \n") == "0\n0\n"
 
-    # Rule: blank lines are ignored.
-    assert parse_ints("3\n\n-10\n\n4\n") == [3, -10, 4]
-    assert parse_ints("\n\n\n") == []
+    # Rule: ignore blank lines.
+    assert parse_ints("3\n\n-10\n  \n4\n") == [3, -10, 4]
 
     # Example from task.
+    assert compute([3, -10, 4]) == (-3, 3)
     assert solve("3\n-10\n4\n") == "-3\n3\n"
 
-    # Rule: empty prefix counts, so max prefix sum is never negative.
-    assert compute([-5, -2, -3]) == (-10, 0)
+    # Rule: empty prefix counts, so max prefix >= 0.
+    assert compute([-5, -6]) == (-11, 0)
     assert compute([-1]) == (-1, 0)
 
-    # Rule: maximum prefix sum over all prefixes.
+    # Rule: prefix sums.
     assert compute([1, 2, 3]) == (6, 6)
-    assert compute([1, -2, 3, -1, 4]) == (5, 5)
-    assert compute([2, -1, 2]) == (3, 3)
-    assert compute([10, -100, 50]) == (-40, 50)
+    assert compute([5, -10, 20]) == (15, 20)
+    # prefix sums: 5, -5, 15 -> max 15
+    assert compute([5, -10, 20])[1] == 15
+    # prefix sums: 10, 5, 15, 0 -> max 15
+    assert compute([10, -5, 10, -15])[1] == 15
 
-    # Rule: exact sums, can exceed 64 bits.
+    # Rule: exact sums beyond 64 bits.
     big = 10**18
     vals = [big] * 100000
     total, best = compute(vals)
-    assert total == 10**23
-    assert best == 10**23
+    assert total == 10**18 * 100000
+    assert best == total
+    assert total > 2**63 - 1
 
-    # Rule: negative big values.
-    assert compute([-big, -big]) == (-2 * 10**18, 0)
+    # Rule: negative large values.
+    vals = [-big] * 100000
+    total, best = compute(vals)
+    assert total == -(10**18 * 100000)
+    assert best == 0
+    assert total < -(2**63)
 
-    # Rule: single element handling.
+    # Single value.
     assert compute([7]) == (7, 7)
     assert compute([-7]) == (-7, 0)
 
-    # Rule: prefix can recover after deep negative dip.
-    assert compute([-10, 20, -5, 30]) == (35, 35)
-
-    # Rule: total sum can be negative while max prefix is positive.
-    total, best = compute([100, -200])
-    assert total == -100
-    assert best == 100
-
-    # Rule: whitespace around numbers is tolerated.
-    assert parse_ints("  3  \n -10 \n") == [3, -10]
+    # Whitespace-only lines ignored, negative numbers parsed.
+    assert parse_ints("  -42  \n\n+17\n") == [-42, 17]
 
 
 def main():
@@ -85,5 +84,4 @@ def main():
 
 
 if __name__ == "__main__":
-    selftest()
     main()

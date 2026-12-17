@@ -1,1 +1,2 @@
-{"ts": 1797466172.639105, "static_ok": true, "static_s": 0.038, "passed": 1, "total": 1, "src_bytes": 1487}
+{"ts": 1797466252.853761, "static_ok": false, "static_s": 0.038, "passed": 0, "total": 1, "src_bytes": 2912, "diag": "Traceback (most recent call last):\n  File \"<string>\", line 6, in <module>\n  File \"/Users/rhyslindmark/Documents/Code/agent-native-lang/eval/runs/oneshot-deepseek-pyt/bigsum-pyt-7/solution.py\", line 56, in selftest\n    assert compute([5, -10, 20, -3]) == (12, 20), \"max prefix in middle\"\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: max prefix in middle\n"}
+{"ts": 1797466256.767633, "static_ok": true, "static_s": 0.109, "passed": 1, "total": 1, "src_bytes": 3016}

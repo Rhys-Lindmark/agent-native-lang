@@ -2,51 +2,79 @@ import sys
 
 
 def merge_intervals(intervals):
+    """Merge overlapping or adjacent closed integer intervals.
+
+    Two intervals merge if they overlap or touch with no integer gap between
+    them: [a,b] and [c,d] with a <= c merge iff c <= b + 1.
+    Returns a new list sorted by start.
+    """
     if not intervals:
         return []
-    intervals = sorted(intervals)
+    ordered = sorted(intervals, key=lambda p: (p[0], p[1]))
     merged = []
-    cur_start, cur_end = intervals[0]
-    for start, end in intervals[1:]:
-        if start <= cur_end + 1:  # overlap or adjacent
-            if end > cur_end:
-                cur_end = end
+    cur_a, cur_b = ordered[0]
+    for a, b in ordered[1:]:
+        if a <= cur_b + 1:
+            if b > cur_b:
+                cur_b = b
         else:
-            merged.append((cur_start, cur_end))
-            cur_start, cur_end = start, end
-    merged.append((cur_start, cur_end))
+            merged.append((cur_a, cur_b))
+            cur_a, cur_b = a, b
+    merged.append((cur_a, cur_b))
     return merged
 
 
 def selftest():
-    # Basic example
-    assert merge_intervals([(1, 3), (2, 6), (8, 10)]) == [(1, 6), (8, 10)]
-    # Adjacent merge
-    assert merge_intervals([(1, 2), (3, 4)]) == [(1, 4)]
-    # Non-adjacent gap
-    assert merge_intervals([(1, 2), (4, 5)]) == [(1, 2), (4, 5)]
-    # Empty
+    # Empty input
     assert merge_intervals([]) == []
-    # Single
+
+    # Single interval
     assert merge_intervals([(5, 7)]) == [(5, 7)]
-    # Nested
-    assert merge_intervals([(1, 10), (2, 3)]) == [(1, 10)]
-    # Same start
-    assert merge_intervals([(1, 5), (1, 3)]) == [(1, 5)]
-    # Negative values
-    assert merge_intervals([(-5, -3), (-2, 0)]) == [(-5, 0)]
-    # Negative adjacent
-    assert merge_intervals([(-3, -2), (-1, 0)]) == [(-3, 0)]
+
+    # Overlapping intervals
+    assert merge_intervals([(1, 3), (2, 6)]) == [(1, 6)]
+
+    # Adjacent intervals merge (no integer between them)
+    assert merge_intervals([(1, 2), (3, 4)]) == [(1, 4)]
+
+    # Non-adjacent intervals do not merge
+    assert merge_intervals([(1, 2), (4, 5)]) == [(1, 2), (4, 5)]
+
+    # Nested interval
+    assert merge_intervals([(1, 10), (3, 5)]) == [(1, 10)]
+
+    # Interval contained at the end
+    assert merge_intervals([(1, 10), (9, 10)]) == [(1, 10)]
+
     # Unsorted input
     assert merge_intervals([(8, 10), (1, 3), (2, 6)]) == [(1, 6), (8, 10)]
-    # Chain merge
-    assert merge_intervals([(1, 2), (3, 4), (5, 6)]) == [(1, 6)]
-    # Gap of exactly one integer
-    assert merge_intervals([(1, 2), (4, 4)]) == [(1, 2), (4, 4)]
-    # Touching at a point
-    assert merge_intervals([(1, 5), (5, 9)]) == [(1, 9)]
-    # Large values
-    assert merge_intervals([(-2147483648, 0), (1, 2147483647)]) == [(-2147483648, 2147483647)]
+
+    # Negative values
+    assert merge_intervals([(-5, -3), (-2, 0)]) == [(-5, 0)]
+    assert merge_intervals([(-10, -8), (-5, -1)]) == [(-10, -8), (-5, -1)]
+
+    # Duplicate intervals
+    assert merge_intervals([(1, 2), (1, 2)]) == [(1, 2)]
+
+    # Chained merging
+    assert merge_intervals([(1, 1), (2, 2), (3, 3), (5, 5)]) == [(1, 3), (5, 5)]
+
+    # Single points that are adjacent
+    assert merge_intervals([(0, 0), (1, 1)]) == [(0, 1)]
+
+    # Single points with a gap of one integer
+    assert merge_intervals([(0, 0), (2, 2)]) == [(0, 0), (2, 2)]
+
+    # Extreme 32-bit values
+    assert merge_intervals([(-2147483648, -2147483648), (-2147483647, 2147483647)]) == [
+        (-2147483648, 2147483647)
+    ]
+
+    # Large gap between extremes does not merge
+    assert merge_intervals([(-2147483648, -2147483648), (2147483647, 2147483647)]) == [
+        (-2147483648, -2147483648),
+        (2147483647, 2147483647),
+    ]
 
 
 def main():

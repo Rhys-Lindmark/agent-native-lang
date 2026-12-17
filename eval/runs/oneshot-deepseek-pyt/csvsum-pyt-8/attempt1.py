@@ -1,25 +1,25 @@
 import sys
-import csv
-import io
 
 
 def parse_csv(text):
-    """Parse CSV text into a list of records (lists of fields).
-    Returns None if invalid."""
+    """Parse CSV text into a list of records (each a list of field strings).
+    Raises ValueError on invalid CSV."""
     records = []
     i = 0
     n = len(text)
     while i < n:
-        # Check for empty line (single empty field)
-        if text[i] == '\n':
+        # Parse one record
+        fields = []
+        # check for empty line (single empty field)
+        if i < n and text[i] == '\n':
             i += 1
             continue
-        # Parse a record
-        fields = []
+        if i >= n:
+            break
         while True:
-            # Parse one field
+            # parse a field starting at i
             if i < n and text[i] == '"':
-                # Quoted field
+                # quoted field
                 i += 1
                 buf = []
                 closed = False
@@ -30,7 +30,6 @@ def parse_csv(text):
                             buf.append('"')
                             i += 2
                         else:
-                            # closing quote
                             i += 1
                             closed = True
                             break
@@ -38,54 +37,43 @@ def parse_csv(text):
                         buf.append(c)
                         i += 1
                 if not closed:
-                    return None
-                fields.append(''.join(buf))
-                # After closing quote must be comma, newline, or EOF
+                    raise ValueError("unclosed quote")
+                # after closing quote, must be comma, newline, or end
                 if i < n and text[i] not in (',', '\n'):
-                    return None
+                    raise ValueError("bad char after quote")
+                fields.append(''.join(buf))
             else:
-                # Unquoted field
-                buf = []
+                # unquoted field
+                start = i
                 while i < n and text[i] not in (',', '\n'):
                     if text[i] == '"':
-                        return None
-                    buf.append(text[i])
+                        raise ValueError("quote in unquoted field")
                     i += 1
-                fields.append(''.join(buf))
-            # After field: comma or newline or EOF
-            if i < n and text[i] == ',':
+                fields.append(text[start:i])
+            # now at comma, newline, or end
+            if i >= n:
+                break
+            if text[i] == ',':
                 i += 1
+                # if we're at end or newline right after comma, that's an empty last field
+                if i >= n:
+                    fields.append('')
+                    break
+                if text[i] == '\n':
+                    fields.append('')
+                    i += 1
+                    break
                 continue
-            elif i < n and text[i] == '\n':
+            elif text[i] == '\n':
                 i += 1
                 break
-            elif i >= n:
-                break
-            else:
-                return None
-        # Skip if record is single empty field
-        if len(fields) == 1 and fields[0] == '':
-            continue
         records.append(fields)
     return records
 
 
-def is_integer(s):
-    if not s:
-        return False
-    j = 0
-    if s[0] == '-':
-        j = 1
-        if j >= len(s):
-            return False
-    for k in range(j, len(s)):
-        if not ('0' <= s[k] <= '9'):
-            return False
-    return True
-
-
-def solve(text):
-    # First line is G V
+def process(text):
+    """Main processing: returns output string."""
+    # First line: G V
     nl = text.find('\n')
     if nl == -1:
         first_line = text
@@ -93,127 +81,103 @@ def solve(text):
     else:
         first_line = text[:nl]
         rest = text[nl + 1:]
-    # Parse G V
     parts = first_line.split(' ')
-    if len(parts) != 2:
-        return 'ERR'
+    if len(parts) != 2 or parts[0] == '' or parts[1] == '':
+        return "ERR"
     G, V = parts
-    if not G or not V:
-        return 'ERR'
-    records = parse_csv(rest)
-    if records is None:
-        return 'ERR'
+    if G == V:
+        return "ERR"
+    try:
+        records = parse_csv(rest)
+    except ValueError:
+        return "ERR"
     if not records:
-        return 'ERR'
+        return "ERR"  # no header
     header = records[0]
     if len(set(header)) != len(header):
-        return 'ERR'
+        return "ERR"
     if G not in header or V not in header:
-        return 'ERR'
+        return "ERR"
     gi = header.index(G)
     vi = header.index(V)
-    groups = {}
-    for rec in records[1:]:
+    data = records[1:]
+    sums = {}
+    for rec in data:
         if len(rec) != len(header):
-            return 'ERR'
-        val = rec[vi]
-        if not is_integer(val):
-            return 'ERR'
-        g = rec[gi]
-        groups[g] = groups.get(g, 0) + int(val)
-    if not groups:
-        return ''
-    lines = []
-    for g in sorted(groups.keys(), key=lambda x: x.encode('utf-8', errors='surrogatepass')):
-        lines.append(f"{g}\t{groups[g]}")
-    return '\n'.join(lines)
+            return "ERR"
+        val_str = rec[vi]
+        # validate integer: optional -, then digits
+        s = val_str
+        if s == '':
+            return "ERR"
+        neg = False
+        if s[0] == '-':
+            neg = True
+            s = s[1:]
+        if s == '' or not s.isdigit():
+            return "ERR"
+        # isdigit accepts unicode digits; restrict to ascii
+        for ch in s:
+            if ch < '0' or ch > '9':
+                return "ERR"
+        val = int(val_str)
+        gval = rec[gi]
+        sums[gval] = sums.get(gval, 0) + val
+    if not sums:
+        return ""
+    keys = sorted(sums.keys(), key=lambda x: x.encode('utf-8'))
+    lines = [k + '\t' + str(sums[k]) for k in keys]
+    return '\n'.join(lines) + '\n'
 
 
 def selftest():
-    # Example
+    # basic example
     inp = 'city amount\ncity,amount\nParis,3\n"Rome, IT",4\nParis,-1\n'
-    assert solve(inp) == 'Paris\t2\nRome, IT\t4', solve(inp)
-
-    # Empty input after header
-    assert solve('a b\nx,y\n') == ''
-    assert solve('a b\na,b') == ''
-
-    # Empty line skipped
-    assert solve('a b\na,b\n\nx,1\n') == 'x\t1'
-
-    # Quoted with newline
-    assert solve('a b\na,b\n"x\ny",5\n') == 'x\ny\t5'
-
-    # Escaped quotes
-    assert solve('a b\na,b\n"x""y",5\n') == 'x"y\t5'
-
-    # Invalid: unclosed quote
-    assert solve('a b\na,b\n"x,5\n') == 'ERR'
-
-    # Invalid: quote in unquoted
-    assert solve('a b\na,b\nx"y,5\n') == 'ERR'
-
-    # Invalid: quote followed by garbage
-    assert solve('a b\na,b\n"x"y,5\n') == 'ERR'
-
-    # Invalid: duplicate header
-    assert solve('a b\na,a\nx,1\n') == 'ERR'
-
-    # Invalid: missing column
-    assert solve('a b\na,c\nx,1\n') == 'ERR'
-
-    # Invalid: wrong field count
-    assert solve('a b\na,b\nx,1,2\n') == 'ERR'
-
-    # Invalid: non-integer
-    assert solve('a b\na,b\nx,1.5\n') == 'ERR'
-    assert solve('a b\na,b\nx,+1\n') == 'ERR'
-    assert solve('a b\na,b\nx,-\n') == 'ERR'
-    assert solve('a b\na,b\nx,\n') == 'ERR'
-
-    # Negative integers
-    assert solve('a b\na,b\nx,-5\ny,-3\n') == 'x\t-5\ny\t-3'
-
-    # Group ordering byte order
-    assert solve('a b\na,b\nB,1\na,2\n') == 'B\t1\na\t2'
-
-    # Invalid first line
-    assert solve('a\n') == 'ERR'
-    assert solve('a b c\n') == 'ERR'
-
-    # Last record no newline
-    assert solve('a b\na,b\nx,1') == 'x\t1'
-
-    # Empty group value
-    assert solve('a b\na,b\n,1\n') == '\t1'
-
-    # Quoted group with comma
-    assert solve('a b\na,b\n"x,y",1\n') == 'x,y\t1'
-
-    # Header quoted
-    assert solve('a b\n"a","b"\nx,1\n') == 'x\t1'
-
-    # Single empty field line only
-    assert solve('a b\na,b\n\n\n') == ''
-
-    # Comma-only record is 2 empty fields, not skipped
-    assert solve('a b\na,b\n,1\n') == '\t1'
-
-    # Trailing comma gives empty field
-    assert solve('a b\na,b\nx,1,\n') == 'ERR'
-
-    # Missing header entirely (empty rest)
-    assert solve('a b\n') == 'ERR'
-
-    # Header only, no data
-    assert solve('a b\na,b\n') == ''
+    assert process(inp) == 'Paris\t2\nRome, IT\t4\n'
+    # no data records -> nothing
+    assert process('g v\ng,v\n') == ''
+    # empty lines skipped
+    assert process('g v\ng,v\n\n\na,1\n') == 'a\t1\n'
+    # quoted with newline
+    inp = 'g v\ng,v\n"a\nb",2\n'
+    assert process(inp) == 'a\nb\t2\n'
+    # doubled quote
+    inp = 'g v\ng,v\n"a""b",1\n'
+    assert process(inp) == 'a"b\t1\n'
+    # invalid: quote in unquoted
+    assert process('g v\ng,v\na"b,1\n') == 'ERR'
+    # invalid: unclosed quote
+    assert process('g v\ng,v\n"ab,1\n') == 'ERR'
+    # invalid: bad char after closing quote
+    assert process('g v\ng,v\n"ab"c,1\n') == 'ERR'
+    # invalid: wrong field count
+    assert process('g v\ng,v\na,1,2\n') == 'ERR'
+    # invalid: non-integer value
+    assert process('g v\ng,v\na,1.5\n') == 'ERR'
+    assert process('g v\ng,v\na,\n') == 'ERR'
+    assert process('g v\ng,v\na,+\n') == 'ERR'
+    # invalid: duplicate header
+    assert process('g v\ng,g\n') == 'ERR'
+    # invalid: missing column
+    assert process('g v\ng,x\na,1\n') == 'ERR'
+    # negative and zero
+    assert process('g v\ng,v\na,-5\na,5\n') == 'a\t0\n'
+    # sort byte order
+    inp = 'g v\ng,v\nb,1\nA,2\n'
+    assert process(inp) == 'A\t2\nb\t1\n'
+    # invalid first line
+    assert process('g\n') == 'ERR'
+    assert process('g v x\n') == 'ERR'
+    # empty input
+    assert process('') == 'ERR'
+    # last record without newline
+    assert process('g v\ng,v\na,3') == 'a\t3\n'
+    # quoted empty field as group
+    inp = 'g v\ng,v\n"",1\n'
+    assert process(inp) == '\t1\n'
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     data = sys.stdin.read()
-    # Handle possible \r\n? Task says \n. We'll treat \r as part of field or invalid.
-    result = solve(data)
-    if result == 'ERR':
-        sys.stdout.write('ERR\n')
-    elif result:
-        sys.stdout.write(result + '\n')
+    result = process(data)
+    sys.stdout.write(result)

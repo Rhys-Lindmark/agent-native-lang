@@ -31,7 +31,7 @@ function compile(src: string, mode: "run" | "check") {
 }
 
 // ------------------------------------------------------------ generators
-type TD = { k: string; t?: TD; key?: TD; val?: TD; name?: string };
+type TD = { k: string; t?: TD; key?: TD; val?: TD; name?: string; ts?: TD[] };
 type Types = Record<string, { record?: [string, TD][]; union?: { name: string; args: TD[] }[] }>;
 
 function rng(seed: string) {
@@ -88,6 +88,7 @@ function makeGen(types: Types, R: R_, rand: () => number) {
         return { $: v.name, v: v.args.map((a) => gen(a, size, depth + 1)) };
       }
       case "Unit": return undefined;
+      case "Tuple": return t.ts!.map((x) => gen(x, size, depth + 1));
     }
     throw new Error("cannot generate " + t.k);
   };
@@ -108,6 +109,8 @@ function shrinkValue(t: TD, v: any, types: Types): any[] {
   } else if (t.k === "List") {
     for (let i = 0; i < v.length; i++) out.push([...v.slice(0, i), ...v.slice(i + 1)]);
     for (let i = 0; i < v.length; i++) for (const s of shrinkValue(t.t!, v[i], types)) out.push([...v.slice(0, i), s, ...v.slice(i + 1)]);
+  } else if (t.k === "Tuple") {
+    t.ts!.forEach((et, i) => { for (const s of shrinkValue(et, v[i], types)) out.push(v.map((x: unknown, j: number) => (j === i ? s : x))); });
   } else if (t.k === "Named" && types[t.name!].record) {
     for (const [f, ft] of types[t.name!].record!) for (const s of shrinkValue(ft, v[f], types)) out.push({ ...v, [f]: s });
   } else if (t.k === "Opt" && v.$ === "Some") {

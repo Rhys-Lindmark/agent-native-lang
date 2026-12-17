@@ -1,87 +1,80 @@
 import sys
 
 
-def parse_integers(lines):
-    """Parse integers from lines, ignoring blank lines (whitespace-only lines)."""
+def parse_integers(data: str) -> list[int]:
+    """Parse integers from text, one per line, ignoring blank lines."""
     result = []
-    for line in lines:
-        s = line.strip()
-        if s == "":
-            continue
-        result.append(int(s))
+    for line in data.splitlines():
+        line = line.strip()
+        if line:
+            result.append(int(line))
     return result
 
 
-def compute(numbers):
-    """Return (exact_sum, maximum prefix sum with empty prefix allowed)."""
+def compute_sums(nums: list[int]) -> tuple[int, int]:
+    """Return (total_sum, maximum_prefix_sum_including_empty_prefix)."""
     total = 0
-    best = 0
-    running = 0
-    for x in numbers:
+    prefix = 0
+    max_prefix = 0  # empty prefix counts
+    for x in nums:
         total += x
-        running += x
-        if running > best:
-            best = running
-    return total, best
+        prefix += x
+        if prefix > max_prefix:
+            max_prefix = prefix
+    return total, max_prefix
 
 
-def format_output(numbers):
-    total, best = compute(numbers)
-    return f"{total}\n{best}\n"
+def selftest() -> None:
+    # Rule: ignore blank lines
+    assert parse_integers("3\n\n-10\n\n4\n") == [3, -10, 4]
+    assert parse_integers("") == []
+    assert parse_integers("\n\n\n") == []
 
+    # Rule: example behavior
+    assert compute_sums([3, -10, 4]) == (-3, 3)
 
-def selftest():
-    # Rule: empty input prints 0 and 0.
-    assert compute([]) == (0, 0)
-    assert format_output([]) == "0\n0\n"
+    # Rule: empty input prints 0 and 0
+    assert compute_sums([]) == (0, 0)
 
-    # Rule: exact sum (can exceed 64 bits).
+    # Rule: empty prefix counts, so max prefix is never less than 0
+    assert compute_sums([-5, -1, -2]) == (-8, 0)
+    assert compute_sums([-1]) == (-1, 0)
+
+    # Rule: maximum prefix sum, not maximum subarray sum
+    assert compute_sums([-2, 5, -10, 3]) == (-4, 3)
+    assert compute_sums([1, -2, 3, -1]) == (1, 3)
+
+    # Rule: exact sums can exceed 64 bits
     big = 10**18
-    assert compute([big, big, big]) == (3 * big, 3 * big)
-    assert compute([-big, -big, -big]) == (-3 * big, 0)
+    nums = [big] * 100000
+    total, max_prefix = compute_sums(nums)
+    assert total == big * 100000
+    assert max_prefix == big * 100000
 
-    # Rule: maximum prefix sum, empty prefix counts (never less than 0).
-    assert compute([-5, -3, -1]) == (-9, 0)
-    assert compute([3, -10, 4]) == (-3, 3)
+    # Negative large values
+    nums = [-big] * 100000
+    total, max_prefix = compute_sums(nums)
+    assert total == -big * 100000
+    assert max_prefix == 0
 
-    # Example from the task.
-    assert format_output([3, -10, 4]) == "-3\n3\n"
+    # Mixed large values
+    nums = [big, -big, big, -big]
+    assert compute_sums(nums) == (0, big)
 
-    # Rule: blank lines are ignored.
-    assert parse_integers(["3\n", "\n", "   \n", "-10\n", "4\n"]) == [3, -10, 4]
-    assert parse_integers([]) == []
-    assert parse_integers(["\n", "  \n", "\t\n"]) == []
+    # Single positive
+    assert compute_sums([7]) == (7, 7)
 
-    # Single element cases.
-    assert compute([7]) == (7, 7)
-    assert compute([-7]) == (-7, 0)
-    assert compute([0]) == (0, 0)
-
-    # Prefix max occurs in the middle / at the end.
-    assert compute([1, 2, 3, -10]) == (-4, 6)
-    assert compute([-1, 5, -2, 3]) == (5, 5)
-    assert compute([-1, 5, -2, 3, 10]) == (15, 15)
-
-    # Mixed with zeros.
-    assert compute([0, -1, 0, 2, 0]) == (1, 2)
-
-    # Large magnitude with cancellation.
-    assert compute([10**18, -(10**18), 10**18]) == (10**18, 10**18)
-
-    # Parsing with leading/trailing whitespace.
-    assert parse_integers(["  42  \n", "\n", "\t-17\t\n"]) == [42, -17]
-
-    # Output format ends with newline and has exactly two lines.
-    out = format_output([1, 2, 3])
-    assert out == "6\n6\n"
-    assert out.count("\n") == 2
+    # Prefix maximum occurs before the end
+    assert compute_sums([10, -1, -100]) == (-91, 10)
 
 
-def main():
-    data = sys.stdin.read().splitlines()
-    numbers = parse_integers(data)
-    sys.stdout.write(format_output(numbers))
+def main() -> None:
+    data = sys.stdin.read()
+    nums = parse_integers(data)
+    total, max_prefix = compute_sums(nums)
+    sys.stdout.write(f"{total}\n{max_prefix}\n")
 
 
 if __name__ == "__main__":
+    selftest()
     main()

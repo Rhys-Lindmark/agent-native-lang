@@ -1,1 +1,2 @@
-{"ts": 1797466186.7741451, "static_ok": true, "static_s": 0.048, "passed": 1, "total": 1, "src_bytes": 5422}
+{"ts": 1797466290.6791291, "static_ok": false, "static_s": 0.092, "passed": 0, "total": 1, "src_bytes": 3638, "diag": "no selftest() function defined\n"}
+{"ts": 1797466296.261781, "static_ok": true, "static_s": 0.051, "passed": 1, "total": 1, "src_bytes": 6762}

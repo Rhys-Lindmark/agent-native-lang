@@ -1,5 +1,7 @@
 import sys
 
+# ---------- Calendar helpers ----------
+
 def is_leap(y):
     return (y % 4 == 0 and y % 100 != 0) or (y % 400 == 0)
 
@@ -20,176 +22,188 @@ def valid_date(y, m, d):
     return True
 
 def parse_date(s):
-    # exactly YYYY-MM-DD
-    if len(s) != 10 or s[4] != '-' or s[7] != '-':
+    """Parse YYYY-MM-DD exactly. Return (y,m,d) or None."""
+    if len(s) != 10:
         return None
-    ys, ms, ds = s[0:4], s[5:7], s[8:10]
-    if not (ys.isdigit() and ms.isdigit() and ds.isdigit()):
+    if s[4] != '-' or s[7] != '-':
         return None
-    y, m, d = int(ys), int(ms), int(ds)
+    ypart, mpart, dpart = s[0:4], s[5:7], s[8:10]
+    if not (ypart.isdigit() and mpart.isdigit() and dpart.isdigit()):
+        return None
+    y, m, d = int(ypart), int(mpart), int(dpart)
     if not valid_date(y, m, d):
         return None
     return (y, m, d)
 
-def to_ordinal(y, m, d):
-    # days since 0001-01-01 (ordinal 0)
-    # count days before year y
-    yp = y - 1
-    days = yp * 365 + yp // 4 - yp // 100 + yp // 400
-    for mm in range(1, m):
-        days += days_in_month(y, mm)
-    days += d - 1
-    return days
+def days_from_civil(y, m, d):
+    """Days since 0001-01-01 (day 0). Howard Hinnant's algorithm."""
+    y -= 1
+    era = y // 400
+    yoe = y - era * 400  # [0, 399]
+    doy = (153 * (m + (-3 if m > 2 else 9)) + 2) // 5 + d - 1
+    doe = yoe * 365 + yoe // 4 - yoe // 100 + doy
+    return era * 146097 + doe
 
-def from_ordinal(n):
-    if n < 0:
-        return None
-    # binary search year
-    lo, hi = 1, 10000
-    while lo < hi:
-        mid = (lo + hi) // 2
-        if to_ordinal(mid, 1, 1) <= n:
-            lo = mid + 1
-        else:
-            hi = mid
-    y = lo - 1
-    if y < 1:
-        return None
-    rem = n - to_ordinal(y, 1, 1)
-    m = 1
-    while True:
-        dim = days_in_month(y, m)
-        if rem < dim:
-            break
-        rem -= dim
-        m += 1
-    d = rem + 1
+def civil_from_days(z):
+    """Inverse of days_from_civil. Returns (y,m,d) or None if out of range."""
+    z += 0
+    era = z // 146097
+    doe = z - era * 146097
+    yoe = (doe - doe // 1460 + doe // 36524 - doe // 146096) // 365
+    y = yoe + era * 400
+    doy = doe - (365 * yoe + yoe // 4 - yoe // 100)
+    mp = (5 * doy + 2) // 153
+    d = doy - (153 * mp + 2) // 5 + 1
+    m = mp + 3 if mp < 10 else mp - 9
+    if m <= 2:
+        y += 1
     return (y, m, d)
 
-def format_date(t):
-    return f"{t[0]:04d}-{t[1]:02d}-{t[2]:02d}"
+def format_date(y, m, d):
+    return f"{y:04d}-{m:02d}-{d:02d}"
+
+def in_range_days(days):
+    return 0 <= days <= days_from_civil(9999, 12, 31)
+
+WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
 def weekday_name(y, m, d):
-    # 0001-01-01 is Monday
-    n = to_ordinal(y, m, d)
-    names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
-    return names[n % 7]
+    # 0001-01-01 is a Monday.
+    idx = days_from_civil(y, m, d) % 7
+    return WEEKDAYS[idx]
+
+def add_days(y, m, d, n):
+    total = days_from_civil(y, m, d) + n
+    if not in_range_days(total):
+        return None
+    return civil_from_days(total)
+
+def diff_days(y1, m1, d1, y2, m2, d2):
+    return days_from_civil(y1, m1, d1) - days_from_civil(y2, m2, d2)
+
+# ---------- Query processing ----------
 
 def process_line(line):
-    line = line.strip()
-    if not line:
-        return None
+    line = line.rstrip('\n')
+    if line.strip() == '':
+        return None  # blank lines are skipped (not printed)
+    # Tokens separated by single spaces.
     parts = line.split(' ')
-    # tokens separated by single spaces: no empty tokens allowed
+    # Reject if any empty token (double spaces) or leading/trailing spaces
     if any(p == '' for p in parts):
         return "ERR"
-    if len(parts) == 3:
-        a, op, b = parts
-        if op == '+':
-            dt = parse_date(a)
-            if dt is None:
-                return "ERR"
-            # N integer may be negative
-            if not is_int(b):
-                return "ERR"
-            n = int(b)
-            res = to_ordinal(*dt) + n
-            if res < 0 or res > to_ordinal(9999, 12, 31):
-                return "ERR"
-            t = from_ordinal(res)
-            if t is None:
-                return "ERR"
-            return format_date(t)
-        elif op == '-':
-            d1 = parse_date(a)
-            d2 = parse_date(b)
-            if d1 is None or d2 is None:
-                return "ERR"
-            return str(to_ordinal(*d1) - to_ordinal(*d2))
-        else:
+    if len(parts) == 3 and parts[1] == '+':
+        d = parse_date(parts[0])
+        if d is None:
             return "ERR"
-    elif len(parts) == 2:
-        if parts[0] == 'weekday':
-            dt = parse_date(parts[1])
-            if dt is None:
-                return "ERR"
-            return weekday_name(*dt)
-        return "ERR"
+        try:
+            n = int(parts[2])
+        except ValueError:
+            return "ERR"
+        # Ensure integer format is valid (no leading + maybe fine; int() handles)
+        res = add_days(d[0], d[1], d[2], n)
+        if res is None:
+            return "ERR"
+        return format_date(*res)
+    elif len(parts) == 3 and parts[1] == '-':
+        d1 = parse_date(parts[0])
+        d2 = parse_date(parts[2])
+        if d1 is None or d2 is None:
+            return "ERR"
+        return str(diff_days(d1[0], d1[1], d1[2], d2[0], d2[1], d2[2]))
+    elif len(parts) == 2 and parts[0] == 'weekday':
+        d = parse_date(parts[1])
+        if d is None:
+            return "ERR"
+        return weekday_name(*d)
     else:
         return "ERR"
 
-def is_int(s):
-    if not s:
-        return False
-    if s[0] in '+-':
-        s2 = s[1:]
-        return s2.isdigit() and len(s2) > 0
-    return s.isdigit()
+# ---------- Self test ----------
 
 def selftest():
-    # leap year rules
-    assert is_leap(2000)
-    assert not is_leap(1900)
-    assert is_leap(2024)
-    assert not is_leap(2023)
-    assert is_leap(1600)
-    assert not is_leap(1700)
-    # days in month
+    # Leap year rules
+    assert is_leap(2000) is True
+    assert is_leap(1900) is False
+    assert is_leap(2024) is True
+    assert is_leap(2023) is False
+    assert is_leap(4) is True
+    assert is_leap(1) is False
+
+    # days_in_month
     assert days_in_month(2024, 2) == 29
     assert days_in_month(2023, 2) == 28
-    assert days_in_month(2023, 4) == 30
-    assert days_in_month(2023, 1) == 31
-    # valid date
-    assert valid_date(2024, 2, 29)
-    assert not valid_date(2023, 2, 29)
-    assert not valid_date(2023, 13, 1)
-    assert not valid_date(0, 1, 1)
-    assert not valid_date(10000, 1, 1)
-    # parse date
+    assert days_in_month(2024, 4) == 30
+    assert days_in_month(2024, 1) == 31
+
+    # valid_date
+    assert valid_date(2023, 2, 29) is False
+    assert valid_date(2024, 2, 29) is True
+    assert valid_date(0, 1, 1) is False
+    assert valid_date(10000, 1, 1) is False
+    assert valid_date(2024, 13, 1) is False
+    assert valid_date(2024, 0, 1) is False
+    assert valid_date(2024, 4, 31) is False
+    assert valid_date(1, 1, 1) is True
+    assert valid_date(9999, 12, 31) is True
+
+    # parse_date
     assert parse_date("2024-02-29") == (2024, 2, 29)
     assert parse_date("2023-02-29") is None
     assert parse_date("2024-2-29") is None
-    assert parse_date("2024-02-29x") is None
-    assert parse_date("2024/02/29") is None
-    # ordinal roundtrip
-    assert to_ordinal(1, 1, 1) == 0
-    assert to_ordinal(1, 1, 2) == 1
-    assert to_ordinal(1, 2, 1) == 31
-    assert to_ordinal(2, 1, 1) == 365
-    assert to_ordinal(2024, 1, 1) == 738886
-    for t in [(1,1,1), (1,12,31), (4,2,29), (100,1,1), (400,12,31), (2024,2,29), (9999,12,31)]:
-        n = to_ordinal(*t)
-        assert from_ordinal(n) == t
+    assert parse_date("2024-02-29 ") is None
+    assert parse_date("abcd-ef-gh") is None
+    assert parse_date("0001-01-01") == (1, 1, 1)
+    assert parse_date("9999-12-31") == (9999, 12, 31)
+
+    # days_from_civil / civil_from_days roundtrip
+    for date in [(1,1,1), (1,1,2), (2024,2,29), (2000,3,1), (1900,3,1), (9999,12,31), (2023,3,1)]:
+        z = days_from_civil(*date)
+        assert civil_from_days(z) == date
+
+    # Known diffs
+    assert days_from_civil(1,1,1) == 0
+    assert days_from_civil(1,1,2) == 1
+    assert days_from_civil(2,1,1) == 365
+    assert days_from_civil(2024,3,1) - days_from_civil(2023,3,1) == 366
+    assert days_from_civil(2023,3,1) - days_from_civil(2024,3,1) == -366
+
+    # add_days
+    assert add_days(2024,2,28,2) == (2024,3,1)
+    assert add_days(2024,2,28,1) == (2024,2,29)
+    assert add_days(2023,2,28,1) == (2023,3,1)
+    assert add_days(2024,3,1,-1) == (2024,2,29)
+    assert add_days(1,1,1,-1) is None
+    assert add_days(9999,12,31,1) is None
+    assert add_days(9999,12,31,0) == (9999,12,31)
+    assert add_days(1,1,1,0) == (1,1,1)
+    assert add_days(2024,1,1,-1) == (2023,12,31)
+
     # weekday: 0001-01-01 Monday
-    assert weekday_name(1, 1, 1) == "Monday"
-    assert weekday_name(2024, 1, 1) == "Monday"
-    # process examples
+    assert weekday_name(1,1,1) == "Monday"
+    assert weekday_name(2024,1,1) == "Monday"
+    assert weekday_name(2024,1,7) == "Sunday"
+
+    # process_line examples
     assert process_line("2024-02-28 + 2") == "2024-03-01"
     assert process_line("2024-03-01 - 2023-03-01") == "366"
     assert process_line("weekday 2024-01-01") == "Monday"
     assert process_line("2023-02-29 + 1") == "ERR"
-    # edge cases
-    assert process_line("9999-12-31 + 1") == "ERR"
-    assert process_line("0001-01-01 - 1") == "ERR"
-    assert process_line("0001-01-01 - 0001-01-01") == "0"
-    assert process_line("0001-01-01 + 0") == "0001-01-01"
-    assert process_line("2024-01-01 + -1") == "2023-12-31"
-    assert process_line("2024-01-01 - 2024-01-02") == "-1"
-    assert process_line("weekday 0001-01-01") == "Monday"
-    assert process_line("weekday 2023-02-29") == "ERR"
-    assert process_line("2024-01-01  +  1") == "ERR"
-    assert process_line("2024-01-01 + 1 ") == "ERR"
     assert process_line("") is None
-    assert process_line("   ") is None
+    assert process_line("   ") == "ERR"
+    assert process_line("2024-01-01  + 1") == "ERR"
+    assert process_line("2024-01-01 + 1 ") == "ERR"
     assert process_line("2024-01-01 + x") == "ERR"
-    assert process_line("2024-01-01 + 1.5") == "ERR"
-    assert process_line("2024-01-01 * 1") == "ERR"
-    assert process_line("weekday") == "ERR"
-    assert process_line("weekday 2024-01-01 extra") == "ERR"
-    # from_ordinal out of range
-    assert from_ordinal(-1) is None
+    assert process_line("2024-01-01 + 1 + 2") == "ERR"
+    assert process_line("weekday 2024-13-01") == "ERR"
+    assert process_line("2024-01-01 - 2024-01-01") == "0"
+    assert process_line("0001-01-01 - 1") == "ERR"
+    assert process_line("9999-12-31 + 1") == "ERR"
+    assert process_line("weekday 0001-01-01") == "Monday"
 
-def main():
+# ---------- Main ----------
+
+if __name__ == "__main__":
     selftest()
     out = []
     for line in sys.stdin:
@@ -199,6 +213,3 @@ def main():
     sys.stdout.write("\n".join(out))
     if out:
         sys.stdout.write("\n")
-
-if __name__ == "__main__":
-    main()

@@ -22,7 +22,10 @@ const CONTINUES = new Set(["+", "-", "*", "/", "%", "==", "!=", "<", "<=", ">", 
 
 export function lex(src: string): Tok[] {
   const toks: Tok[] = [];
-  let i = 0, line = 1, col = 1, depth = 0;
+  let i = 0, line = 1, col = 1;
+  // v0.2: bracket stack; newlines are dropped inside ( and [ but count again inside { }
+  const stack: string[] = [];
+  const inParens = () => stack.length > 0 && stack[stack.length - 1] !== "{";
   const adv = (n: number) => {
     for (let k = 0; k < n; k++) {
       if (src[i] === "\n") { line++; col = 1; } else col++;
@@ -36,7 +39,10 @@ export function lex(src: string): Tok[] {
       const prev = toks[toks.length - 1];
       const cont = prev && (prev.k === "op" || (prev.k === "id" && ["and", "or", "not"].includes(prev.v))) &&
         CONTINUES.has(prev.v);
-      if (depth === 0 && prev && prev.k !== "nl" && !cont) toks.push({ k: "nl", v: "\n", pos });
+      // v0.2: a line that starts with a binary operator continues the previous line
+      const rest = src.slice(i + 1).replace(/^[ \t\r]*/, "");
+      const contNext = /^(==|!=|<=|>=|&&|\|\||and\b|or\b|\+|\*)/.test(rest);
+      if (!inParens() && prev && prev.k !== "nl" && !cont && !contNext) toks.push({ k: "nl", v: "\n", pos });
       adv(1);
       continue;
     }
@@ -44,7 +50,7 @@ export function lex(src: string): Tok[] {
     if (c === ";") {
       // v0.1: semicolons are accepted as statement separators
       const prev = toks[toks.length - 1];
-      if (depth === 0 && prev && prev.k !== "nl") toks.push({ k: "nl", v: "\n", pos });
+      if (!inParens() && prev && prev.k !== "nl") toks.push({ k: "nl", v: "\n", pos });
       adv(1);
       continue;
     }
@@ -111,8 +117,8 @@ export function lex(src: string): Tok[] {
       if (c === "'") hint = 'strings use double quotes: "x"';
       throw new VowError("E104", pos, `unexpected character '${c}'`, hint);
     }
-    if (op === "(" || op === "[") depth++;
-    if (op === ")" || op === "]") depth = Math.max(0, depth - 1);
+    if (op === "(" || op === "[" || op === "{") stack.push(op);
+    if (op === ")" || op === "]" || op === "}") stack.pop();
     toks.push({ k: "op", v: op, pos });
     adv(op.length);
   }
@@ -125,7 +131,8 @@ export function lex(src: string): Tok[] {
 export type TypeExpr =
   | { t: "name"; name: string; args: TypeExpr[]; pos: Pos }
   | { t: "record"; fields: [string, TypeExpr][]; pos: Pos }
-  | { t: "fn"; params: TypeExpr[]; ret: TypeExpr; pos: Pos };
+  | { t: "fn"; params: TypeExpr[]; ret: TypeExpr; pos: Pos }
+  | { t: "tuple"; ts: TypeExpr[]; pos: Pos };
 
 export type Expr =
   | { e: "int"; v: bigint; pos: Pos }
@@ -135,6 +142,10 @@ export type Expr =
   | { e: "list"; items: Expr[]; pos: Pos }
   | { e: "record"; fields: [string, Expr][]; pos: Pos }
   | { e: "emptymap"; pos: Pos }
+  | { e: "maplit"; entries: [Expr, Expr][]; pos: Pos }
+  | { e: "tuple"; items: Expr[]; pos: Pos }
+  | { e: "tupidx"; obj: Expr; i: number; pos: Pos }
+  | { e: "block"; body: Stmt[]; pos: Pos }
   | { e: "call"; fn: Expr; args: Expr[]; pos: Pos }
   | { e: "index"; obj: Expr; idx: Expr; pos: Pos }
   | { e: "field"; obj: Expr; name: string; pos: Pos }
@@ -151,12 +162,12 @@ export type Pattern =
 export interface Arm { pat: Pattern; body: Stmt[]; pos: Pos }
 
 export type Stmt =
-  | { s: "let"; name: string; mut: boolean; type?: TypeExpr; init: Expr; pos: Pos }
+  | { s: "let"; name: string; mut: boolean; type?: TypeExpr; init: Expr; pos: Pos; names?: string[]; rec?: boolean }
   | { s: "assign"; target: Expr; value: Expr; pos: Pos }
   | { s: "expr"; x: Expr; pos: Pos }
   | { s: "if"; cond: Expr; then: Stmt[]; els: Stmt[]; pos: Pos }
   | { s: "while"; cond: Expr; body: Stmt[]; pos: Pos }
-  | { s: "for"; name: string; iter: Expr; body: Stmt[]; pos: Pos }
+  | { s: "for"; name: string; iter: Expr; body: Stmt[]; pos: Pos; names?: string[] }
   | { s: "return"; x?: Expr; pos: Pos }
   | { s: "break"; pos: Pos }
   | { s: "continue"; pos: Pos }
@@ -171,6 +182,7 @@ export interface TypeDecl {
   d: "type"; name: string; pos: Pos;
   record?: [string, TypeExpr][];
   union?: { name: string; args: TypeExpr[] }[];
+  alias?: TypeExpr;
 }
 export interface LawDecl { d: "law"; name: string; params: Param[]; requires: Expr[]; body: Expr; pos: Pos }
 export interface ExampleDecl { d: "example"; x: Expr; pos: Pos; idx: number }
@@ -180,6 +192,7 @@ export type Decl = FnDecl | TypeDecl | LawDecl | ExampleDecl;
 export function parse(src: string): Decl[] {
   const toks = lex(src);
   let p = 0;
+  let tupN = 0;
   const peek = (o = 0) => toks[p + o];
   const at = (v: string) => (peek().k === "op" || peek().k === "id") && peek().v === v;
   const atKw = (v: string) => peek().k === "id" && peek().v === v;
@@ -201,6 +214,9 @@ export function parse(src: string): Decl[] {
   const endStmt = () => {
     if (peek().k === "nl") { skipNL(); return; }
     if (at("}") || peek().k === "eof") return;
+    if (toks[p - 1]?.k === "op" && toks[p - 1].v === "}") return; // v0.2: `if c { ... } return x`
+    // v0.2: a statement keyword can follow on the same line: `{ print(x) return }`
+    if (peek().k === "id" && ["return", "break", "continue", "let", "var", "if", "while", "for", "match"].includes(peek().v)) return;
     throw new VowError("E112", peek().pos, `expected end of line but found ${describe(peek())}`,
       "put each statement on its own line");
   };
@@ -221,6 +237,16 @@ export function parse(src: string): Decl[] {
       }
       expect("}");
       return { t: "record", fields, pos };
+    }
+    if (at("(")) {
+      // v0.2: tuple type (A, B, ...)
+      p++;
+      const ts: TypeExpr[] = [];
+      while (!at(")")) { ts.push(typeExpr()); if (!at(")")) expect(","); }
+      expect(")");
+      if (ts.length === 1) return ts[0];
+      if (ts.length === 0) throw new VowError("E111", pos, "empty tuple type", "use a real type");
+      return { t: "tuple", ts, pos };
     }
     if (atKw("fn")) {
       p++;
@@ -278,17 +304,40 @@ export function parse(src: string): Decl[] {
   function stmt(): Stmt {
     const pos = peek().pos;
     if (atKw("let") || atKw("var")) {
-      const mut = peek().v === "var";
+      // v0.2: `let` locals may be reassigned like `var` (only parameters need `var`)
       p++;
-      const name = ident();
+      if (atKw("mut")) p++;
+      let names: string[] | undefined;
+      let name: string;
+      if (at("(")) { names = bindNames(); name = "__tup" + (++tupN); }
+      else if (at("_")) { p++; name = "_" + (++tupN); }
+      else name = ident();
       let type: TypeExpr | undefined;
       if (at(":")) { p++; type = typeExpr(); }
       expect("=");
       const init = expr();
       endStmt();
-      return { s: "let", name, mut, type, init, pos };
+      return { s: "let", name, mut: true, type, init, pos, names };
+    }
+    if (atKw("fn") && peek(1).k === "id") {
+      // v0.2: nested named function, bound like a local (may call itself)
+      p++;
+      const name = ident("a function name");
+      const ps = params();
+      let ret: TypeExpr | undefined;
+      if (at("->")) { p++; ret = typeExpr(); }
+      const body = block();
+      endStmt();
+      return { s: "let", name, mut: false, init: { e: "lambda", params: ps, ret: ret ?? { t: "name", name: "Unit", args: [], pos }, body, pos }, pos, rec: true };
     }
     if (atKw("if")) { const x = ifParts(); endStmt(); return { s: "if", ...x, pos }; }
+    if (peek().k === "id" && peek().v === "loop" && peek(1).v === "{") {
+      // v0.2: loop { ... } is while true { ... }
+      p++;
+      const body = block();
+      endStmt();
+      return { s: "while", cond: { e: "bool", v: true, pos }, body, pos };
+    }
     if (atKw("while")) {
       p++;
       const cond = expr();
@@ -298,13 +347,17 @@ export function parse(src: string): Decl[] {
     }
     if (atKw("for")) {
       p++;
-      const name = ident("a loop variable");
+      let names: string[] | undefined;
+      let name: string;
+      if (at("(")) { names = bindNames(); name = "__tup" + (++tupN); }
+      else if (at("_")) { p++; name = "_" + (++tupN); }
+      else name = ident("a loop variable");
       if (!atKw("in")) throw new VowError("E116", peek().pos, "expected 'in' in for loop", "write: for x in xs { ... }");
       p++;
       const iter = expr();
       const body = block();
       endStmt();
-      return { s: "for", name, iter, body, pos };
+      return { s: "for", name, iter, body, pos, names };
     }
     if (atKw("return")) {
       p++;
@@ -335,6 +388,17 @@ export function parse(src: string): Decl[] {
     }
     endStmt();
     return { s: "expr", x, pos };
+  }
+
+  function bindNames(): string[] {
+    expect("(");
+    const ns: string[] = [];
+    while (!at(")")) {
+      if (at("_")) { p++; ns.push("_" + (++tupN)); } else ns.push(ident("a binding name"));
+      if (!at(")")) expect(",");
+    }
+    expect(")");
+    return ns;
   }
 
   function ifParts(): { cond: Expr; then: Stmt[]; els: Stmt[] } {
@@ -450,6 +514,9 @@ export function parse(src: string): Decl[] {
         const idx = expr();
         expect("]");
         x = { e: "index", obj: x, idx, pos };
+      } else if (at(".") && peek(1).k === "int") {
+        p++;
+        x = { e: "tupidx", obj: x, i: Number(toks[p++].v), pos };
       } else if (at(".")) {
         p++;
         const name = ident("a field name");
@@ -470,8 +537,16 @@ export function parse(src: string): Decl[] {
     if (atKw("true") || atKw("false")) { p++; return { e: "bool", v: t.v === "true", pos }; }
     if (at("(")) {
       p++;
+      skipNL();
       const x = expr();
-      if (at(",")) throw new VowError("E121", peek().pos, "Vow has no tuples", "declare a record type, e.g. type Pair = {a: Int, b: Int}");
+      skipNL();
+      if (at(",")) {
+        // v0.2: tuple literal
+        const items = [x];
+        while (at(",")) { p++; skipNL(); if (at(")")) break; items.push(expr()); skipNL(); }
+        expect(")");
+        return { e: "tuple", items, pos };
+      }
       expect(")");
       return x;
     }
@@ -484,14 +559,33 @@ export function parse(src: string): Decl[] {
       return { e: "list", items, pos };
     }
     if (at("{")) {
+      const save = p;
       p++;
       skipNL();
       if (at("}")) { p++; return { e: "emptymap", pos }; }
+      const isRecord = peek().k === "id" && !KEYWORDS.has(peek().v) && peek(1).k === "op" && peek(1).v === ":";
+      const isMap = (peek().k === "str" || peek().k === "int" || (at("-") && peek(1).k === "int")) &&
+        (peek(1).v === ":" || peek(2).v === ":");
+      if (isMap) {
+        // v0.2: map literal {"k": v, ...}
+        const entries: [Expr, Expr][] = [];
+        while (!at("}")) {
+          const k = expr();
+          expect(":");
+          entries.push([k, expr()]);
+          skipNL();
+          if (!at("}")) { expect(","); skipNL(); }
+        }
+        expect("}");
+        return { e: "maplit", entries, pos };
+      }
+      if (!isRecord) {
+        // v0.2: block expression { stmts; value }
+        p = save;
+        return { e: "block", body: block(), pos };
+      }
       const fields: [string, Expr][] = [];
       while (!at("}")) {
-        if (peek().k === "str") {
-          throw new VowError("E122", peek().pos, "map literals with entries are not supported", "start from {} and assign m[k] = v");
-        }
         const name = ident("a field name");
         expect(":");
         fields.push([name, expr()]);
@@ -506,7 +600,7 @@ export function parse(src: string): Decl[] {
       expect("(");
       const ps: { name: string; type?: TypeExpr }[] = [];
       while (!at(")")) {
-        const name = ident("a parameter name");
+        const name = at("_") ? (p++, "_" + (++tupN)) : ident("a parameter name");
         let type: TypeExpr | undefined;
         if (at(":")) { p++; type = typeExpr(); }
         ps.push({ name, type });
@@ -561,6 +655,14 @@ export function parse(src: string): Decl[] {
       const name = ident("a type name");
       expect("=");
       skipNL();
+      const BUILTIN_T = ["Int", "Str", "Bool", "List", "Map", "Opt"];
+      if (at("(") || (peek().k === "id" && (BUILTIN_T.includes(peek().v) || (peek(1).k === "op" && peek(1).v === "[")))) {
+        // v0.2: type alias
+        const alias = typeExpr();
+        endStmt();
+        decls.push({ d: "type", name, alias, pos });
+        continue;
+      }
       if (at("{")) {
         p++;
         skipNL();
@@ -589,6 +691,8 @@ export function parse(src: string): Decl[] {
           const save = p;
           skipNL();
           if (at("|")) { p++; skipNL(); continue; }
+          // v0.2: one variant per line, without `|`
+          if (peek().k === "id" && !KEYWORDS.has(peek().v) && /^[A-Z]/.test(peek().v)) continue;
           p = save;
           break;
         }

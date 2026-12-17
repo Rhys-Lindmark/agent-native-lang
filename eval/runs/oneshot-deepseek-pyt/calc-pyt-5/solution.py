@@ -1,35 +1,38 @@
 import sys
 
-
-class ParseError(Exception):
-    pass
-
-
-class DivZeroError(Exception):
-    pass
-
+# ---------- Tokenizer ----------
 
 def tokenize(s):
-    tokens = []
+    """Yield tokens as (kind, value). kind in {'num','op','(',')','end'}.
+    Raises ValueError on invalid character."""
     i = 0
     n = len(s)
     while i < n:
         c = s[i]
         if c == ' ':
             i += 1
-        elif c in '+-*/%()':
-            tokens.append(c)
-            i += 1
-        elif c.isdigit():
+            continue
+        if c.isdigit():
             j = i
             while j < n and s[j].isdigit():
                 j += 1
-            tokens.append(s[i:j])
+            yield ('num', int(s[i:j]))
             i = j
-        else:
-            raise ParseError()
-    return tokens
+            continue
+        if c in '+-*/%()':
+            if c == '(':
+                yield ('(', '(')
+            elif c == ')':
+                yield (')', ')')
+            else:
+                yield ('op', c)
+            i += 1
+            continue
+        raise ValueError(f"invalid char {c!r}")
+    yield ('end', None)
 
+
+# ---------- Parser (recursive descent) ----------
 
 class Parser:
     def __init__(self, tokens):
@@ -37,166 +40,212 @@ class Parser:
         self.pos = 0
 
     def peek(self):
-        if self.pos < len(self.tokens):
-            return self.tokens[self.pos]
-        return None
+        return self.tokens[self.pos]
 
     def advance(self):
-        t = self.tokens[self.pos]
+        tok = self.tokens[self.pos]
         self.pos += 1
-        return t
+        return tok
 
     def parse_expr(self):
+        # expr := term (('+'|'-') term)*
         node = self.parse_term()
-        while self.peek() in ('+', '-'):
-            op = self.advance()
-            rhs = self.parse_term()
-            node = (op, node, rhs)
+        while True:
+            kind, val = self.peek()
+            if kind == 'op' and val in ('+', '-'):
+                self.advance()
+                rhs = self.parse_term()
+                node = (val, node, rhs)
+            else:
+                break
         return node
 
     def parse_term(self):
+        # term := unary (('*'|'/'|'%') unary)*
         node = self.parse_unary()
-        while self.peek() in ('*', '/', '%'):
-            op = self.advance()
-            rhs = self.parse_unary()
-            node = (op, node, rhs)
+        while True:
+            kind, val = self.peek()
+            if kind == 'op' and val in ('*', '/', '%'):
+                self.advance()
+                rhs = self.parse_unary()
+                node = (val, node, rhs)
+            else:
+                break
         return node
 
     def parse_unary(self):
-        if self.peek() == '-':
+        # unary := '-' unary | atom
+        kind, val = self.peek()
+        if kind == 'op' and val == '-':
             self.advance()
-            return ('neg', self.parse_unary())
+            operand = self.parse_unary()
+            return ('neg', operand)
         return self.parse_atom()
 
     def parse_atom(self):
-        t = self.peek()
-        if t is None:
-            raise ParseError()
-        if t == '(':
+        kind, val = self.peek()
+        if kind == 'num':
+            self.advance()
+            return ('num', val)
+        if kind == '(':
             self.advance()
             node = self.parse_expr()
-            if self.peek() != ')':
-                raise ParseError()
+            kind2, val2 = self.peek()
+            if kind2 != ')':
+                raise ValueError("expected )")
             self.advance()
             return node
-        if t.isdigit():
-            self.advance()
-            return ('num', int(t))
-        raise ParseError()
+        raise ValueError("expected atom")
+
+    def parse_full(self):
+        node = self.parse_expr()
+        kind, _ = self.peek()
+        if kind != 'end':
+            raise ValueError("trailing tokens")
+        return node
 
 
 def parse(s):
-    tokens = tokenize(s)
+    """Parse a line; return AST or raise ValueError."""
+    tokens = list(tokenize(s))
     p = Parser(tokens)
-    node = p.parse_expr()
-    if p.pos != len(tokens):
-        raise ParseError()
-    return node
+    return p.parse_full()
+
+
+# ---------- Evaluator ----------
+
+class DivZero(Exception):
+    pass
 
 
 def trunc_div(a, b):
+    if b == 0:
+        raise DivZero()
     q = abs(a) // abs(b)
     if (a < 0) != (b < 0):
         q = -q
     return q
 
 
+def trunc_mod(a, b):
+    if b == 0:
+        raise DivZero()
+    return a - trunc_div(a, b) * b
+
+
 def evaluate(node):
-    kind = node[0]
-    if kind == 'num':
+    tag = node[0]
+    if tag == 'num':
         return node[1]
-    if kind == 'neg':
+    if tag == 'neg':
         return -evaluate(node[1])
-    op = kind
-    a = evaluate(node[1])
-    b = evaluate(node[2])
+    op = tag
+    left = evaluate(node[1])
+    right = evaluate(node[2])
     if op == '+':
-        return a + b
+        return left + right
     if op == '-':
-        return a - b
+        return left - right
     if op == '*':
-        return a * b
+        return left * right
     if op == '/':
-        if b == 0:
-            raise DivZeroError()
-        return trunc_div(a, b)
+        return trunc_div(left, right)
     if op == '%':
-        if b == 0:
-            raise DivZeroError()
-        q = trunc_div(a, b)
-        return a - q * b
-    raise ParseError()
+        return trunc_mod(left, right)
+    raise AssertionError(f"unknown op {op}")
 
 
-def process_line(line):
+def solve_line(line):
     try:
-        node = parse(line)
-    except ParseError:
+        ast = parse(line)
+    except (ValueError, IndexError):
         return "ERR parse"
     try:
-        return str(evaluate(node))
-    except DivZeroError:
+        return str(evaluate(ast))
+    except DivZero:
         return "ERR div0"
 
 
+# ---------- Self test ----------
+
 def selftest():
-    # basic precedence
-    assert process_line("1+2*3") == "7"
-    assert process_line("(1+2)*3") == "9"
-    # left associativity
-    assert process_line("1-2-3") == "-4"
-    assert process_line("8/4/2") == "1"
-    assert process_line("10%4%3") == "2"
-    # unary
-    assert process_line("-7/2") == "-3"
-    assert process_line("7/-2") == "-3"
-    assert process_line("-7%-3") == "-1"
-    assert process_line("7%-3") == "1"
-    assert process_line("-7%3") == "-1"
-    assert process_line("--5") == "5"
-    assert process_line("-(-5)") == "5"
-    assert process_line("---5") == "-5"
-    # truncation toward zero
-    assert process_line("7/2") == "3"
-    assert process_line("-7/2") == "-3"
-    # div0
-    assert process_line("1/0") == "ERR div0"
-    assert process_line("1%0") == "ERR div0"
-    assert process_line("1/(2-2)") == "ERR div0"
-    # parse errors
-    assert process_line("2*(3") == "ERR parse"
-    assert process_line("1/0+") == "ERR parse"
-    assert process_line("") == "ERR parse"
-    assert process_line("1+") == "ERR parse"
-    assert process_line(")") == "ERR parse"
-    assert process_line("1 2") == "ERR parse"
-    assert process_line("abc") == "ERR parse"
-    assert process_line("1++2") == "ERR parse"
-    # spaces
-    assert process_line(" 1 + 2 * 3 ") == "7"
-    assert process_line("( 1 + 2 ) * 3") == "9"
-    # big integers
-    assert process_line("999999999999999999999999999999+1") == "1000000000000000000000000000000"
-    # modulo identity: (a/b)*b + a%b == a, with truncation toward zero
-    a, b = -7, 3
-    q = trunc_div(a, b)
-    r = a - q * b
-    assert q == -2
-    assert r == -1
-    assert process_line("-7%3") == str(r)
+    # Basic precedence
+    assert solve_line("1+2*3") == "7"
+    assert solve_line("(1+2)*3") == "9"
+    # Left associativity
+    assert solve_line("1-2-3") == "-4"
+    assert solve_line("8/2/2") == "2"
+    assert solve_line("10%4%3") == "2"
+    # Unary minus
+    assert solve_line("-7/2") == "-3"
+    assert solve_line("7/-2") == "-3"
+    assert solve_line("- -5") == "5"
+    assert solve_line("--5") == "5"
+    assert solve_line("-(-5)") == "5"
+    # Remainder sign of left operand
+    assert solve_line("-7%3") == "-1"
+    assert solve_line("7%-3") == "1"
+    assert solve_line("-7%-3") == "-1"
+    # Identity (a/b)*b + a%b == a
+    for a in range(-10, 11):
+        for b in range(-5, 6):
+            if b == 0:
+                continue
+            q = trunc_div(a, b)
+            r = trunc_mod(a, b)
+            assert q * b + r == a, (a, b, q, r)
+    # Division by zero
+    assert solve_line("1/0") == "ERR div0"
+    assert solve_line("1%0") == "ERR div0"
+    assert solve_line("5/(2-2)") == "ERR div0"
+    # Syntax checked before evaluation
+    assert solve_line("1/0+") == "ERR parse"
+    assert solve_line("2*(3") == "ERR parse"
+    assert solve_line("") == "ERR parse"  # empty isn't valid expression
+    assert solve_line("   ") == "ERR parse"
+    assert solve_line("1 2") == "ERR parse"
+    assert solve_line("1+") == "ERR parse"
+    assert solve_line("()") == "ERR parse"
+    assert solve_line("1++2") == "ERR parse"
+    assert solve_line("abc") == "ERR parse"
+    assert solve_line("1..2") == "ERR parse"
+    # Spaces between tokens
+    assert solve_line(" 1 + 2 * 3 ") == "7"
+    assert solve_line("( 1 + 2 ) * 3") == "9"
+    assert solve_line("- 7 / 2") == "-3"
+    # Big integers (no overflow)
+    big = "9" * 50
+    assert solve_line(f"{big}*{big}") == str(int(big) * int(big))
+    assert solve_line(f"({big}+1)-{big}") == "1"
+    # Nested unary and parens
+    assert solve_line("-(-(-1))") == "-1"
+    assert solve_line("((((1))))") == "1"
+    assert solve_line("2*-3") == "-6"
+    assert solve_line("2--3") == "5"
+    assert solve_line("2- -3") == "5"
+    # % and / precedence same as *
+    assert solve_line("10%3*2") == "2"   # (10%3)*2 = 1*2
+    assert solve_line("10*3%4") == "2"   # (10*3)%4 = 30%4 = 2
+    assert solve_line("100/10%3") == "1" # (100/10)%3 = 10%3 = 1
+    # Truncation toward zero check with negatives
+    assert solve_line("-1/2") == "0"
+    assert solve_line("1/-2") == "0"
+    assert solve_line("-3/2") == "-1"
+    assert solve_line("3/-2") == "-1"
+    # Remainder consistency with truncation
+    assert solve_line("-1%2") == "-1"
+    assert solve_line("1%-2") == "1"
 
 
-def main():
-    out = []
-    for line in sys.stdin:
-        line = line.rstrip('\n')
-        if line.strip() == '':
-            continue
-        out.append(process_line(line))
-    sys.stdout.write('\n'.join(out))
-    if out:
-        sys.stdout.write('\n')
-
+# ---------- Main ----------
 
 if __name__ == "__main__":
-    main()
+    out_lines = []
+    for raw in sys.stdin:
+        line = raw.rstrip("\n")
+        if line.strip() == "":
+            continue
+        out_lines.append(solve_line(line))
+    sys.stdout.write("\n".join(out_lines))
+    if out_lines:
+        sys.stdout.write("\n")

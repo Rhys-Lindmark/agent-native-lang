@@ -1,0 +1,6 @@
+{"task": "bigsum", "sample": 3, "gate": "E504", "hidden_without_gate": "30/30", "kind": "false_alarm", "repaired": false}
+{"task": "intervals", "sample": 4, "gate": "E504", "hidden_without_gate": "31/31", "kind": "false_alarm", "repaired": false}
+{"task": "intervals", "sample": 7, "gate": "E504", "hidden_without_gate": "31/31", "kind": "false_alarm", "repaired": false}
+{"task": "dates", "sample": 2, "gate": "E504", "hidden_without_gate": "30/30", "kind": "false_alarm", "repaired": true}
+{"task": "toposort", "sample": 2, "gate": "E504", "hidden_without_gate": "30/30", "kind": "false_alarm", "repaired": false}
+{"lang": "vow", "false_alarm": 5, "real_catch": 0}

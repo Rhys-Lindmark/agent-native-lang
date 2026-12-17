@@ -2,83 +2,81 @@ import sys
 
 
 def merge_intervals(intervals):
-    """Merge overlapping or adjacent closed integer intervals.
-
-    Returns a new list of merged intervals sorted by start.
-    """
     if not intervals:
         return []
-
-    ordered = sorted(intervals)
-    merged = [list(ordered[0])]
-
-    for start, end in ordered[1:]:
-        last = merged[-1]
-        if start <= last[1] + 1:
-            if end > last[1]:
-                last[1] = end
+    intervals = sorted(intervals)
+    merged = []
+    cur_start, cur_end = intervals[0]
+    for a, b in intervals[1:]:
+        if a <= cur_end + 1:
+            if b > cur_end:
+                cur_end = b
         else:
-            merged.append([start, end])
-
+            merged.append((cur_start, cur_end))
+            cur_start, cur_end = a, b
+    merged.append((cur_start, cur_end))
     return merged
 
 
 def solve(data):
-    """Parse input text and return the output text."""
-    lines = data.split("\n")
+    lines = data.split()
     if not lines:
         return ""
-
-    n = int(lines[0].strip())
-    if n == 0:
-        return ""
-
+    n = int(lines[0])
     intervals = []
-    for i in range(1, n + 1):
-        a, b = map(int, lines[i].split())
+    idx = 1
+    for _ in range(n):
+        a = int(lines[idx]); b = int(lines[idx + 1])
+        idx += 2
         intervals.append((a, b))
-
-    result = merge_intervals(intervals)
-    return "\n".join(f"{a} {b}" for a, b in result)
+    merged = merge_intervals(intervals)
+    return "".join(f"{a} {b}\n" for a, b in merged)
 
 
 def selftest():
-    # Rule: merging overlapping intervals.
-    assert merge_intervals([(1, 3), (2, 6)]) == [[1, 6]]
-
-    # Rule: merging adjacent intervals (no integer between them).
-    assert merge_intervals([(1, 2), (3, 4)]) == [[1, 4]]
-
-    # Rule: non-adjacent intervals do not merge.
-    assert merge_intervals([(1, 2), (4, 5)]) == [[1, 2], [4, 5]]
-
-    # Rule: intervals contained within another merge away.
-    assert merge_intervals([(1, 10), (2, 3)]) == [[1, 10]]
-
-    # Rule: negative values supported.
-    assert merge_intervals([(-5, -1), (-2, 0)]) == [[-5, 0]]
-
-    # Rule: empty input yields empty output.
+    # rule: empty input -> empty output
     assert merge_intervals([]) == []
-
-    # Rule: output sorted by start.
-    assert merge_intervals([(8, 10), (1, 3)]) == [[1, 3], [8, 10]]
-
-    # Rule: n == 0 prints nothing.
     assert solve("0\n") == ""
 
-    # Rule: full example 1.
-    assert solve("3\n1 3\n2 6\n8 10\n") == "1 6\n8 10"
+    # rule: single interval
+    assert merge_intervals([(5, 7)]) == [(5, 7)]
 
-    # Rule: full example 2.
-    assert solve("2\n1 2\n3 4\n") == "1 4"
+    # rule: overlapping intervals merge
+    assert merge_intervals([(1, 3), (2, 6)]) == [(1, 6)]
 
-    # Rule: single interval unchanged.
-    assert solve("1\n5 9\n") == "5 9"
+    # rule: adjacent intervals merge
+    assert merge_intervals([(1, 2), (3, 4)]) == [(1, 4)]
+
+    # rule: non-adjacent (gap of one integer) do not merge
+    assert merge_intervals([(1, 2), (4, 5)]) == [(1, 2), (4, 5)]
+
+    # rule: unsorted input sorted by start
+    assert merge_intervals([(8, 10), (1, 3), (2, 6)]) == [(1, 6), (8, 10)]
+
+    # rule: nested intervals
+    assert merge_intervals([(1, 10), (2, 3)]) == [(1, 10)]
+
+    # rule: same start, different end
+    assert merge_intervals([(1, 2), (1, 5)]) == [(1, 5)]
+
+    # rule: negative values
+    assert merge_intervals([(-5, -3), (-2, 0)]) == [(-5, 0)]
+    assert merge_intervals([(-5, -3), (-1, 0)]) == [(-5, -3), (-1, 0)]
+
+    # rule: touching at a single point
+    assert merge_intervals([(1, 5), (5, 8)]) == [(1, 8)]
+
+    # rule: example 1
+    assert solve("3\n1 3\n2 6\n8 10\n") == "1 6\n8 10\n"
+
+    # rule: example 2
+    assert solve("2\n1 2\n3 4\n") == "1 4\n"
+
+    # rule: output format one per line
+    assert solve("2\n1 1\n10 10\n") == "1 1\n10 10\n"
 
 
 if __name__ == "__main__":
+    selftest()
     data = sys.stdin.read()
-    output = solve(data)
-    if output:
-        sys.stdout.write(output + "\n")
+    sys.stdout.write(solve(data))

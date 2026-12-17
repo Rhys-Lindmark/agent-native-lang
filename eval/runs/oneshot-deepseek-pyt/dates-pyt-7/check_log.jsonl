@@ -1,1 +1,2 @@
-{"ts": 1797466209.802505, "static_ok": true, "static_s": 0.04, "passed": 1, "total": 1, "src_bytes": 6297}
+{"ts": 1797466292.803794, "static_ok": false, "static_s": 0.062, "passed": 0, "total": 1, "src_bytes": 5902, "diag": "Traceback (most recent call last):\n  File \"<string>\", line 6, in <module>\n  File \"/Users/rhyslindmark/Documents/Code/agent-native-lang/eval/runs/oneshot-deepseek-pyt/dates-pyt-7/solution.py\", line 182, in selftest\n    assert process(\"weekday\") == \"ERR\"\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError\n"}
+{"ts": 1797466298.094752, "static_ok": true, "static_s": 0.054, "passed": 1, "total": 1, "src_bytes": 5367}

@@ -1,137 +1,163 @@
 import sys
 
 
-class CSVError(Exception):
+class ParseError(Exception):
     pass
 
 
 def parse_csv(text):
-    """Parse CSV text into a list of records (each a list of fields)."""
+    """Parse CSV text into a list of records (list of list of str)."""
     records = []
+    fields = []
+    field_chars = []
     i = 0
     n = len(text)
+    in_quotes = False
+    field_started = False
+    field_is_quoted = False
+    at_field_start = True
 
-    def parse_field():
-        nonlocal i
-        if i < n and text[i] == '"':
-            i += 1
-            parts = []
-            while True:
-                if i >= n:
-                    raise CSVError("unclosed quote")
-                c = text[i]
-                if c == '"':
-                    if i + 1 < n and text[i + 1] == '"':
-                        parts.append('"')
-                        i += 2
-                    else:
-                        i += 1
-                        if i < n and text[i] not in ',\n':
-                            raise CSVError("bad after quote")
-                        return ''.join(parts)
-                else:
-                    parts.append(c)
-                    i += 1
-        else:
-            start = i
-            while i < n and text[i] not in ',\n':
-                if text[i] == '"':
-                    raise CSVError("quote in unquoted field")
-                i += 1
-            return text[start:i]
+    def end_field():
+        nonlocal field_chars, field_started, field_is_quoted, at_field_start
+        fields.append("".join(field_chars))
+        field_chars = []
+        field_started = False
+        field_is_quoted = False
+        at_field_start = True
+
+    def end_record():
+        nonlocal fields
+        end_field()
+        if not (len(fields) == 1 and fields[0] == ""):
+            records.append(fields)
+        fields = []
 
     while i < n:
-        if text[i] == '\n':
-            records.append([''])
-            i += 1
-            continue
-        record = []
-        while True:
-            field = parse_field()
-            record.append(field)
-            if i >= n:
-                break
-            if text[i] == ',':
+        c = text[i]
+        if in_quotes:
+            if c == '"':
+                if i + 1 < n and text[i + 1] == '"':
+                    field_chars.append('"')
+                    i += 2
+                    continue
+                else:
+                    in_quotes = False
+                    i += 1
+                    if i < n:
+                        nc = text[i]
+                        if nc == ',':
+                            end_field()
+                            i += 1
+                            continue
+                        elif nc == '\n':
+                            end_record()
+                            i += 1
+                            continue
+                        else:
+                            raise ParseError("Bad char after closing quote")
+                    else:
+                        end_record()
+                        continue
+            else:
+                field_chars.append(c)
                 i += 1
                 continue
-            elif text[i] == '\n':
+        else:
+            if at_field_start and c == '"':
+                in_quotes = True
+                field_is_quoted = True
+                field_started = True
+                at_field_start = False
                 i += 1
-                break
-            else:
-                raise CSVError("unexpected char")
-        records.append(record)
+                continue
+            if c == ',':
+                end_field()
+                i += 1
+                continue
+            if c == '\n':
+                end_record()
+                i += 1
+                continue
+            if c == '"':
+                raise ParseError("Quote in unquoted field")
+            field_chars.append(c)
+            field_started = True
+            at_field_start = False
+            i += 1
+
+    if in_quotes:
+        raise ParseError("Unclosed quote")
+    if field_chars or fields or field_started or field_is_quoted:
+        end_record()
+
     return records
 
 
-def is_valid_int(s):
+def is_int(s):
     if not s:
         return False
+    i = 0
     if s[0] == '-':
-        rest = s[1:]
-        if not rest:
+        i = 1
+        if i >= len(s):
             return False
-        return all('0' <= c <= '9' for c in rest)
-    return all('0' <= c <= '9' for c in s)
+    while i < len(s):
+        if not ('0' <= s[i] <= '9'):
+            return False
+        i += 1
+    return True
 
 
-def solve(data):
-    nl = data.find('\n')
+def solve(text):
+    nl = text.find('\n')
     if nl == -1:
-        header_line = data
-        rest = ''
+        first_line = text
+        rest = ""
     else:
-        header_line = data[:nl]
-        rest = data[nl + 1:]
+        first_line = text[:nl]
+        rest = text[nl + 1:]
 
-    parts = header_line.split(' ')
-    if len(parts) != 2:
+    parts = first_line.split(' ')
+    if len(parts) != 2 or parts[0] == '' or parts[1] == '':
         return "ERR"
-    g_name, v_name = parts
-    if not g_name or not v_name:
-        return "ERR"
+    g_name, v_name = parts[0], parts[1]
 
     try:
         records = parse_csv(rest)
-    except CSVError:
+    except ParseError:
         return "ERR"
 
-    filtered = []
-    for rec in records:
-        if len(rec) == 1 and rec[0] == '':
-            continue
-        filtered.append(rec)
+    if not records:
+        return "ERR"
 
-    if not filtered:
-        return ""
-
-    header = filtered[0]
+    header = records[0]
     if len(set(header)) != len(header):
         return "ERR"
     if g_name not in header or v_name not in header:
         return "ERR"
+
     g_idx = header.index(g_name)
     v_idx = header.index(v_name)
+    ncols = len(header)
 
-    data_records = filtered[1:]
-    if not data_records:
-        return ""
-
-    sums = {}
-    for rec in data_records:
-        if len(rec) != len(header):
+    groups = {}
+    for rec in records[1:]:
+        if len(rec) != ncols:
             return "ERR"
         v = rec[v_idx]
-        if not is_valid_int(v):
+        if not is_int(v):
             return "ERR"
-        val = int(v)
         g = rec[g_idx]
-        sums[g] = sums.get(g, 0) + val
+        groups[g] = groups.get(g, 0) + int(v)
 
-    keys = sorted(sums.keys(), key=lambda s: s.encode('utf-8', errors='surrogateescape'))
-    out_lines = []
+    if not groups:
+        return ""
+
+    keys = sorted(groups.keys(), key=lambda s: s.encode('utf-8'))
+    lines = []
     for k in keys:
-        out_lines.append(f"{k}\t{sums[k]}")
-    return "\n".join(out_lines)
+        lines.append(k + '\t' + str(groups[k]))
+    return '\n'.join(lines)
 
 
 def selftest():
@@ -139,63 +165,29 @@ def selftest():
     assert solve(inp) == 'Paris\t2\nRome, IT\t4'
 
     assert solve('a b\na,b\n') == ''
-    assert solve('a b\n') == ''
-
-    inp = 'a b\na,b\n\n1,2\n'
-    assert solve(inp) == '1\t2'
-
-    inp = 'g v\ng,v\n"x,y",5\n'
-    assert solve(inp) == 'x,y\t5'
-
-    inp = 'g v\ng,v\n"a\nb",7\n'
-    assert solve(inp) == 'a\nb\t7'
-
-    inp = 'g v\ng,v\n"he said ""hi""",3\n'
-    assert solve(inp) == 'he said "hi"\t3'
-
-    assert solve('g v\ng,v\nab"c,1\n') == 'ERR'
-    assert solve('g v\ng,v\n"abc,1\n') == 'ERR'
-    assert solve('g v\ng,v\n"a"b,1\n') == 'ERR'
-
-    # Header missing V (must reference V name that isn't present)
-    assert solve('g v\ng,x\n1,2\n') == 'ERR'
-
-    assert solve('g g\ng,g\n1,2\n') == 'ERR'
-    assert solve('g v\ng,v\n1,2,3\n') == 'ERR'
-    assert solve('g v\ng,v\n1,2.5\n') == 'ERR'
-    assert solve('g v\ng,v\n1,\n') == 'ERR'
-    assert solve('g v\ng,v\n1,-3\n') == '1\t-3'
-
-    assert solve('g v\ng,v\nA,-5\nA,3\n') == 'A\t-2'
-
-    inp = 'g v\ng,v\nb,1\nA,2\na,3\nB,4\n'
-    assert solve(inp) == 'A\t2\nB\t4\na\t3\nb\t1'
-
-    inp = 'g v\ng,v\nx,1\ny,2\nx,3\n'
-    assert solve(inp) == 'x\t4\ny\t2'
-
-    inp = 'g v\ng,v\n,5\n,6\nz,1\n'
-    assert solve(inp) == '\t11\nz\t1'
-
-    inp = 'g v\ng,v\nA,1\nB,2'
-    assert solve(inp) == 'A\t1\nB\t2'
-
-    assert solve('g  v\ng,v\n1,2\n') == 'ERR'
-    assert solve('g\tv\ng,v\n1,2\n') == 'ERR'
-
-    inp = 'g v\ng,v\n"",1\n'
-    assert solve(inp) == '\t1'
-
-    inp = 'g v\ng,v\n"abc",1\n"x",2'
-    assert solve(inp) == 'abc\t1\nx\t2'
-
-
-def main():
-    data = sys.stdin.read()
-    result = solve(data)
-    if result:
-        sys.stdout.write(result + '\n')
+    assert solve('a b\na,c\n') == 'ERR'
+    assert solve('a b\na,a\n') == 'ERR'
+    assert solve('a b\na,b\nx,1.5\n') == 'ERR'
+    assert solve('a b\na,b\nx\n') == 'ERR'
+    assert solve('a b\na,b\nx"y,1\n') == 'ERR'
+    assert solve('a b\na,b\n"x,1\n') == 'ERR'
+    assert solve('a b\na,b\n"x""y",2\n') == 'x"y\t2'
+    assert solve('a b\na,b\n\nx,1\n\n') == 'x\t1'
+    assert solve('a b\na,b\nx,-5\nx,-3\n') == 'x\t-8'
+    assert solve('a b\na,b\nb,1\na,2\n') == 'a\t2\nb\t1'
+    assert solve('a b\na,b\n"x"y,1\n') == 'ERR'
+    assert solve('a b\na,b\n,1\n') == '\t1'
+    assert solve('a\n') == 'ERR'
+    # quoted newline is valid
+    assert solve('a b\na,b\n"x\ny",1\n') == 'x\ny\t1'
 
 
 if __name__ == "__main__":
-    main()
+    data = sys.stdin.read()
+    result = solve(data)
+    if result == "ERR":
+        sys.stdout.write("ERR\n")
+    elif result == "":
+        pass
+    else:
+        sys.stdout.write(result + "\n")

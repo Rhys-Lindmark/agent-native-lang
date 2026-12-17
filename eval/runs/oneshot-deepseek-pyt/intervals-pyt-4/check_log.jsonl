@@ -1,1 +1,2 @@
-{"ts": 1797466217.889036, "static_ok": true, "static_s": 0.038, "passed": 2, "total": 2, "src_bytes": 2760}
+{"ts": 1797466303.5605571, "static_ok": false, "static_s": 0.046, "passed": 0, "total": 2, "src_bytes": 2588, "diag": "Traceback (most recent call last):\n  File \"<string>\", line 6, in <module>\n  File \"/Users/rhyslindmark/Documents/Code/agent-native-lang/eval/runs/oneshot-deepseek-pyt/intervals-pyt-4/solution.py\", line 72, in selftest\n    assert merge_intervals([(1, 5), (2, 3), (6, 7), (7, 9)]) == [(1, 5), (6, 9)]\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError\n"}
+{"ts": 1797466308.817645, "static_ok": true, "static_s": 0.063, "passed": 2, "total": 2, "src_bytes": 2714}

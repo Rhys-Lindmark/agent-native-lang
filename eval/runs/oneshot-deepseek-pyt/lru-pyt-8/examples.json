@@ -1,0 +1,6 @@
+[
+ {
+  "input": "2\nPUT a 1\nPUT b 2\nGET a\nPUT c 3\nGET b\nGET c\n",
+  "output": "1\n-1\n3\n"
+ }
+]

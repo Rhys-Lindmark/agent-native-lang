@@ -1,1 +1,2 @@
-{"ts": 1797466177.3474, "static_ok": true, "static_s": 0.039, "passed": 1, "total": 1, "src_bytes": 4926}
+{"ts": 1797466260.234036, "static_ok": false, "static_s": 0.08, "passed": 0, "total": 1, "src_bytes": 5716, "diag": "Traceback (most recent call last):\n  File \"<string>\", line 6, in <module>\n  File \"/Users/rhyslindmark/Documents/Code/agent-native-lang/eval/runs/oneshot-deepseek-pyt/calc-pyt-0/solution.py\", line 151, in selftest\n    assert evaluate_line('8%3%2') == '2'\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError\n"}
+{"ts": 1797466264.206018, "static_ok": true, "static_s": 0.079, "passed": 1, "total": 1, "src_bytes": 5685}

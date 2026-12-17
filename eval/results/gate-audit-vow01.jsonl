@@ -1,0 +1,6 @@
+{"task": "intervals", "sample": 9, "gate": "E504", "hidden_without_gate": "31/31", "kind": "false_alarm", "repaired": true}
+{"task": "intervals", "sample": 7, "gate": "E500", "hidden_without_gate": "0/31", "kind": "real_catch", "repaired": false}
+{"task": "rle", "sample": 4, "gate": "E500", "hidden_without_gate": "6/30", "kind": "real_catch", "repaired": true}
+{"task": "roman", "sample": 4, "gate": "E500", "hidden_without_gate": "29/30", "kind": "real_catch", "repaired": true}
+{"task": "roman", "sample": 8, "gate": "E500", "hidden_without_gate": "30/30", "kind": "false_alarm", "repaired": true}
+{"lang": "vow", "false_alarm": 2, "real_catch": 3}

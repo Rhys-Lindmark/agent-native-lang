@@ -193,10 +193,10 @@ const R = (() => {
     tick: (line) => { if (++fuel > fuelLimit) err("E610", "did not finish within the step limit (infinite loop?)", line); },
     setFuel: (n) => { fuel = 0; fuelLimit = n; },
     add: (a, b) => a + b, cat: (a, b) => [...a, ...b],
-    lt: (a, b) => (typeof a === "string" ? cmpStr(a, b) < 0 : a < b),
-    le: (a, b) => (typeof a === "string" ? cmpStr(a, b) <= 0 : a <= b),
-    gt: (a, b) => (typeof a === "string" ? cmpStr(a, b) > 0 : a > b),
-    ge: (a, b) => (typeof a === "string" ? cmpStr(a, b) >= 0 : a >= b),
+    lt: (a, b) => cmp(a, b) < 0,
+    le: (a, b) => cmp(a, b) <= 0,
+    gt: (a, b) => cmp(a, b) > 0,
+    ge: (a, b) => cmp(a, b) >= 0,
     runMain: (main) => {
       try { main(); flush(); } catch (e) {
         flush();

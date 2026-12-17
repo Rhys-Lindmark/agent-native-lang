@@ -1,23 +1,21 @@
 import sys
 
 
-def compute_sums(numbers):
-    """Return (total_sum, maximum_prefix_sum) for the given sequence."""
+def compute(numbers):
     total = 0
-    prefix = 0
-    best = 0  # empty prefix counts, so never less than 0
+    best = 0
+    running = 0
     for x in numbers:
         total += x
-        prefix += x
-        if prefix > best:
-            best = prefix
+        running += x
+        if running > best:
+            best = running
     return total, best
 
 
-def parse_input(text):
-    """Parse integers one per line, ignoring blank lines."""
+def parse_input(stream):
     numbers = []
-    for line in text.splitlines():
+    for line in stream:
         line = line.strip()
         if not line:
             continue
@@ -25,78 +23,36 @@ def parse_input(text):
     return numbers
 
 
-def main():
-    text = sys.stdin.read()
-    numbers = parse_input(text)
-    total, best = compute_sums(numbers)
-    sys.stdout.write(f"{total}\n{best}\n")
-
-
 def selftest():
-    # Example from the task
-    assert compute_sums([3, -10, 4]) == (-3, 3)
-
-    # Empty input -> 0, 0
-    assert compute_sums([]) == (0, 0)
-
-    # All negative -> max prefix is empty prefix = 0
-    assert compute_sums([-1, -2, -3]) == (-6, 0)
-
-    # All positive
-    assert compute_sums([1, 2, 3]) == (6, 6)
-
-    # Prefix max in the middle
-    assert compute_sums([5, -10, 20, -1]) == (14, 20)
-
-    # Prefix max attained before a drop
-    assert compute_sums([10, -1, -1, -1]) == (7, 10)
-
-    # Single zero
-    assert compute_sums([0]) == (0, 0)
-
-    # Single negative
-    assert compute_sums([-5]) == (-5, 0)
-
-    # Large values exceeding 64-bit range
+    # Rule: exact sum of all integers.
+    assert compute([3, -10, 4]) == (-3, 3)
+    # Rule: maximum prefix sum with empty prefix counted (never less than 0).
+    assert compute([-1, -2, -3]) == (-6, 0)
+    # Rule: empty input prints 0 and 0.
+    assert compute([]) == (0, 0)
+    # Rule: blank lines are ignored.
+    assert parse_input(["3\n", "\n", "  \n", "-10\n", "4\n"]) == [3, -10, 4]
+    # Rule: sums can exceed 64 bits (exact).
     big = 10**18
-    total, best = compute_sums([big, big, big])
+    total, best = compute([big, big, big])
     assert total == 3 * big
     assert best == 3 * big
-
-    # Large negative values
-    total, best = compute_sums([-big, -big])
+    # Rule: negative large values handled exactly.
+    total, best = compute([-big, -big])
     assert total == -2 * big
     assert best == 0
+    # Rule: max prefix sum tracks running max correctly.
+    assert compute([5, -10, 20, -3]) == (12, 20)
+    # Rule: single positive.
+    assert compute([7]) == (7, 7)
+    # Rule: single negative.
+    assert compute([-7]) == (-7, 0)
 
-    # Mixed large values
-    total, best = compute_sums([big, -big, big])
-    assert total == big
-    assert best == big
 
-    # Blank lines ignored by parser
-    assert parse_input("3\n\n-10\n   \n4\n") == [3, -10, 4]
-
-    # Parser with leading/trailing whitespace
-    assert parse_input("  7  \n\t-2\t\n") == [7, -2]
-
-    # Parser on empty text
-    assert parse_input("") == []
-    assert parse_input("\n\n  \n") == []
-
-    # Prefix max where best occurs at the very end
-    assert compute_sums([-5, 10, 10]) == (15, 15)
-
-    # Best is zero when total is negative but prefixes never positive
-    assert compute_sums([-1, 0]) == (-1, 0)
-
-    # Ensure empty-prefix rule: first element negative, later positive
-    assert compute_sums([-100, 50]) == (-50, 0)
-
-    # Ensure we do not reset incorrectly: prefix sum non-monotonic
-    assert compute_sums([2, -1, 2, -5, 3]) == (1, 3)
-
-    # Maximum prefix over k>=0 with at least one positive prefix
-    assert compute_sums([-2, 3, -4, 5]) == (2, 5)
+def main():
+    numbers = parse_input(sys.stdin)
+    total, best = compute(numbers)
+    sys.stdout.write(f"{total}\n{best}\n")
 
 
 if __name__ == "__main__":
