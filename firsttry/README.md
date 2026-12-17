@@ -68,3 +68,107 @@ cases count as failed.
   the survey's "works".
 - **Fairness review:** a fresh reviewer checked tasks, prompts and grader before
   the run. Its fixes are listed in the pre-registration.
+
+## Results (run 2026-12-16, $1.37 of OpenRouter spend)
+
+**Setup:** 4 cheap open models × 7 languages × 25 tasks × 2 samples, plus PHP
+and Perl on DeepSeek. That's 1,500 first attempts and 413 repair attempts.
+Every number below was rebuilt from the raw graded rows by a fresh red-team
+before release. Unless stated, numbers are for the 21 portable tasks
+(n = 168 per language, pooled over the four models), with 95% intervals.
+
+| language | builds | first try | after one round of feedback |
+|---|---|---|---|
+| Python | 99% | 74% [67–80] | 76% [69–82] |
+| JavaScript | 100% | 72% [65–78] | 76% [69–82] |
+| TypeScript | 92% | 71% [64–77] | 76% [69–81] |
+| C++ | 89% | 65% [58–72] | 73% [65–79] |
+| Rust | 80% | 61% [54–68] | 73% [66–79] |
+| Go | 83% | 59% [51–66] | 74% [67–80] |
+| C | 83% | 48% [40–55] | 61% [54–68] |
+
+"Builds" is not comparable across languages: it's a syntax check for Python and
+JavaScript, but type and borrow checking for TypeScript and Rust.
+
+**Paired comparisons**, on the same model, task and sample, with intervals from
+a bootstrap over tasks:
+
+| comparison (first try) | difference |
+|---|---|
+| Python − Rust | +13 points [+4, +22] |
+| TypeScript − JavaScript | −1 [−8, +5] |
+| C++ − C | +18 [+8, +28] |
+| Go − Rust | −2 [−11, +7] |
+| Python − TypeScript | +4 [−5, +13] |
+
+**One round of feedback.** The gain is Go +15 [+8, +22], C +14 [+9, +19],
+Rust +12 [+8, +17], C++ +7, TypeScript +5, JavaScript +4 and Python +2.
+- After that round, the six languages other than C are within 4 points of each
+  other, and none of those differences is significant. C stays 11–14 points
+  behind.
+- Most of the extra gain in compiled languages comes from fixing build
+  failures: 54 of 123 (44%) were fixed in one round, against 41 of 128 (32%)
+  wrong outputs. This is a breakdown of where the gain came from, not proof of
+  what caused it.
+- Feedback only runs when a program failed to build or failed a visible
+  example. A program that passed the examples but failed hidden tests (16–19%
+  of those passing the examples, in every language) never gets a retry.
+
+**The pooled ranking depends on which models are in the pool.** First try per
+model (portable, n = 42 per cell):
+
+| model | Python | JS | TS | C++ | Rust | Go | C |
+|---|---|---|---|---|---|---|---|
+| DeepSeek V4.1 Flash | 90 | 88 | 90 | 90 | 93 | 79 | 81 |
+| Qwen 3.8 Flash | 88 | 83 | 86 | 57 | 67 | 62 | 31 |
+| Gemma 4 31B | 83 | 83 | 83 | 79 | 64 | 64 | 60 |
+| Mistral Small 2603 | 36 | 33 | 24 | 36 | 21 | 31 | 19 |
+
+- On the strongest model the languages are nearly tied: Rust 39/42, Python and
+  C++ 38/42.
+- The Python − Rust gap comes from Qwen and Gemma.
+
+**Where the failures come from:**
+- **Go:** 20 of its 29 portable first-try build failures are "declared and not
+  used" or "imported and not used". If those were warnings, Go's first try
+  would be at most about 68%, and realistically about 65%.
+- **C:** 17 of its 29 portable build failures are missing headers or macros
+  (`INT_MAX`, `errno`, `free`).
+- **Rust:**
+  - About 15% of first-try build failures involve the borrow checker (6 of 41).
+  - About half are type mismatches (E0308 or E0277).
+  - Among programs that build, Rust passes as often as the rest (76%).
+
+**Dreaded languages (DeepSeek only):**
+- PHP's first try is 86%, mid-pack among DeepSeek's core languages (79–93%).
+- Perl's first try is 57%, the worst of any language on that model.
+
+**Stripped feedback:** in a small probe (19 retries, DeepSeek only), feedback
+that only named the kind of failure fixed as many programs as the full error
+text (15 of 19 each). That's too few to tell the two apart.
+
+**Against the survey:**
+- Models in the Agent Developer Survey said Python "works first try" most often
+  (66%), and here Python is top at 74%.
+- They said C++ fails 60% of the time, while here C++ fails a first try 35% of
+  the time (27% after feedback).
+- The language that really struggles is C, which the survey didn't single out.
+- Every survey answer named Rust as the language models most want to write.
+  Here it is 5th on first try, though tied for the top on the strongest model.
+
+## Sensitivity and disclosures
+
+- **Code extraction:** the pre-registered extractor grades the longest code
+  block in a reply. In 14 first attempts, a later full rewrite existed (often
+  Gemma's "wait, let me rewrite"). Grading the last full block instead moves no
+  language by more than 1.2 points (`first_try_last_block` in results.json;
+  `reextract.py`). The repair round used the original extraction.
+- **Inference provider:** `provider: {sort: price}` was added after the
+  pre-registration, so a model could be served by several providers. The
+  spread is balanced across languages, which adds noise rather than bias.
+- **Cut-off replies:** 4 first attempts and 7 repair attempts hit the 8,000
+  token limit and count as failures.
+- **Flaky programs:** re-grading the same programs changed 5 of 1,913 results
+  (0.3%). The causes are output that depends on hash order or uninitialized
+  memory, and one timeout. results.json uses the latest grading.
+- **Spend:** $1.37 (round 1 $0.91, round 2 $0.46).
